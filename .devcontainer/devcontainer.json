@@ -122,5 +122,7 @@
   //     "source=${localEnv:USERPROFILE}/.devcontainer-homes/myrepo/claude-code,target=/var/lib/devcontainer-features/claude-code,type=bind",
   //     "source=${localEnv:USERPROFILE}/.devcontainer-homes/myrepo/gh,target=/var/lib/devcontainer-features/gh,type=bind"
   //   ],
+  // Envbuilder uses containerUser for the Coder agent and lifecycle commands.
+  "containerUser": "vscode",
   "remoteUser": "vscode"
 }
