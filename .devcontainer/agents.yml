@@ -2,5 +2,6 @@ agents:
   - name: stella
     cli: claude
     kind: on-demand
-    args: [--permission-mode, auto]
+    args: [--permission-mode, auto, --mcp-config, .devcontainer/facilitator-mcp.json]
+    attachment: mcp
     default: true
