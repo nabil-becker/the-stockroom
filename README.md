@@ -22,6 +22,11 @@ from an older definition (run `task devcontainer:rebuild` on the host) and a `.v
 longer matches `uv.lock`. The Workstation workflow rebuilds the container with
 `--frozen-lockfile` for each change.
 
+The stockroom's default agent is `stella`, using Claude Code's `auto` permission mode.
+The collection's separate `mesh` proof-of-concept agent is retired; existing
+persisted mesh files are not changed by the template update and must be reviewed
+before restarting an existing spoke.
+
 Dependabot proposes Feature, image, `uv.lock` and Actions updates weekly. Bump a Feature's tool
 version by hand (for a shared lint tool, in `devcontainer-features/.devcontainer/` too). After
 adding or removing a Feature, run `devcontainer build --workspace-folder .` to refresh the lock,

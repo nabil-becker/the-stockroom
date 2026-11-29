@@ -99,6 +99,7 @@
     "${localEnv:DCF_HOST_FUSE_CAP:--label=dcf.fuse.cap=off}",
     "${localEnv:DCF_HOST_FUSE_SECURITY:--label=dcf.fuse.security=off}"
   ],
+  "containerUser": "vscode",
   // Host mounts: the launcher (task devcontainer:up / rebuild) adds the mounts the host type
   // needs with `devcontainer up --mount`, today the host home's .git-dirs at /git-dirs (the git
   // Feature's one mount), so nothing here declares it; also, when DCF_HOST_CLOUD_FOLDER is set,
