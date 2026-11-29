@@ -8,6 +8,14 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 2.1.1 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [2.7.0] - 2026-11-29
+
+### Added
+
+- The participant component 1.5.0: an agent with `attachment: mcp` in the agent list starts with
+  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` (its identity and the token the facilitator made), so
+  `facilitator mcp` attaches it as itself; every other agent gets both empty, never a parent session's.
+
 ## [2.6.0] - 2026-11-21
 
 ### Changed

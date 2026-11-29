@@ -35,7 +35,10 @@
 #       definition: host      # the CLI's agent profile; read and checked, not passed yet
 #       default: true         # at most one: what `agents` with no name starts
 #       session-name: "{machine} {handle}"   # the name the CLI shows (2.1); default: the option
-#       attachment: mcp       # mcp | pump | model: how the facilitator attaches it (1.1); validated,
+#       attachment: mcp       # mcp | pump | model: how the facilitator attaches it (1.1); with mcp
+#                             #   (1.5.0) its CLI gets FACILITATOR_HANDLE (the identity) and
+#                             #   FACILITATOR_TOKEN ($FACILITATOR_HOME/tokens/<identity>) when
+#                             #   that token exists; validated,
 #       description: "..."    #   passed through in list --json with description and skills
 #       skills: [review]      #   (a flow or block list), never acted on by agents itself
 #       registry-path: /Corp/MyDepartment/team/review   # who this agent is in the component
@@ -112,6 +115,11 @@ export AGENT_SESSION_NAME=''
 # AGENT_MODEL (participant 1.3.0): the model of the agent's definition in the component registry,
 # set on the calls about that agent only, empty on every other call.
 export AGENT_MODEL=''
+# FACILITATOR_HANDLE and FACILITATOR_TOKEN (participant 1.5.0): who `facilitator mcp` attaches as.
+# Set only on the calls about an agent with attachment: mcp whose token the facilitator made
+# ($FACILITATOR_HOME/tokens/<identity>); empty on every other call, so a person's or another
+# agent's identity inherited from a parent session never reaches an adapter.
+export FACILITATOR_HANDLE='' FACILITATOR_TOKEN=''
 DEFAULT_FILE=.devcontainer/agents.yml
 
 warn() { printf 'agents: %s\n' "$*" >&2; }
@@ -720,10 +728,31 @@ list_failed() {
   fi
 }
 
+# facilitator_identity <i>: FH and FT, the handle and token agent i attaches to the facilitator as;
+# both empty unless its attachment is mcp and the token file is readable (said once otherwise).
+facilitator_identity() {
+  local i="$1" f
+  FH='' FT=''
+  [ "${ATTACH[i]:-}" = mcp ] || return 0
+  f="${FACILITATOR_HOME:-/var/lib/devcontainer-features/facilitator}/tokens/${IDENT[i]:-${NAME[i]}}"
+  if [ -r "$f" ] && FT="$(cat "$f" 2>/dev/null)" && [ -n "$FT" ]; then
+    FH="${IDENT[i]:-${NAME[i]}}"
+  else
+    FT=''
+    [ -n "${FACILITATOR_WARNED[i]:-}" ] || warn "${NAME[i]}: attachment mcp, but no facilitator token for '${IDENT[i]:-${NAME[i]}}' ($f); run 'facilitator register ${IDENT[i]:-${NAME[i]}}'. Starting it unattached."
+    FACILITATOR_WARNED[i]=1
+  fi
+}
+FACILITATOR_WARNED=()
+
 call() { # call <verb> <i> [adapter flags]: the adapter for entry i, CLI args after --
-  local verb="$1" i="$2"; shift 2
+  local verb="$1" i="$2" FH FT; shift 2
   args_of "$i"
-  AGENT_SESSION_NAME="${SNAME[i]:-${NAME[i]}}" AGENT_MODEL="${RMODEL[i]:-}" "$ADAPTER" "$verb" "${NAME[i]}" "$DIR" "$@" -- ${CLIARGS[@]+"${CLIARGS[@]}"} ${PASS[@]+"${PASS[@]}"}
+  case "$verb" in
+    start-bg | wake | attach | resume | new) facilitator_identity "$i" ;;
+    *) FH='' FT='' ;;
+  esac
+  AGENT_SESSION_NAME="${SNAME[i]:-${NAME[i]}}" AGENT_MODEL="${RMODEL[i]:-}" FACILITATOR_HANDLE="$FH" FACILITATOR_TOKEN="$FT" "$ADAPTER" "$verb" "${NAME[i]}" "$DIR" "$@" -- ${CLIARGS[@]+"${CLIARGS[@]}"} ${PASS[@]+"${PASS[@]}"}
 }
 
 # call_out <verb> <i>: call, stdin from /dev/null, its stdout in OUT. Through a file, not a pipe,

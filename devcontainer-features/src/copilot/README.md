@@ -344,6 +344,14 @@ the line "manage the environment, not the CLI" (NFR-13); `trust` answers exit 3 
 
 ## Changes
 
+### [0.4.0] - 2026-11-29
+
+#### Added
+
+- The participant component 1.5.0: an agent with `attachment: mcp` in the agent list starts with
+  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` (its identity and the token the facilitator made), so
+  `facilitator mcp` attaches it as itself; every other agent gets both empty, never a parent session's.
+
 ### [0.3.1] - 2026-11-24
 
 #### Changed
@@ -369,14 +377,6 @@ the line "manage the environment, not the CLI" (NFR-13); `trust` answers exit 3 
 - This is a change for a Copilot agent in a container with a layer list: it now gets skills it did
   not get before. The default is `split`, as for Claude Code. Action, only to keep the old
   behaviour: `registry-skills: off` on the agent's entry, or `COMPONENT_REGISTRY_SKILLS_MODE=off`.
-
-### [0.2.1] - 2026-11-21
-
-#### Changed
-
-- The participant component 1.4.0 it carries: an agent's hand-over names its own `registry-path`,
-  and `agents up` forgets the agents no longer in the list (ADR-0074). The Copilot adapter has no
-  `skills` verb, so nothing changes for a Copilot agent; nothing to do.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/copilot/CHANGELOG.md).
 

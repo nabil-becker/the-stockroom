@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "participant 1.5.0: an agent with attachment: mcp starts with its facilitator identity and token; no other agent inherits one",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-11-29T23:07:14+00:00",
+  "version": "1.15.0"
+}

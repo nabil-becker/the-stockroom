@@ -645,6 +645,14 @@ the `SESSIONS` / `HOST_SESSION` settings, which claude-code 2.0 removes; the mig
 
 ## Changes
 
+### [2.7.0] - 2026-11-29
+
+#### Added
+
+- The participant component 1.5.0: an agent with `attachment: mcp` in the agent list starts with
+  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` (its identity and the token the facilitator made), so
+  `facilitator mcp` attaches it as itself; every other agent gets both empty, never a parent session's.
+
 ### [2.6.0] - 2026-11-21
 
 #### Changed
@@ -663,17 +671,6 @@ the `SESSIONS` / `HOST_SESSION` settings, which claude-code 2.0 removes; the mig
   the registry: its model is handed to the CLI adapter in `AGENT_MODEL`, and its skills are the
   agent's, replacing the list entry's; the registry wins for these two fields. This Feature
   stays deprecated; nothing to do.
-
-### [2.4.0] - 2026-11-20
-
-#### Added
-
-- The participant component 1.2.0 (shared with `claude-code` `participants: true`): with the
-  `component-registry` Feature installed, an agent's start resolves the component registry and hands
-  the resolved skills to the agent's CLI, never blocking the start and waiting at most
-  `COMPONENT_REGISTRY_START_WAIT` seconds (default 15); the agents list key
-  `registry-path` gives one agent its own who-you-are path. This Feature stays deprecated; nothing to
-  do.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/agents/CHANGELOG.md).
 

@@ -6,6 +6,14 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.4.0] - 2026-11-29
+
+### Added
+
+- The participant component 1.5.0: an agent with `attachment: mcp` in the agent list starts with
+  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` (its identity and the token the facilitator made), so
+  `facilitator mcp` attaches it as itself; every other agent gets both empty, never a parent session's.
+
 ## [0.3.1] - 2026-11-24
 
 ### Changed
