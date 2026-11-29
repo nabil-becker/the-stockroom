@@ -27,6 +27,12 @@ The collection's separate `mesh` proof-of-concept agent is retired; existing
 persisted mesh files are not changed by the template update and must be reviewed
 before restarting an existing spoke.
 
+The root workspace's Facilitator Feature keeps its named volume when mounted.
+On Coder, where Envbuilder omits Feature mounts, on-create links its state
+to the persistent workspace home. It refuses to replace a nonempty unmounted
+state directory. The root workspace's local mesh file is ignored by Git;
+enrollment remains a separate operator action.
+
 Dependabot proposes Feature, image, `uv.lock` and Actions updates weekly. Bump a Feature's tool
 version by hand (for a shared lint tool, in `devcontainer-features/.devcontainer/` too). After
 adding or removing a Feature, run `devcontainer build --workspace-folder .` to refresh the lock,

@@ -63,13 +63,15 @@
   },
   // Syncs .venv (Python from .python-version, packages from uv.lock) and records the definition
   // this container was created from, which `task env:check` compares after a pull.
-  "postCreateCommand": "task env:setup",
+  "onCreateCommand": ["bash", ".devcontainer/facilitator-state.sh", "prepare"],
+  "postCreateCommand": ["bash", "-c", "task env:setup && bash .devcontainer/facilitator-state.sh setup"],
   // The host, as the launcher (task devcontainer:up) found it: it sets these in its
   // own environment before it runs the devcontainer CLI, and ${localEnv} passes them
   // on. Features read them (unset = an unknown host, they use defaults); nothing in
   // this file needs to know the host. Opening the folder straight in VS Code skips the
   // launcher, so they expand to empty strings there: start through the tasks.
   "containerEnv": {
+    "FACILITATOR_HOME": "/var/lib/devcontainer-features/facilitator",
     // windows-docker, windows-wsl-docker, windows-wslc, linux or macos
     "DCF_HOST_TYPE": "${localEnv:DCF_HOST_TYPE}",
     // The host user's home: %USERPROFILE% on Windows, $HOME elsewhere
