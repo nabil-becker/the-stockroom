@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "facilitator": {
+      "command": "facilitator",
+      "args": ["mcp"]
+    }
+  }
+}

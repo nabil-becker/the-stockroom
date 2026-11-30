@@ -63,13 +63,19 @@
   },
   // Syncs .venv (Python from .python-version, packages from uv.lock) and records the definition
   // this container was created from, which `task env:check` compares after a pull.
-  "postCreateCommand": "task env:setup",
+  "onCreateCommand": ["bash", ".devcontainer/facilitator-state.sh", "prepare"],
+  "postCreateCommand": ["bash", "-c", "task env:setup && bash .devcontainer/facilitator-state.sh setup && bash .devcontainer/facilitator-spoke.sh seed 0-stockroom stella"],
+  // A Primary spoke: register stella (idempotent) once the Feature's infra is up.
+  "postStartCommand": ["bash", ".devcontainer/facilitator-spoke.sh", "start", "stella"],
   // The host, as the launcher (task devcontainer:up) found it: it sets these in its
   // own environment before it runs the devcontainer CLI, and ${localEnv} passes them
   // on. Features read them (unset = an unknown host, they use defaults); nothing in
   // this file needs to know the host. Opening the folder straight in VS Code skips the
   // launcher, so they expand to empty strings there: start through the tasks.
   "containerEnv": {
+    "FACILITATOR_HOME": "/var/lib/devcontainer-features/facilitator",
+    // The spoke's mesh.yml lives in persistent state; node join writes the hub into it.
+    "FACILITATOR_MESH_FILE": "/var/lib/devcontainer-features/facilitator/mesh.yml",
     // windows-docker, windows-wsl-docker, windows-wslc, linux or macos
     "DCF_HOST_TYPE": "${localEnv:DCF_HOST_TYPE}",
     // The host user's home: %USERPROFILE% on Windows, $HOME elsewhere
@@ -99,6 +105,7 @@
     "${localEnv:DCF_HOST_FUSE_CAP:--label=dcf.fuse.cap=off}",
     "${localEnv:DCF_HOST_FUSE_SECURITY:--label=dcf.fuse.security=off}"
   ],
+  "containerUser": "vscode",
   // Host mounts: the launcher (task devcontainer:up / rebuild) adds the mounts the host type
   // needs with `devcontainer up --mount`, today the host home's .git-dirs at /git-dirs (the git
   // Feature's one mount), so nothing here declares it; also, when DCF_HOST_CLOUD_FOLDER is set,

@@ -22,6 +22,27 @@ from an older definition (run `task devcontainer:rebuild` on the host) and a `.v
 longer matches `uv.lock`. The Workstation workflow rebuilds the container with
 `--frozen-lockfile` for each change.
 
+The stockroom's default agent is `stella`, using Claude Code's `auto` permission mode.
+The collection's separate `mesh` proof-of-concept agent is retired; existing
+persisted mesh files are not changed by the template update and must be reviewed
+before restarting an existing spoke.
+
+The root workspace's Facilitator Feature keeps its named volume when mounted.
+On Coder, where Envbuilder omits Feature mounts, on-create links its state
+to the persistent workspace home. It refuses to replace a nonempty unmounted
+state directory.
+
+The root workspace is node `0-stockroom`, a spoke of the Primary hub (trust
+domain `cluster.local`), exposing only `stella`. Post-create writes `mesh.yml`
+into the persistent state folder (`FACILITATOR_MESH_FILE`) only when it is
+absent, so the old Git-ignored `.devcontainer/mesh.yml` is no longer read.
+Post-start brings the infrastructure up and registers `stella`; neither step
+can stop the workspace from starting. `stella` runs with `attachment: mcp`
+(participant 1.5.0 hands her `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN`) and
+`--mcp-config .devcontainer/facilitator-mcp.json`. Joining is the Engineer's
+act: `facilitator node invite` on the hub, then here `facilitator node join`
+and an infrastructure restart. Tests: `python3 .devcontainer/test-facilitator-spoke.py`.
+
 Dependabot proposes Feature, image, `uv.lock` and Actions updates weekly. Bump a Feature's tool
 version by hand (for a shared lint tool, in `devcontainer-features/.devcontainer/` too). After
 adding or removing a Feature, run `devcontainer build --workspace-folder .` to refresh the lock,
