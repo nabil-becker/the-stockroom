@@ -35,6 +35,7 @@ cat > "$bin/agent-adapter-fake" <<'FAKE'
 #!/usr/bin/env bash
 verb="$1"; shift
 echo "$verb|${AGENT_SESSION_NAME-UNSET}" >> "${FAKE_ENV:-/dev/null}"
+echo "$verb|${FACILITATOR_HANDLE-UNSET}|${FACILITATOR_TOKEN-UNSET}" >> "${FAKE_FENV:-/dev/null}"
 case " ${FAKE_UNSUPPORTED:-} " in *" $verb "*) echo "fake: $verb not supported" >&2; exit 3 ;; esac
 case " ${FAKE_FAIL:-} " in *" $verb "*) exit 1 ;; esac
 if [ "$verb" = list ] && [ -n "${FAKE_LIST_ERR:-}" ]; then echo "list" >> "$FAKE_CALLS"; echo "agent-adapter-fake: $FAKE_LIST_ERR" >&2; exit 1; fi
@@ -816,6 +817,46 @@ printf 'participants:\n  - name: a\n    cli: fake\n    kind: on-demand\n    atta
 out="$(run check)"
 contains 'an empty attachment is refused' "$out" "'attachment' has no value"
 rm -f "$repo/.devcontainer/participants.yml"
+
+# FACILITATOR_HANDLE and FACILITATOR_TOKEN (participant 1.5.0): an agent with attachment: mcp and a
+# token gets its identity on the calls that start or attach its CLI; every other call, and every
+# other agent, gets both empty, never a parent session's value
+export FAKE_FENV="$T/fenv" FACILITATOR_HOME="$T/fac"
+mkdir -p "$T/fac/tokens"; printf 'tok-main\n' > "$T/fac/tokens/main-id"
+write_list <<'YAML'
+agents:
+  - name: main
+    cli: fake
+    kind: on-demand
+    identity: main-id
+    attachment: mcp
+  - name: helper
+    cli: fake
+    kind: on-demand
+  - name: unregistered
+    cli: fake
+    kind: on-demand
+    attachment: mcp
+YAML
+fenv() { grep -v '^list|' "$T/fenv" | tr '\n' ';'; }
+export FACILITATOR_HANDLE=person FACILITATOR_TOKEN=person-token
+reset; : > "$T/fenv"
+AGENTS_TTY=1 run start main > /dev/null
+check 'facilitator: attachment mcp with a token: the identity and token on new' "new|main-id|tok-main;" "$(fenv)"
+reset; : > "$T/fenv"
+AGENTS_TTY=1 run start main --resume > /dev/null
+check 'facilitator: and on resume' "resume|main-id|tok-main;" "$(fenv)"
+reset; : > "$T/fenv"
+AGENTS_TTY=1 run start helper > /dev/null
+check 'facilitator: no attachment: both empty, never the parent session'"'"'s' "new||;" "$(fenv)"
+reset; : > "$T/fenv"
+out="$(AGENTS_TTY=1 run start unregistered)"
+check 'facilitator: attachment mcp without a token: both empty' "new||;" "$(fenv)"
+contains 'facilitator: a missing token is said, with the command' "$out" "run 'facilitator register unregistered'"
+reset; : > "$T/fenv"
+run list > /dev/null
+check 'facilitator: list carries no identity' "" "$(fenv)"
+unset FACILITATOR_HANDLE FACILITATOR_TOKEN FACILITATOR_HOME FAKE_FENV
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

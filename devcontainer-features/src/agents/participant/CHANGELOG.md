@@ -9,6 +9,21 @@ change here, add the entry below, run `task components:sync`, and bump every Fea
 copy. Backward compatible within a major (NFR-5): `agents.yml` and `AGENTS_FILE` stay (as aliases of
 `participants.yml` and `PARTICIPANTS_FILE` from 1.1.0) until the next major.
 
+## [1.5.0] - 2026-11-29
+
+### Added
+
+- **`attachment: mcp` attaches the agent's CLI to the facilitator.** On the calls that start or attach
+  an agent's CLI (`start-bg`, `wake`, `attach`, `resume`, `new`), an agent with `attachment: mcp` gets
+  `FACILITATOR_HANDLE` (its identity) and `FACILITATOR_TOKEN` (`$FACILITATOR_HOME/tokens/<identity>`),
+  so `facilitator mcp` attaches it as itself. Without that token it is said in one line (with the
+  `facilitator register` command) and the agent starts unattached.
+
+### Changed
+
+- Every other call, and every agent without `attachment: mcp`, gets both variables empty: an identity
+  inherited from a parent session (a person's, or another agent's) never reaches an adapter.
+
 ## [1.4.0] - 2026-11-21
 
 ### Changed

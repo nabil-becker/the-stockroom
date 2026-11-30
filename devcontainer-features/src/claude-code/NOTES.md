@@ -75,7 +75,10 @@ gets no warning and no change. An entry may also carry:
 - `description: "..."`, a line of text;
 - `skills: [a, b]` (or one `- value` per line), a list of names.
 
-The `agents` command reads and checks them and does nothing else with them. `agents list --json`
+The `agents` command reads and checks them. From component 1.5.0 (claude-code 1.15.0), an agent with
+`attachment: mcp` starts with `FACILITATOR_HANDLE` (its identity) and `FACILITATOR_TOKEN` (from
+`$FACILITATOR_HOME/tokens/<identity>`), so `facilitator mcp` attaches it as itself; every other agent
+gets both empty, never a parent session's. `agents list --json`
 prints them after `sessionName` (`"attachment"`, `"description"`, `"skills"` as an array), only for
 entries that set them, so the output of an older list is unchanged.
 
