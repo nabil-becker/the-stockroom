@@ -17,7 +17,14 @@ seed_mesh() {
     local node="$1" handle="$2" file
     file="$(mesh_file)"
     if [ -e "$file" ]; then
-        # `node join` writes the hub into this file: never replace it.
+        # `node join` writes the hub into this file: never replace it. From
+        # facilitator 0.9.4 `node join` refuses a mesh.yml with no policies:
+        # block; a missing block already meant the starter, so naming it is
+        # the only change made to an existing file.
+        if ! grep -qE '^policies:' "$file"; then
+            sed -i '1i policies: starter' "$file" ||
+                warn "could not add policies: starter to $file"
+        fi
         grep -qE '^role:[[:space:]]*spoke[[:space:]]*$' "$file" ||
             warn "$file exists and is not role: spoke; left as is"
         grep -qE "^[[:space:]]+\"?${handle}\"?:[[:space:]]*private[[:space:]]*$" "$file" ||
@@ -27,6 +34,7 @@ seed_mesh() {
     mkdir -p "$(dirname "$file")" || return 1
     (umask 077 && cat > "$file") <<EOF
 preset: team
+policies: starter
 role: spoke
 node:
   id: $node
