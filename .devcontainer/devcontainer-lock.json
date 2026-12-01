@@ -54,9 +54,9 @@
       "integrity": "sha256:313899a9ee6d87e14fdea5d6a08846957577f09a57f7486d0b7e52096da2d001"
     },
     "ghcr.io/nabil-becker/devcontainer-features/facilitator:0": {
-      "version": "0.9.4",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/facilitator@sha256:d514adde7acfd5cd6eae196d0c7e2458b98adb1b7f14d2164682111c44e74015",
-      "integrity": "sha256:d514adde7acfd5cd6eae196d0c7e2458b98adb1b7f14d2164682111c44e74015"
+      "version": "0.9.5",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/facilitator@sha256:96889d0b7508428f7681cc1c49a5c635d4b92f8d4674c0267ecaba42b4f0458a",
+      "integrity": "sha256:96889d0b7508428f7681cc1c49a5c635d4b92f8d4674c0267ecaba42b4f0458a"
     },
     "ghcr.io/nabil-becker/devcontainer-features/gh:1": {
       "version": "1.1.0",
