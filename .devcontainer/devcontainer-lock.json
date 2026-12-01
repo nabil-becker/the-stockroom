@@ -31,9 +31,9 @@
       "integrity": "sha256:df7baa89598c93bfd15808641d9ec9eb03e0ccdf52e5de4cbbce9ab2d9755d18"
     },
     "ghcr.io/nabil-becker/devcontainer-features/claude-code:1": {
-      "version": "1.14.2",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/claude-code@sha256:c05cdc4d3710a083e5c34cdf4ee3404cf173a3bc4d8d32cd7564fdf499168db8",
-      "integrity": "sha256:c05cdc4d3710a083e5c34cdf4ee3404cf173a3bc4d8d32cd7564fdf499168db8"
+      "version": "1.15.1",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/claude-code@sha256:6ea44cf9e45311c7875aea8f7b18f0a94a16353b32694c52c27642a5766a30b3",
+      "integrity": "sha256:6ea44cf9e45311c7875aea8f7b18f0a94a16353b32694c52c27642a5766a30b3"
     },
     "ghcr.io/nabil-becker/devcontainer-features/component-registry:2": {
       "version": "2.2.0",
@@ -41,9 +41,9 @@
       "integrity": "sha256:342eaedaac05bb2352f388561a433ccd8d046e104034816ba53812c3b300a4a4"
     },
     "ghcr.io/nabil-becker/devcontainer-features/copilot:0": {
-      "version": "0.3.1",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/copilot@sha256:24479bc6a19dc1ee94fd032846f3db91d2360bbcb10a81af5487163aa0e0e61f",
-      "integrity": "sha256:24479bc6a19dc1ee94fd032846f3db91d2360bbcb10a81af5487163aa0e0e61f",
+      "version": "0.4.1",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/copilot@sha256:6e8fc90cb8ddfd632ba932f84b086989098c59fcafe26ad2d7a7d2c9a15271fd",
+      "integrity": "sha256:6e8fc90cb8ddfd632ba932f84b086989098c59fcafe26ad2d7a7d2c9a15271fd",
       "dependsOn": [
         "ghcr.io/devcontainers/features/copilot-cli:1"
       ]
@@ -54,9 +54,9 @@
       "integrity": "sha256:313899a9ee6d87e14fdea5d6a08846957577f09a57f7486d0b7e52096da2d001"
     },
     "ghcr.io/nabil-becker/devcontainer-features/facilitator:0": {
-      "version": "0.8.0",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/facilitator@sha256:4dd0dfc47f2d615aff4b3bd4647f1adbecfdcbbe6a0e5e691a1ba5b021c6bcbb",
-      "integrity": "sha256:4dd0dfc47f2d615aff4b3bd4647f1adbecfdcbbe6a0e5e691a1ba5b021c6bcbb"
+      "version": "0.9.4",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/facilitator@sha256:d514adde7acfd5cd6eae196d0c7e2458b98adb1b7f14d2164682111c44e74015",
+      "integrity": "sha256:d514adde7acfd5cd6eae196d0c7e2458b98adb1b7f14d2164682111c44e74015"
     },
     "ghcr.io/nabil-becker/devcontainer-features/gh:1": {
       "version": "1.1.0",

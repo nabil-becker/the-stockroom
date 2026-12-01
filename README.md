@@ -35,11 +35,13 @@ state directory.
 The root workspace is node `0-stockroom`, a spoke of the Primary hub (trust
 domain `cluster.local`), exposing only `stella`. Post-create writes `mesh.yml`
 into the persistent state folder (`FACILITATOR_MESH_FILE`) only when it is
-absent, so the old Git-ignored `.devcontainer/mesh.yml` is no longer read.
+absent, so the old Git-ignored `.devcontainer/mesh.yml` is no longer read; the one edit to an
+existing file adds `policies: starter` when it has no `policies:` block (facilitator 0.9.4's
+`node join` needs one).
 Post-start brings the infrastructure up and registers `stella`; neither step
-can stop the workspace from starting. `stella` runs with `attachment: mcp`
-(participant 1.5.0 hands her `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN`) and
-`--mcp-config .devcontainer/facilitator-mcp.json`. Joining is the Engineer's
+can stop the workspace from starting. Starting `stella` wires her to the facilitator
+(claude-code 1.15.1 from ghcr: the shared `facilitator` MCP entry, and `FACILITATOR_HANDLE` and
+`FACILITATOR_TOKEN` in her process environment only). Joining is the Engineer's
 act: `facilitator node invite` on the hub, then here `facilitator node join`
 and an infrastructure restart. Tests: `python3 .devcontainer/test-facilitator-spoke.py`.
 
