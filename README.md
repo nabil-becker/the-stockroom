@@ -51,6 +51,31 @@ adding or removing a Feature, run `devcontainer build --workspace-folder .` to r
 add the Feature to `VERSION_OPTIONS` in `tools/environment/check.py`, and commit the lock. Add a
 Python tool with `uv add <package>==<version>` and commit `uv.lock`.
 
+The Node Feature (an exact LTS version) is there for skills that ship Node scripts, such as
+archify's `bin/*.mjs`.
+
+## Personal skill set
+
+The component-registry Feature resolves `.devcontainer/registry.yml` into the skills every agent
+gets. A published Agent Skills repository joins it as a layer with `format: skills`
+(component-registry 2.3.0, ADR 0097). For example, archify, pinned to one commit:
+
+```yaml
+layers:
+  - id: archify
+    at: /
+    sources:
+      - kind: git
+        url: "https://github.com/tt-a1i/archify"
+        commit: 3dccf81688933b5a019b2487c806ccf2c54e840b
+        path: archify  # the folder that holds SKILL.md; delivered as the skill archify
+        format: skills
+```
+
+Component-registry 2.2.0 and earlier refuse `format` and resolve nothing. So the order is: release
+component-registry 2.3.0, bump the workstation's pin and refresh `devcontainer-lock.json`, then
+add the layer.
+
 ## Artifact versions
 
 Each independently versioned artifact has a [Semversioner](https://github.com/raulgomis/semversioner)

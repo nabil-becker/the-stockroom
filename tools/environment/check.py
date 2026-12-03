@@ -38,6 +38,7 @@ VERSION_OPTIONS = {
     "ghcr.io/devcontainers/features/common-utils": (),
     "ghcr.io/devcontainers/features/docker-outside-of-docker": ("version", "mobyBuildxVersion", "dockerDashComposeVersion"),
     "ghcr.io/devcontainers/features/kubectl-helm-minikube": ("version", "helm", "minikube"),
+    "ghcr.io/devcontainers/features/node": ("version", "nvmVersion", "npmVersion", "pnpmVersion"),
     "ghcr.io/devcontainers/features/powershell": ("version",),
     "ghcr.io/devcontainers-extra/features/yamllint": ("version",),
     "ghcr.io/nabil-becker/devcontainer-features/claude-code": ("version",),
