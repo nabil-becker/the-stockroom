@@ -149,8 +149,12 @@ installer.
    - One scenario per other option, `installTaskfile: false` included.
    Check: `grep -L go-task test/<id>/scenarios.json` must not list the file
    when a scenario script runs `task`.
-8. **Check the manifest ID matches its directory.** Both CI matrices are
-   generated from `src/*/devcontainer-feature.json`; do not maintain a second ID list.
+8. **The CI matrices need no edit.** `.github/workflows/devcontainer-features-test.yaml` takes its Feature list
+   from `src/*/` (`.github/scripts/changed_features.py`), tests only the Features a change
+   touches (itself, the ones vendoring a changed `components/<c>/`, and those whose `dependsOn`
+   names it), and runs all of them weekly and on `workflow_dispatch`. A Feature needs
+   `test/<id>/test.sh` (the Lint workflow checks).
+   Check: `python3 devcontainer-features/.github/scripts/changed_features.py --all` lists `<id>`.
 9. **Add it to the global scenario, three places.** The `tests` job needs no
    change, but `test/_global` has hard-coded lists that nothing derives from
    `src/` (known manual step, a gap: forgetting one fails only in CI, and

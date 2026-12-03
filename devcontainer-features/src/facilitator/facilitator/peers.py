@@ -3,7 +3,7 @@ node to another, and the long-running part that carries it (`facilitator node pe
 `peers`, started by `infra up` when the role is spoke or hub).
 
     node A (spoke)                         hub                                node B (spoke)
-      peers  -- SLIM, mTLS (lock one) -->  SLIM listener per level  <-- SLIM --  peers
+      peers  -- SLIM, mTLS (lock one) -->  SLIM listener per policy <-- SLIM --  peers
        |  hello: A's card                   peers: lock two on the card, the roster of cards
        |  <- roster: every admitted card, the revoked nodes, signed by the hub
        |  entries of a conversation A and B share ------- routed by the hub's SLIM ------->  lock two on every
@@ -12,9 +12,9 @@ node to another, and the long-running part that carries it (`facilitator node pe
 Every envelope is a JSON object signed with the sending node's certificate key; its receiver checks lock two
 (mesh.Mesh.admit, through identity.check_card) on the sender's card, then on every entry: its signer's key must
 be the key a card binds to the principal it writes as (a participant of that node, or that node's facilitator),
-and every local member of the conversation must be exposed at least as wide as the sender's level (the reach
+and every local member of the conversation must be exposed through the sender's policy (the reach
 rule). Refusals are written to mesh/refused.log, which `check` reads. A conversation's replica is complete on
-every node one of its members is on (copy `member`, level private; `full` at local): each write is queued for
+every node one of its members is on (copy `member` at a member policy; `full` at local): each write is queued for
 the other member nodes (outbox) and the whole register is sent again until it is delivered (sync is idempotent:
 an entry's id is its hash), so a node that was away catches up, and a held message waits (12.2). An @handle on
 another node is reached through the hub: the spokes' SLIM nodes link only to the hub, which routes between them
@@ -25,7 +25,7 @@ Slice N5a adds, to the same parts:
   it links to (node.peers); `node invite` on one and `node peer --token` on the other pair them (the two exchange CA
   bundles, so each one's listener trusts the other's domain, and the accepter hands over the mesh secret); the peers
   exchange cards by `hello` and `card` envelopes, with no roster to relay.
-- the public level across nodes: a node that issues for a public domain (node.public) opens a separate join endpoint for
+- strangers across nodes (a stranger policy): a node that issues for a public domain (node.public) opens a separate join endpoint for
   join *requests* (a key, no token) and a separate public SLIM listener; a person's `node approve` issues the requester's
   certificate (1 h); the requester is a spoke of that domain, and what it is shown is the issuer's card alone, restricted to
   what is exposed public (copy `addressed`: it replicates only the conversations it is a member of, in which every message
@@ -207,7 +207,7 @@ class Net:
         return {h: sorted(v) for h, v in names.items() if len(v) > 1}
 
     def binding(self, key: str) -> tuple[str, str, str] | None:
-        """(node, principal, level) a card binds this packet key to, or None (revoked nodes' too: history)."""
+        """(node, principal, policy) a card binds this packet key to, or None (revoked nodes' too: history)."""
         for node, c in self.cards(history=True).items():
             if c["card"].get("facilitator") == key:
                 return node, FACILITATOR, c["level"]
@@ -241,7 +241,7 @@ class Net:
         identity._private(self.store.root / "approved.json", json.dumps(d, sort_keys=True))
 
     def copy_of(self, node: str) -> str:
-        """What this node replicates to `node`: the `copy` of the level its card puts it at (ruling AH: addressed at public)."""
+        """What this node replicates to `node`: the `copy` of the policy its card puts it at (ruling AH: addressed for strangers)."""
         c = self.cards().get(node)
         return self.mesh.limit(c["level"], "copy")[0] if c else "member"
 
@@ -301,6 +301,10 @@ class Net:
         cards = self.cards(history=True)
         return {cards[n]["card"]["facilitator"]: FACILITATOR for n in self.nodes_of(conv) if n in cards}
 
+    def refuse(self, what: str, why: str) -> None:
+        """This node's own refusal of a write (the sending node's check), in `mesh/refused.log` like the receiver's."""
+        _log_refusal(self.store, f"send {what}", why)
+
     def push(self, conv: str) -> None:
         """Queue the conversation for every other node one of its members is on (the daemon sends the whole
         register, so the queue is one marker per node and conversation)."""
@@ -310,14 +314,14 @@ class Net:
             (d / conv).write_text(identity.now_utc() + "\n")
 
     def level_of(self, principal: str, key: str | None = None) -> str:
-        """The level of a writer: local for this node's own, else its card's level."""
+        """The policy of a writer: local for this node's own, else its card's policy (the card JSON keeps the key `level`)."""
         if key is not None:
             b = self.binding(key)
             if b:
                 return b[2]
-            return "local"
+            return mesh_mod.LOCAL
         r = self.remote().get(principal)
-        return r["level"] if r else "local"
+        return r["level"] if r else mesh_mod.LOCAL
 
     def node_of(self, principal: str) -> str:
         """The node a principal of a conversation is on: its qualifier, else this node."""
@@ -330,11 +334,14 @@ class Net:
         """Lock two on a conversation's entries from another node: (ok, why). Every signer's key is this node's
         own or bound by an admitted card to the principal it writes as; every key a roster entry adds is bound to
         the principal it is added as; the members map agrees with the cards; and every member on this node is
-        exposed at least as wide as the sender's level."""
+        exposed through the sender's policy."""
         from registerengine import core
         cards = self.cards()
         local = self.local_keys()
         me = self.mesh.node_id
+        if not self.mesh.known(sender_level):
+            return False, (f"the sender's policy {sender_level!r} is not a policy this node defines ({self.mesh.names()}); "
+                           "a message at an unknown policy is refused (only this node's own mesh.yml defines policies)")
         if not core.REGISTER_RE.fullmatch(conv or ""):
             return False, f"{conv!r} is not a conversation id"
         old = (self.meta(conv) or {}).get("members", {})
@@ -348,9 +355,9 @@ class Net:
             if n == me:
                 if h not in self.fac.state.roster() and h not in self.fac.humans():
                     return False, f"the members name {h} on this node, which has no such participant"
-                if not mesh_mod.reach_ok(sender_level, self.mesh.exposure(h)):
-                    return False, (f"{h} is exposed {self.mesh.exposure(h)}, narrower than the sender's level "
-                                   f"{sender_level} (the reach rule)")
+                if not self.mesh.reaches(sender_level, h):
+                    return False, (f"{h} is not exposed through the sender's policy {sender_level} (it is exposed through "
+                                   f"{', '.join(self.mesh.exposure(h)) or 'none'}: the reach rule)")
             elif n not in cards:
                 return False, f"the members name the node {n}, which has no admitted card here"
             elif not any(p["handle"] == h for p in cards[n]["card"].get("participants", [])):
@@ -443,20 +450,22 @@ class Daemon:
         return identity.revoked(identity.roster(self.store)) | self.revoked_here()
 
     def my_card(self, level: str | None = None, domain: str | None = None) -> dict:
-        """This node's card for a receiver at `level` (default: the level of this node's own domain): only the participants
-        exposed at least as wide as that level (a public receiver is shown public agents alone) and signed with the
+        """This node's card for a receiver at policy `level` (default: the policy of this node's own domain): only the participants
+        exposed through that policy (a stranger is shown only what is exposed to strangers) and signed with the
         certificate of `domain` (default: this node's own)."""
         domain = domain or self.domain
-        lv = level or self.mesh.level_of_domain(domain)
+        lv = level or self.mesh.policy_of_domain(domain)
         parts = []
         roster = self.fac.state.roster()
         for h, ident in sorted(roster.items()):
             if ident.get("kind") not in ("agent", "human") or not ident.get("key"):
                 continue
             exp = self.mesh.exposure(h)
-            if not mesh_mod.reach_ok(lv, exp):
-                continue                        # a local-only participant never leaves this node
-            parts.append({"handle": h, "key": ident["key"], "kind": ident["kind"], "exposure": exp,
+            if not self.mesh.reaches(lv, h):
+                continue                        # an agent not exposed through the receiver's policy is not shown to it
+            # `exposure` stays one name, the receiver's policy (what 0.9.0-0.9.3 require: one of their levels, at least
+            # as wide as the card's); the agent's policies travel as `policies` (0.9.5; for information only)
+            parts.append({"handle": h, "key": ident["key"], "kind": ident["kind"], "exposure": lv, "policies": list(exp),
                           "description": ident.get("description", ""), "skills": ident.get("skills", []),
                           **({"cid": ident["cid"]} if ident.get("cid") else {}),
                           **({"badge": ident["badge"]} if isinstance(ident.get("badge"), str) and ident["badge"] else {})})
@@ -547,7 +556,7 @@ class Daemon:
     # ------------------------------------------------------------ envelopes
 
     def sender_card(self, env: dict) -> tuple[dict | None, str]:
-        """The admitted card of the node an envelope says it is from, and its level; a hello carries its own."""
+        """The admitted card of the node an envelope says it is from, and its policy; a hello carries its own."""
         node = env.get("from")
         if env.get("type") in ("hello", "card"):
             card = env.get("card")
@@ -663,14 +672,14 @@ class Daemon:
         rev = sorted(identity.revoked(r))
         rn = r.get("nodes", {}).get(to) or {}
         dom = rn.get("domain") or self.domain
-        lvl = self.mesh.level_of_domain(dom) or "private"
+        lvl = self.mesh.policy_of_domain(dom) or self.mesh.member_policy()
         # a public receiver is shown this node's own card, restricted to what is exposed public, and no other node's
         # (copy addressed: keys and roster, "only the sender's own entry", proposal 10)
-        cards = [] if lvl == "public" else [c["card"] for n, c in self.net.cards().items()
+        cards = [] if self.mesh.is_stranger(lvl) else [c["card"] for n, c in self.net.cards().items()
                                             if n not in rev and n in r.get("nodes", {})]
         cert_dom = dom if self.store.cert(dom).is_file() else self.domain
         return self.envelope(to, {"type": "roster", "hub_card": self.my_card(lvl, cert_dom), "cards": cards, "revoked": rev,
-                                  "hub_directory": {} if lvl == "public" else self.hub_directory()}, cert_dom)
+                                  "hub_directory": {} if self.mesh.is_stranger(lvl) else self.hub_directory()}, cert_dom)
 
     def hub_directory(self) -> dict:
         """Where a spoke syncs the hub's records from, when the hub's Directory peers: its libp2p peer id and
@@ -819,6 +828,7 @@ class Daemon:
                 (self.store.convs / f"{conv}.json").unlink(missing_ok=True)
         try:
             self.fac.note_held(conv)           # every-message, per-conversation: mark in the record what waits here
+            self.fac.note_overrides(conv)      # and in the audit register what an agent's own approval let through
         except Exception as e:                 # noqa: BLE001 - a missing notice is not a lost message: it waits anyway
             self.err(f"{conv}: held notice not written: {e}")
         return []
@@ -889,7 +899,10 @@ class Daemon:
                     stamp = f.stat().st_mtime
                     data = await asyncio.to_thread(self.entries_envelope, d.name, f.name)
                     if data is None:
-                        f.unlink(missing_ok=True)
+                        # withheld (or nothing to send): drop the marker only if no write re-queued it meanwhile; a route
+                        # entry written just after its message makes the register sendable, and its push must not be lost
+                        if f.exists() and f.stat().st_mtime == stamp:
+                            f.unlink(missing_ok=True)
                         continue
                     if await self.send(d.name, data):
                         if f.exists() and f.stat().st_mtime == stamp:
@@ -919,7 +932,7 @@ class Daemon:
                 for node in sorted(self.mesh.peers):
                     if node in self.revoked_set():
                         continue
-                    lvl = (self.net.cards().get(node) or {}).get("level") or self.mesh.level_of_domain(self.domain)
+                    lvl = (self.net.cards().get(node) or {}).get("level") or self.mesh.policy_of_domain(self.domain)
                     try:
                         data = await asyncio.to_thread(lambda n=node, lv=lvl: self.envelope(n, {"type": "hello",
                                                                                               "card": self.my_card(lv)}))
@@ -982,11 +995,11 @@ class Daemon:
         its last reason ends."""
         while not self.stop:
             if self.issuing:
-                for kind in ("private", "public"):
-                    addr = self.mesh.node.get("join") if kind == "private" else (self.mesh.node.get("public") or {}).get("join")
+                for kind in ("token", "request"):          # the endpoint that takes tokens, the one that takes requests
+                    addr = self.mesh.node.get("join") if kind == "token" else (self.mesh.node.get("public") or {}).get("join")
                     if not addr:
                         continue
-                    live = (identity.live_tokens(self.store) if kind == "private"
+                    live = (identity.live_tokens(self.store) if kind == "token"
                             else identity.window_open(self.store) or identity.live_requests(self.store))
                     if live:
                         self.join_until[kind] = time.time() + 30
@@ -1006,8 +1019,8 @@ class Daemon:
 
     # ------------------------------------------------------------ the join endpoint (a hub's; HTTPS)
 
-    def open_join(self, kind: str = "private") -> None:
-        public = kind == "public"
+    def open_join(self, kind: str = "token") -> None:
+        public = kind == "request"
         dom = self.mesh.public_domain if public else self.domain
         host, port = mesh_mod.parse_addr((self.mesh.node.get("public") or {}).get("join") if public else self.mesh.node["join"])
         daemon = self
@@ -1082,7 +1095,7 @@ class Daemon:
         if not identity.pem_blocks(str(req["bundle"])):
             return 400, {"error": "no CA certificate in the bundle"}
         self.store.write_bundle(dom, str(req["bundle"]))
-        mesh_mod.write_node(self.mesh.path, {"peers": {**cur.peers, node: "incoming"}}, trust={dom: "private"})
+        mesh_mod.write_node(self.mesh.path, {"peers": {**cur.peers, node: "incoming"}}, trust={dom: "@member"})
         pj = self.store.root / "peers.json"
         try:
             d = json.loads(pj.read_text())
@@ -1092,14 +1105,14 @@ class Daemon:
         pj.write_text(json.dumps(d, sort_keys=True))
         (self.store.root / "reload").write_text(identity.now_utc() + "\n")
         self.reexec = True                  # the trust and the peers list changed: SLIM and this part restart on them
-        host, port = mesh_mod.parse_addr(self.mesh.node["listen"]["private"])
+        host, port = mesh_mod.parse_addr(self.mesh.node["listen"][self.mesh.member_policy()])
         try:
             self.fac.audit.append("join-approved", node, "pairing token", f"peer paired in {dom}")
         except Exception:                   # noqa: BLE001
             pass
         return 200, {"domain": self.domain, "node": self.mesh.node_id, "name": self.mesh.node["name"],
                      "bundle": self.store.bundle(self.domain).read_text(), "mesh_secret": self.store.mesh_secret(),
-                     "slim": f"{self.mesh.node['name']}:{port}", "level": "private"}
+                     "slim": f"{self.mesh.node['name']}:{port}", "level": self.mesh.member_policy()}
 
     # ------------------------------------------------------------ public join requests (a key, then a person)
 
@@ -1125,12 +1138,12 @@ class Daemon:
         if row["status"] != "approved":
             return 200, {"status": row["status"]}
         dom = self.mesh.public_domain
-        host, port = mesh_mod.parse_addr(self.mesh.node["listen"]["public"])
+        host, port = mesh_mod.parse_addr(self.mesh.node["listen"][self.mesh.stranger_policy()])
         identity.update_request(self.store, row["id"], status="collected")
-        return 200, {"status": "approved", "domain": dom, "level": "public", "cert": row["cert"],
+        return 200, {"status": "approved", "domain": dom, "level": self.mesh.stranger_policy(), "cert": row["cert"],
                      "bundle": self.store.bundle(dom).read_text(), "mesh_secret": self.store.mesh_secret(),
                      "hub": {"node": self.mesh.node_id, "name": self.mesh.node["name"], "slim": f"{self.mesh.node['name']}:{port}"},
-                     "hub_card": self.my_card("public", dom)}
+                     "hub_card": self.my_card(self.mesh.stranger_policy(), dom)}
 
     def join(self, req: dict) -> tuple[int, dict]:
         node = str(req["node"])
@@ -1145,16 +1158,32 @@ class Daemon:
         if cur and cur.get("revoked"):
             _log_refusal(self.store, f"a join by {node}", "the node is revoked")
             return 403, {"error": f"the node {node} is revoked on this hub"}
-        if cur:
-            return 409, {"error": f"the node {node} has joined already (a second node needs another id)"}
-        level = self.mesh.level_of_domain(self.domain)
+        try:
+            fp = identity.csr_check(str(req["csr"]))
+        except IdentityError as e:
+            return 400, {"error": str(e)}
+        level = self.mesh.policy_of_domain(self.domain)
         try:
             iss = identity.make_issuer(self.mesh, self.store, self.domain)
             got = iss.sign(str(req["csr"]), node, f"{node}.{self.domain}", self.mesh.svid_seconds(level))
         except IdentityError as e:
             self.err(f"join of {node}: {e}")
             return 503, {"error": f"the hub's issuer: {e}"}
-        r["nodes"][node] = {"serial": got["serial"], "joined": identity.now_utc(), "revoked": False, "domain": self.domain}
+        if cur:
+            # a known node that holds no valid certificate (off past its lifetime) joins again with a fresh token: the
+            # token, made by a person, is the consent. The key may differ from the first join's: allowed, and recorded.
+            old = cur.get("fp")
+            key = "same key" if old == fp else ("a new key" if old else "key of the first join not recorded")
+            row = dict(cur) | {"serial": got["serial"], "rejoined": identity.now_utc(), "revoked": False, "fp": fp,
+                               "rejoins": int(cur.get("rejoins", 0)) + 1, "rejoin_key": key}
+            r["nodes"][node] = row
+            try:
+                self.fac.audit.append("node-rejoined", node, "join token", f"serial {got['serial']}, {key}")
+            except Exception as e:          # noqa: BLE001
+                self.err(f"audit of the rejoin of {node}: {e}")
+        else:
+            r["nodes"][node] = {"serial": got["serial"], "joined": identity.now_utc(), "revoked": False,
+                                "domain": self.domain, "fp": fp}
         identity.save_roster(self.store, r)
         self.backup(r)
         host, port = mesh_mod.parse_addr(self.mesh.node["listen"][level])
@@ -1213,7 +1242,7 @@ def ensure_own_cert(fac, dom: str | None = None, force: bool = False) -> str:
         return "present"
     store.ensure()
     iss = identity.make_issuer(m, store, dom)
-    ttl = m.svid_seconds(m.level_of_domain(dom))
+    ttl = m.svid_seconds(m.policy_of_domain(dom))
     if isinstance(iss, identity.LocalIssuer):
         iss.issue_self(m.node_id, m.node["name"], ttl)
     else:
@@ -1308,7 +1337,7 @@ def join(fac, hub: str | None, token: str) -> dict:
         (store.root / "hub-directory.json").write_text(json.dumps(data["hub_directory"], sort_keys=True))
     mesh_mod.write_node(m.path, {"id": node, "hub": data["hub"]["slim"], "hub_name": data["hub"]["name"],
                                  "hub_node": data["hub"]["node"], "domain": dom}, role="spoke",
-                        trust={dom: data["level"]})
+                        trust={dom: "@member"})
     return {"node": node, "domain": dom, "level": data["level"], "hub": data["hub"],
             "id": f"spiffe://{dom}/node/{node}", "mesh_file": str(m.path)}
 
@@ -1353,14 +1382,14 @@ def pair_with(fac, addr: str | None, token: str) -> dict:
         d = {}
     d[data["node"]] = {"domain": dom, "name": data["name"], "paired": identity.now_utc()}
     pj.write_text(json.dumps(d, sort_keys=True))
-    mesh_mod.write_node(m.path, {"peers": {**m.peers, data["node"]: data["slim"]}}, trust={dom: "private"})
+    mesh_mod.write_node(m.path, {"peers": {**m.peers, data["node"]: data["slim"]}}, trust={dom: "@member"})
     (store.root / "reload").write_text(identity.now_utc() + "\n")
     return {"node": data["node"], "domain": dom, "slim": data["slim"], "mesh_file": str(m.path)}
 
 
 def request_public(fac, info: dict) -> dict:
     """`facilitator node request <info>`: asks a node to let this one join its public domain. `info` is what the issuing node's
-    `node invite --level public` printed (its public join endpoint, DNS name, CA bundle); the bundle is trusted because a
+    `node invite --policy <stranger policy>` printed (its public join endpoint, DNS name, CA bundle); the bundle is trusted because a
     person gave it over a channel of their own, and its hash is shown to compare. Sends a key (a request signed by it) and
     keeps a secret to collect the answer; nothing is issued until a person on the other side runs `node approve`."""
     m = fac.mesh
@@ -1368,7 +1397,7 @@ def request_public(fac, info: dict) -> dict:
         raise PeersError(f"node request: a {m.role} issues its own certificates; a public node is a spoke of the issuer's public domain")
     for k in ("domain", "join", "name", "node", "slim", "bundle"):
         if not info.get(k):
-            raise PeersError(f"node request: the info lacks {k!r} (the output of `node invite --level public` on the issuing node)")
+            raise PeersError(f"node request: the info lacks {k!r} (the output of `node invite --policy <stranger policy>` on the issuing node)")
     host, port = mesh_mod.parse_addr(info["join"])
     store = identity.Store(fac.state.home)
     store.ensure()
@@ -1417,7 +1446,7 @@ def collect_public(fac) -> dict:
     store.cert(dom).write_text(data["cert"])
     store.set_mesh_secret(data["mesh_secret"])
     mesh_mod.write_node(fac.mesh.path, {"id": pend["node"], "hub": data["hub"]["slim"], "hub_name": data["hub"]["name"],
-                                        "hub_node": data["hub"]["node"], "domain": dom}, role="spoke", trust={dom: "public"},
+                                        "hub_node": data["hub"]["node"], "domain": dom}, role="spoke", trust={dom: "@stranger"},
                         preset="open")
     (store.root / "pending-request.json").unlink(missing_ok=True)
     return {"status": "approved", "node": pend["node"], "domain": dom, "id": f"spiffe://{dom}/node/{pend['node']}",

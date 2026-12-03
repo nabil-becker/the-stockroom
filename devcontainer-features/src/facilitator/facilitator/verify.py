@@ -51,7 +51,19 @@ class Walker:
         out = []
         audit = {}
         try:
-            audit = {e["subject"]: e for e in self.fac.audit.events() if e["event"] in ("message-approved", "message-denied")}
+            events = self.fac.audit.events()
+            audit = {e["subject"]: e for e in events if e["event"] in ("message-approved", "message-denied")}
+            for e in events:
+                if e["event"] == "message-no-approval" and e["subject"] == mid:
+                    d = e.get("detail", "")
+                    who = d.split(":")[0].replace("agent override, ", "")
+                    out.append(f"{c}/{mid}  no approval: agent override, {who} ({d.split(': ', 1)[-1]}; audit entry {e['entry'][:12]})")
+                elif e["event"] == "start-approved" and e["subject"] == mid:
+                    out.append(f"{c}/{mid}  an approved start: {e['by']} approved the agent's opening message in a terminal "
+                               f"({e.get('detail', '')}; audit entry {e['entry'][:12]})")
+                elif e["event"] == "start-auto" and e["subject"] == mid:
+                    out.append(f"{c}/{mid}  a standing approval (start: auto), recorded under {e['by']}: no person reviewed the "
+                               f"agent's opening message ({e.get('detail', '')}; audit entry {e['entry'][:12]})")
         except Exception:                      # noqa: BLE001 - the notice is the record; the audit register may be absent here
             pass
         for n in proj["notices"]:
@@ -118,7 +130,7 @@ class Walker:
             if m["hops"] == 0:
                 if via and via.get("transport") == "http":
                     lines.append(f"{c}/{mid}  the chain begins with an HTTP client the node vouches for ({via.get('client')}); "
-                                 "a person approved it (or the level needs no approval)")
+                                 "a person approved it (or the policy needs no approval)")
                 elif m["from"] not in proj["thread"]["humans"]:
                     self.problems.append(f"{c}/{mid}: the root is by {m['from']}, not by a human of the conversation")
                 if m["root"] != mid:

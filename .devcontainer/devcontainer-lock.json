@@ -35,6 +35,11 @@
       "resolved": "ghcr.io/nabil-becker/devcontainer-features/claude-code@sha256:6ea44cf9e45311c7875aea8f7b18f0a94a16353b32694c52c27642a5766a30b3",
       "integrity": "sha256:6ea44cf9e45311c7875aea8f7b18f0a94a16353b32694c52c27642a5766a30b3"
     },
+    "ghcr.io/nabil-becker/devcontainer-features/cloud-folder:1": {
+      "version": "1.4.0",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/cloud-folder@sha256:bc523a676e51bf61a8c026c8771878a162d83202bc035b1f82985cc99bebf4bc",
+      "integrity": "sha256:bc523a676e51bf61a8c026c8771878a162d83202bc035b1f82985cc99bebf4bc"
+    },
     "ghcr.io/nabil-becker/devcontainer-features/component-registry:2": {
       "version": "2.2.0",
       "resolved": "ghcr.io/nabil-becker/devcontainer-features/component-registry@sha256:342eaedaac05bb2352f388561a433ccd8d046e104034816ba53812c3b300a4a4",

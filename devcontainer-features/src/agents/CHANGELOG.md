@@ -8,6 +8,26 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 2.1.1 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [2.7.2] - 2026-12-02
+
+### Fixed
+
+- The participant component 1.6.0 (shared with `claude-code` `participants: true`, backlog
+  `resident-loop`): `agents list` shows a resident whose session runs but whose turn is done (it no longer
+  receives) as `done`, not `running`, and `agents up` revives it through the adapter's new `revive` verb
+  (claude-code 1.15.4). This Feature stays deprecated. After upgrading: rebuild, then `agents up`.
+
+## [2.7.1] - 2026-11-30
+
+This change was first numbered 2.7.0; ghcr already serves a 2.7.0 published by `nabil-becker/the-stockroom`, so it is 2.7.1 (ADR 0089).
+
+### Added
+
+- The participant component 1.5.0 (shared with `claude-code` `participants: true`): starting an agent
+  wires it to the facilitator when that is installed and the agent registered, and the list takes the
+  keys `prompt:` and `facilitator: false` (see the component's changelog). This Feature stays deprecated;
+  nothing to do.
+
 ## [2.7.0] - 2026-11-29
 
 ### Added
@@ -159,7 +179,7 @@ lease. What changes for it: an on-demand agent started in a second terminal whil
 a session already running at the first start is adopted, nothing restarts. Scripts that parse
 the `list` table should read `-- --json`. claude-code 1.8.x works unchanged (`list` is all the
 lease needs). Pin `agents:2`. The upgrade path is in
-[docs/migrations/agents.md](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/migrations/agents.md).
+[docs/migrations/agents.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/docs/migrations/agents.md).
 
 ## [1.0.3] - 2026-10-29
 

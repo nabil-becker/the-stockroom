@@ -19,6 +19,7 @@ from facilitator import identity, mesh as mesh_mod, peers  # noqa: E402
 from facilitator.app import FacilitatorError  # noqa: E402
 
 PEER_A = """preset: open
+policies: starter
 role: peer
 node:
   id: node-a
@@ -43,6 +44,7 @@ limits:
 """
 
 PEER_B = """preset: team
+policies: starter
 role: peer
 node:
   id: node-b
@@ -69,22 +71,21 @@ def env_with(text, participants=helpers.PARTICIPANTS):
 def test_peer_open_and_public_parse_and_the_rules_around_them():
     m = m_(PEER_A)
     assert not m.findings, m.findings
-    assert (m.role, m.ceiling, m.public_domain, m.domain) == ("peer", "public", "open.test", "a.mesh.test")
+    assert (m.role, m.preset, m.public_domain, m.domain) == ("peer", "open", "open.test", "a.mesh.test")
     assert m.domains_issued() == ["a.mesh.test", "open.test"] and set(m.listeners()) == {"private", "public"}
     assert any("public join endpoint" in r["what"] for r in m.open_ports())
     assert m.limit("public", "copy")[0] == "addressed" and m.svid_seconds("public") == 120
-    assert m.level_of_domain("open.test") == "public"
+    assert m.policy_of_domain("open.test") == "public"
     # the rules: public under team is above the ceiling; a public listener needs its domain; a peer needs its own domain,
     # private; the Directory never peers beside a public domain; the public join is separate; public copies only addressed
     cases = {
-        "preset: team\nrole: peer\nnode:\n  id: a\n  name: a.t\n  domain: a.t\n  join: 0.0.0.0:1\ntrust:\n  a.t: private\n  o.t: public\n": "above-ceiling",
         PEER_A.replace("  public:\n    domain: open.test\n    join: 0.0.0.0:46361\n", ""): "role-needs",
         PEER_B.replace("  domain: b.mesh.test\n", ""): "role-needs",
         PEER_A.replace("  join: 0.0.0.0:46359\n  public:", "  directory:\n    peering: true\n  join: 0.0.0.0:46359\n  public:"): "role-needs",
         PEER_A.replace("join: 0.0.0.0:46361", "join: 0.0.0.0:46359"): "bad-value",
         PEER_A.replace("limits:\n  public:\n    svid_ttl: 2m\n", "limits:\n  public:\n    copy: full\n"): "bad-value",
         PEER_A.replace("svid_ttl: 2m", "svid_ttl: 10s"): "bad-value",
-        "preset: team\nrole: spoke\nnode:\n  id: s\n  peers:\n    x: a.t:1\n": "role-needs",
+        "preset: team\npolicies: starter\nrole: spoke\nnode:\n  id: s\n  peers:\n    x: a.t:1\n": "role-needs",
     }
     for text, rule in cases.items():
         f = m_(text).findings
@@ -177,6 +178,91 @@ def test_pairing_two_peers_exchanges_bundles_and_hands_the_secret_over():
         a.close()
 
 
+def test_a_known_spoke_joins_again_with_a_fresh_token_and_a_revoked_one_does_not():
+    """A spoke off past its certificate's life cannot renew; a person's fresh token is the consent to a new certificate."""
+    e = env_with(PEER_B.replace("  join:", "  listen:\n    private: 0.0.0.0:46358\n  join:") + "limits:\n  private:\n    svid_ttl: 7d\n")
+    try:
+        fac = e.fac()
+        assert not fac.mesh.findings, fac.mesh.findings
+        assert fac.mesh.svid_seconds("private") == 7 * 86400
+        peers.ensure_own_cert(fac, "b.mesh.test")
+        st = identity.Store(fac.state.home)
+        bundle = st.bundle("b.mesh.test").read_text()
+        d = peers.Daemon(fac)
+        k = Path(e.tmp.name) / "s1.key"
+        identity.new_key(k)
+
+        def tok():
+            return identity.parse_token(identity.make_token(st, "b.mesh.test:46359", "b.mesh.test", bundle))
+
+        def join(t, key=k):
+            return d.join({"token_id": t["i"], "secret": t["s"], "node": "spoke-1", "csr": identity.csr(key, "spoke-1")})
+        t1 = tok()
+        code, first = join(t1)
+        assert code == 200, first
+        r1 = identity.roster(st)["nodes"]["spoke-1"]
+        # the same token again: refused (single use)
+        assert join(t1)[0] == 403
+        # a fresh token: the same node id gets a new certificate, a new serial, a rejoined time and an audit entry
+        code, again = join(tok())
+        assert code == 200, again
+        assert identity.cert_info(again["cert"])["uris"] == ["spiffe://b.mesh.test/node/spoke-1"]
+        r2 = identity.roster(st)["nodes"]["spoke-1"]
+        assert r2["serial"] != r1["serial"] and r2["rejoined"] and r2["joined"] == r1["joined"] and not r2["revoked"], (r1, r2)
+        assert r2["rejoin_key"] == "same key"
+        ev = [x for x in fac.audit.events() if x["event"] == "node-rejoined"]
+        assert ev and ev[-1]["subject"] == "spoke-1" and "same key" in ev[-1]["detail"]
+        # a new key is allowed (the token is the authority) and said plainly
+        k2 = Path(e.tmp.name) / "s2.key"
+        identity.new_key(k2)
+        assert join(tok(), k2)[0] == 200
+        assert identity.roster(st)["nodes"]["spoke-1"]["rejoin_key"] == "a new key"
+        assert "a new key" in [x for x in fac.audit.events() if x["event"] == "node-rejoined"][-1]["detail"]
+        # revoked: refused, even with a fresh token
+        r = identity.roster(st)
+        r["nodes"]["spoke-1"]["revoked"] = True
+        identity.save_roster(st, r)
+        code, body = join(tok())
+        assert code == 403 and "revoked" in body["error"]
+    finally:
+        e.close()
+
+
+def test_check_tells_a_spoke_with_an_expired_certificate_what_to_do():
+    e = env_with("preset: team\npolicies: starter\nrole: spoke\nnode:\n  id: s1\n  hub: hub.t:46358\n  hub_name: hub.t\n  hub_node: hub-1\n"
+                 "  domain: t\ntrust:\n  t: private\n")
+    try:
+        from facilitator import cli
+        fac = e.fac()
+        st = identity.Store(fac.state.home)
+        st.ensure()
+        st.dom("t").mkdir(parents=True, exist_ok=True)
+        issuer_env = env_with(PEER_B)
+        try:
+            ib = issuer_env.fac()
+            peers.ensure_own_cert(ib, "b.mesh.test")
+            isto = identity.Store(ib.state.home)
+            k = Path(e.tmp.name) / "s.key"
+            identity.new_key(k)
+            cert = identity.LocalIssuer(isto, "b.mesh.test").sign(identity.csr(k, "s1"), "s1", "s1.t", 60)["cert"]
+            info = identity.cert_info(cert)
+            st.key("t").write_bytes(k.read_bytes())
+            st.cert("t").write_text(cert)
+            real = identity.Store.cert_state
+            identity.Store.cert_state = lambda self, dom: {**real(self, dom), "expired": True}
+            try:
+                rows = cli.mesh_parts(fac)
+            finally:
+                identity.Store.cert_state = real
+            line = next(r for r in rows if r[0] == "certificate")
+            assert not line[1] and "facilitator node invite" in line[2] and "facilitator node join --token" in line[2], line
+            assert info["not_after"] > 0
+        finally:
+            issuer_env.close()
+    finally:
+        e.close()
+
+
 def _approved_public(e, fac, node="pub-1"):
     """A public node's request, a person's approval; returns (store, the requester's key file, its certificate)."""
     st = identity.Store(fac.state.home)
@@ -246,15 +332,27 @@ def test_a_public_card_is_checked_by_lock_two_and_shows_the_issuer_alone():
         pst.key("open.test").write_bytes(k.read_bytes())
         pst.cert("open.test").write_text(pub_cert)
         card = identity.make_card(pst, "open.test", "pub-1", "ssh-ed25519 AAAA", [
-            {"handle": "p1", "key": "k1", "kind": "agent", "exposure": "public"}])
+            {"handle": "p1", "key": "k1", "kind": "agent", "exposure": ["public"]}])
         ok, level, why = identity.check_card(card, fac.mesh, {"open.test": st.bundle("open.test")}, set())
         assert ok and level == "public", why
         # it may not list an agent narrower than public; a revoked node, and one whose card is not signed by its key, fail
         bad = identity.make_card(pst, "open.test", "pub-1", "ssh-ed25519 AAAA", [
-            {"handle": "p2", "key": "k2", "kind": "agent", "exposure": "private"}])
-        assert not identity.check_card(bad, fac.mesh, {"open.test": st.bundle("open.test")}, set())[0]
+            {"handle": "p2", "key": "k2", "kind": "agent", "exposure": ["private"]}])
+        # (no reach check on a card any more: the policy names are the sender's, the receiver cannot read them; the sender
+        # shows a receiver only what is exposed through the receiver's policy)
         assert not identity.check_card(card, fac.mesh, {"open.test": st.bundle("open.test")}, {"pub-1"})[0]
-        forged = {**card, "participants": card["participants"] + [{"handle": "x", "key": "k", "kind": "agent", "exposure": "public"}]}
+        # mixed versions (0.9.5): a card from 0.9.0-0.9.3 carries `exposure` as one name and is admitted; a 0.9.5 card
+        # carries it as one name with `policies` beside it; a non-string name is still malformed
+        old_style = identity.make_card(pst, "open.test", "pub-1", "ssh-ed25519 AAAA", [
+            {"handle": "p1", "key": "k1", "kind": "agent", "exposure": "public"}])
+        assert identity.check_card(old_style, fac.mesh, {"open.test": st.bundle("open.test")}, set())[0]
+        new_style = identity.make_card(pst, "open.test", "pub-1", "ssh-ed25519 AAAA", [
+            {"handle": "p1", "key": "k1", "kind": "agent", "exposure": "public", "policies": ["public", "private"]}])
+        assert identity.check_card(new_style, fac.mesh, {"open.test": st.bundle("open.test")}, set())[0]
+        broken = identity.make_card(pst, "open.test", "pub-1", "ssh-ed25519 AAAA", [
+            {"handle": "p1", "key": "k1", "kind": "agent", "exposure": 3}])
+        assert "malformed" in identity.check_card(broken, fac.mesh, {"open.test": st.bundle("open.test")}, set())[2]
+        forged = {**card, "participants": card["participants"] + [{"handle": "x", "key": "k", "kind": "agent", "exposure": ["public"]}]}
         assert "signature" in identity.check_card(forged, fac.mesh, {"open.test": st.bundle("open.test")}, set())[2]
         # an agent not marked public is not in the card the issuer shows a public node; a public one is (and carries its badge)
         fac.state.set_identity("jester", badge="opaque-badge-token")
@@ -262,6 +360,8 @@ def test_a_public_card_is_checked_by_lock_two_and_shows_the_issuer_alone():
         mine = d.my_card("public", "open.test")
         handles = {p["handle"]: p for p in mine["participants"]}
         assert set(handles) == {"jester"} and handles["jester"]["badge"] == "opaque-badge-token", handles
+        # what an older receiver requires: `exposure` one name, the receiver's policy; the agent's policies beside it
+        assert handles["jester"]["exposure"] == "public" and "public" in handles["jester"]["policies"], handles
         # the roster a public receiver gets holds no other node's card
         r = identity.roster(st)
         r["nodes"]["pub-1"] = {"domain": "open.test", "revoked": False}
@@ -290,7 +390,7 @@ def _fake_public_node(fac, node="pub-1"):
     pub = (pk.with_suffix(".pub")).read_text().split()
     key = f"{pub[0]} {pub[1]}"
     card = {"v": 1, "node": node, "domain": "open.test", "id": f"spiffe://open.test/node/{node}", "cert": "x",
-            "facilitator": key, "participants": [{"handle": "p1", "key": key, "kind": "agent", "exposure": "public"}],
+            "facilitator": key, "participants": [{"handle": "p1", "key": key, "kind": "agent", "exposure": ["public"]}],
             "at": identity.now_utc(), "sig": "x"}
     fac.net.save_card(card, "public")
     return key
@@ -308,7 +408,47 @@ def test_copy_addressed_the_write_rule_the_check_before_sending_and_the_partial_
             fac.new_conversation("domain-expert-one", ["p1.pub-1"])
             raise AssertionError("a local-only agent must not join")
         except FacilitatorError as ex:
-            assert "exposed local" in str(ex) and "so it cannot be in a conversation" in str(ex), ex
+            assert "is not exposed through the policy public" in str(ex) and "leave domain-expert-one out of the conversation" in str(ex), ex
+    finally:
+        e.close()
+
+
+def test_the_sending_node_refuses_a_write_the_receiving_node_would_refuse_and_the_receiver_still_does():
+    e = env_with(PEER_A.replace("  \"*\": local\n", "  \"*\": public\n"))
+    try:
+        fac = e.register_all()
+        _fake_public_node(fac)
+        fac.ensure_identity("you")
+        # exposed through the receiver's policy: a group with the person is made and written
+        conv = fac.new_conversation("jester", ["you", "p1.pub-1"])
+        fac.write(conv, "jester", "@p1.pub-1 hello", None, None, None, None, 0)
+        # the person is then no longer exposed to the receiver's policy (mesh.yml changed): the write is refused at the sender
+        fac.mesh.expose = {**fac.mesh.expose, "you": ()}
+        before = len(fac.record.read(conv)[1]["messages"])
+        try:
+            fac.write(conv, "jester", "@p1.pub-1 again", None, None, None, None, 0)
+            raise AssertionError("refused expected")
+        except FacilitatorError as ex:
+            msg = str(ex)
+            assert "you is not exposed through the policy public" in msg and "pub-1 gets from this node" in msg, msg
+            assert "expose you in mesh.yml or leave you out of the conversation" in msg and "not written" in msg, msg
+        assert len(fac.record.read(conv)[1]["messages"]) == before                      # nothing stored (so nothing queued)
+        log = peers.refusals(fac.net.store)
+        assert log and log[-1]["what"] == "send write" and "leave you out" in log[-1]["why"], log
+        # a new group with the unexposed person is refused with the same reason, and written in the log
+        try:
+            fac.new_conversation("jester", ["you", "p1.pub-1"])
+            raise AssertionError("refused expected")
+        except FacilitatorError as ex:
+            assert "you is not exposed through the policy public" in str(ex), ex
+        assert peers.refusals(fac.net.store)[-1]["what"] == "send conversation"
+        # a conversation on this node alone is untouched
+        fac.write(fac.new_conversation("jester", ["you"]), "jester", "local only", None, None, None, None, 0)
+        # the receiver's lock two stays: an envelope whose members put the person on the other node, whose card does not list
+        # it, is refused there, whatever the sender checked
+        members = {"jester." + fac.mesh.node_id: fac.mesh.node_id, "p1.pub-1": "pub-1", "you.pub-1": "pub-1"}
+        ok, why = fac.net.check_entries(conv, members, [], "pub-1", "public")
+        assert not ok and "whose card does not list it" in why, why
     finally:
         e.close()
 
@@ -423,10 +563,42 @@ def test_revoke_cuts_a_public_node_off_and_rotates_the_secret_to_the_nodes_that_
         e.close()
 
 
+def test_a_withheld_envelope_keeps_a_push_queued_while_it_was_checked():
+    """The outbox drops a withheld conversation's marker only when no write re-queued it meanwhile: a route entry
+    written just after its message must still be sent (the p2p flow's lost answer to a public node)."""
+    import asyncio
+    e = env_with(PEER_A)
+    try:
+        d = peers.Daemon(e.fac())
+        box = d.store.outbox / "pub-1"
+        box.mkdir(parents=True, exist_ok=True)
+        marker = box / "c-0000000000000001"
+        marker.write_text("t0\n")
+        os.utime(marker, (1_000_000, 1_000_000))
+        calls = []
+
+        def withheld_then_requeued(node, conv):
+            calls.append(conv)
+            if len(calls) == 1:
+                marker.write_text("t1\n")                           # the route entry's push, while this one is checked
+            d.stop = True
+            return None
+        d.entries_envelope = withheld_then_requeued
+        asyncio.run(d.outbox())
+        assert marker.exists(), "a push queued while the envelope was checked was dropped"
+        # with nothing new queued, a withheld marker is dropped as before
+        d.stop = False
+        os.utime(marker, (1_000_000, 1_000_000))
+        asyncio.run(d.outbox())
+        assert not marker.exists(), "a withheld marker with nothing new stayed queued"
+    finally:
+        e.close()
+
+
 def test_the_commands_that_decide_are_refused_inside_an_agents_job():
     e = env_with(PEER_A)
     try:
-        for act in (["approve", "r-1"], ["deny", "r-1"], ["revoke", "x", "--yes"], ["secret"], ["invite", "--level", "public"]):
+        for act in (["approve", "r-1"], ["deny", "r-1"], ["revoke", "x", "--yes"], ["secret"], ["invite", "--policy", "public"]):
             r = subprocess.run([sys.executable, "-I", str(helpers.SRC / "bin" / "facilitator"), "node", *act],
                                capture_output=True, text=True, env={**os.environ, "CLAUDECODE": "1"})
             assert r.returncode == 1 and "agent's job" in r.stderr, (act, r.stderr)

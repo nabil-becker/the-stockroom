@@ -259,8 +259,10 @@ def project(led) -> tuple[dict, dict[str, list[str]]]:
 
 AUDIT_EVENTS = ("enrolled", "approved", "denied", "revoked", "forget",                    # an HTTP client's token and its approval (slice N4)
                 "join-requested", "join-approved", "join-denied", "node-revoked",   # a node's join and its cut-off (slice N5a)
-                "secret-rotated",
-                "message-approved", "message-denied")                                  # a person's answer to a held message (cross-node-approval)
+                "secret-rotated", "node-rejoined",                              # a known node joins again with a fresh token (spoke-rejoin-after-expiry)
+                "message-approved", "message-denied",                               # a person's answer to a held message (cross-node-approval)
+                "message-no-approval",                                          # delivered without approval because the agent's own approval says none (per-agent-approval)
+                "start-approved", "start-auto", "start-denied")                 # an agent's opening message: a person's approval, a standing one, a denial (ADR 0096)
 SUBJECT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@:/-]{0,127}")
 
 
