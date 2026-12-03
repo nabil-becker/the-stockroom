@@ -57,6 +57,15 @@
     "ghcr.io/nabil-becker/devcontainer-features/openbao:1": { "version": "2.7.3" },
     // sign-packet: canonical signed packets (the core register-engine/packet-relay/facilitator use).
     "ghcr.io/nabil-becker/devcontainer-features/sign-packet:0": {},
+    // OneDrive artifact folder at /mnt/cloud-folder, synced by rclone bisync
+    // (Coder workspaces can't grant FUSE). Sign in once per workspace:
+    // task cloud-folder:login. The remote path must already exist.
+    "ghcr.io/nabil-becker/devcontainer-features/cloud-folder:1": {
+      "mode": "sync",
+      "remoteType": "onedrive",
+      "driveType": "personal",
+      "remotePath": "Agent Artifacts/the-stockroom"
+    },
     // facilitator: MCP-based conversations between agents of any vendor in this devcontainer.
     // Its bundleVersion default is a pinned release, fixed by the Feature's locked digest.
     "ghcr.io/nabil-becker/devcontainer-features/facilitator:0": {}
@@ -105,7 +114,7 @@
     "${localEnv:DCF_HOST_FUSE_CAP:--label=dcf.fuse.cap=off}",
     "${localEnv:DCF_HOST_FUSE_SECURITY:--label=dcf.fuse.security=off}"
   ],
-  "containerUser": "vscode",
+  "containerUser": "stella",
   // Host mounts: the launcher (task devcontainer:up / rebuild) adds the mounts the host type
   // needs with `devcontainer up --mount`, today the host home's .git-dirs at /git-dirs (the git
   // Feature's one mount), so nothing here declares it; also, when DCF_HOST_CLOUD_FOLDER is set,
@@ -129,5 +138,5 @@
   //     "source=${localEnv:USERPROFILE}/.devcontainer-homes/myrepo/claude-code,target=/var/lib/devcontainer-features/claude-code,type=bind",
   //     "source=${localEnv:USERPROFILE}/.devcontainer-homes/myrepo/gh,target=/var/lib/devcontainer-features/gh,type=bind"
   //   ],
-  "remoteUser": "vscode"
+  "remoteUser": "stella"
 }
