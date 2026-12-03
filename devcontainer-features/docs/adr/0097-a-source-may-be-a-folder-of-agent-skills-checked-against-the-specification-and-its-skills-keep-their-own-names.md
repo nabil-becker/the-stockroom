@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | proposed (the Operator asked for a skill repository, archify, to join the personal standard skill set through the registry; accepted when the pull request is merged) |
+| **Status** | accepted |
 | **Date** | 2026-12-03 |
-| **Deciders** | the Operator; proposed by an agent session |
+| **Deciders** | the Operator |
 
 ## Context
 
@@ -71,9 +71,12 @@ Copies 25 MB into a repository the Operator maintains and loses the upstream pin
   values are not written into it unless it also gives a `body`.
 - A layer list that uses `format` needs component-registry 2.3.0 or later: release the Feature,
   bump the consumer's pin, then add the layer.
+- A namespaced layer cannot list a skills folder yet. Allowing it waits on the separate decision
+  to make namespaced names spec compliant; it can be added then without changing this one.
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-03 | First draft. |
+| 2026-12-03 | Accepted by the Operator; namespaced skills folders left for later. |
