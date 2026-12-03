@@ -72,7 +72,8 @@
       "mode": "sync",
       "remoteType": "onedrive",
       "driveType": "personal",
-      "remotePath": "Agent Artifacts/the-stockroom"
+      "remotePath": "Agent Artifacts/the-stockroom",
+      "rcloneVersion": "1.75.2"
     },
     // facilitator: MCP-based conversations between agents of any vendor in this devcontainer.
     // Its bundleVersion default is a pinned release, fixed by the Feature's locked digest.
