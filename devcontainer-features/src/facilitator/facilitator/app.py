@@ -9,7 +9,8 @@ import json
 import time
 from dataclasses import dataclass, field
 
-from . import __version__, clients as clients_mod, collector, directory, guard, mesh as mesh_mod, participants, router, transport
+from . import __version__, clients as clients_mod, collector, directory, guard, mesh as mesh_mod, participants, router, \
+    starts as starts_mod, transport
 from .infra import Infra
 from .record import FACILITATOR, Record, RecordError, new_id
 from .settings import Settings
@@ -41,6 +42,7 @@ class Turn:
     root_thread: str
     hops: int
     tasks: list[tuple[str, str]] = field(default_factory=list)     # (conversation, task)
+    at: float = field(default_factory=time.time)                   # when it was received: say derives from it for TURN_HOURS
 
 
 class Facilitator:
@@ -61,6 +63,7 @@ class Facilitator:
         from .audit import Audit
         self.audit = Audit(self)
         self.clients.sink = self.audit.on_line          # every enrolment event is also a signed entry (ruling HC3)
+        self.drafts = starts_mod.Drafts(self.state)     # an agent's opening messages waiting for a person (ADR 0096)
 
     # ------------------------------------------------------------ parts, made when first needed
 
@@ -78,11 +81,17 @@ class Facilitator:
             self._record = Record(self.state, self.signer, self.net)
         return self._record
 
-    def limits_for(self, level: str) -> guard.Limits:
-        """The loop guard's limits at a level (ruling AD: the preset's, then the Feature options, then mesh.yml)."""
-        if level == "local" and not self.mesh.limits_file.get("local"):
-            return self.limits
-        g = lambda k: self.mesh.limit(level, k, self.s)[0]      # noqa: E731
+    def limits_for(self, policies) -> guard.Limits:
+        """The loop guard's limits for a policy, or for the set of policies a message's lineage crossed (the tightest of each of
+        hops, budget and rate: there is no order between policies, so the one that allows least wins). `local` alone (or none)
+        is the Feature options, unless mesh.yml sets policies.local (or the deprecated limits.local)."""
+        names = [policies] if isinstance(policies, str) or policies is None else list(policies)
+        names = [n for n in names if n != mesh_mod.LOCAL]
+        if not names:
+            if not self.mesh.limits_file.get(mesh_mod.LOCAL) and not self.mesh.local_spec:
+                return self.limits
+            names = [mesh_mod.LOCAL]
+        g = lambda k: min(self.mesh.limit(n, k, self.s)[0] for n in names)      # noqa: E731
         return guard.Limits(g("hops"), g("budget"), g("rate"))
 
     # ------------------------------------------------------------ HTTP clients (slice N4)
@@ -91,19 +100,19 @@ class Facilitator:
         """Whether a handle is one of this node's HTTP clients (a roster entry of kind http)."""
         return self.state.roster().get(handle, {}).get("kind") == "http"
 
-    def caller_level(self, handle: str) -> str:
-        """The level a caller reaches from: an HTTP client's is its domain's (http.<home domain>: public unless
-        mesh.yml maps it private); everything on this node is local."""
-        return self.mesh.http_level() if self.is_http(handle) else "local"
+    def caller_level(self, handle: str):
+        """The policy a caller reaches through: an HTTP client's is its domain's (http.<home domain>, else the policy marked
+        `http`); everything on this node is local. (The method keeps its name; the value is a policy.)"""
+        return self.mesh.http_policy() if self.is_http(handle) else mesh_mod.LOCAL
 
     def visible(self, caller: str, handle: str) -> bool:
         """The reach rule for one name: whether `caller` may see and message `handle`. A local caller sees all; an HTTP
-        client sees only what is exposed at its level or wider, never another HTTP client, never another node's."""
+        client sees only what is exposed through its policy, never another HTTP client, never another node's."""
         if not self.is_http(caller):
             return True
         if self.is_http(handle) or handle == FACILITATOR:
             return False
-        return mesh_mod.reach_ok(self.caller_level(caller), self.mesh.exposure(handle))
+        return self.mesh.reaches(self.caller_level(caller), handle)
 
     def known_for(self, author: str) -> set[str]:
         """The names the router may meet for a message of `author`: for an HTTP client only what it may see, so a
@@ -115,15 +124,15 @@ class Facilitator:
 
     def http_precheck(self, handle: str, text: str) -> None:
         """The abuse limits of an HTTP client, before anything is written (so a refusal leaves no empty conversation):
-        the level's max_packet, and its rate counted for the client across all its conversations (proposal 11.3: per
+        the policy's max_packet, and its rate counted for the client across all its conversations (proposal 11.3: per
         client, however many conversations or connections it opens)."""
         if not self.is_http(handle):
             return
-        level = self.mesh.http_level()
+        level = self.mesh.http_policy()
         cap = mesh_mod.size(self.mesh.limit(level, "max_packet")[0])
         n = len((text or "").encode())
         if n > cap:
-            raise FacilitatorError(f"message too large: {n} bytes; the {level} level's max_packet is {cap}; "
+            raise FacilitatorError(f"message too large: {n} bytes; the {level} policy's max_packet is {cap}; "
                                    "this message was not written")
         rate = self.limits_for(level).rate_limit
         now, count = time.time(), 0
@@ -131,19 +140,19 @@ class Facilitator:
             _, proj, _ = self.record.read(c)
             count += sum(1 for m in proj["messages"].values() if m["from"] == handle and now - guard._t(m["at"]) < 60)
         if count >= rate:
-            raise FacilitatorError(f"rate limit: {handle} wrote {count} messages in the last minute; the {level} level allows "
+            raise FacilitatorError(f"rate limit: {handle} wrote {count} messages in the last minute; the {level} policy allows "
                                    f"{rate} a minute for a client, counted across all its conversations; this one was not written")
 
     def approval_gate(self, handle: str, now: float, conv: str | None = None, mid: str | None = None,
                       led=None, proj=None) -> guard.Verdict | None:
-        """The approval of limits.<level>.approval for an HTTP client's message (proposal 7): a Verdict that holds it
+        """The approval of limits.<policy>.approval for an HTTP client's message (proposal 7): a Verdict that holds it
         until a person approves; None when no approval is needed or it stands. first-contact asks once per client
         (and per approval_ttl); every-message asks for each message, per-conversation for the first of each of the
         client's conversations (the person's answer is a notice of this node's facilitator in the conversation)."""
         handle = self.local_of(handle) or handle
         if not self.is_http(handle):
             return None
-        level = self.mesh.http_level()
+        level = self.mesh.http_policy()
         mode = self.mesh.limit(level, "approval")[0]
         if mode == "none":
             return None
@@ -153,7 +162,7 @@ class Facilitator:
             ttl = mesh_mod.seconds(self.mesh.limit(level, "approval_ttl")[0])
             if self.clients.approved(handle, ttl, now):
                 return None
-            return guard.Verdict(False, "approval", f"first contact: {handle} is an HTTP client at level {level}; a person "
+            return guard.Verdict(False, "approval", f"first contact: {handle} is an HTTP client at policy {level}; a person "
                                                     f"must approve it before its messages are delivered (facilitator http "
                                                     f"approve {handle}, or the approve tool of a person's session); held up to "
                                                     f"{HELD_DAYS} days")
@@ -163,8 +172,8 @@ class Facilitator:
         if state == "":
             return None
         if state == "denied":
-            return guard.Verdict(False, "approval", f"a person denied this message ({mode} at level {level}); it is not delivered")
-        return guard.Verdict(False, "approval", f"{mode}: {handle} is an HTTP client at level {level}; a person must approve "
+            return guard.Verdict(False, "approval", f"a person denied this message ({mode} at policy {level}); it is not delivered")
+        return guard.Verdict(False, "approval", f"{mode}: {handle} is an HTTP client at policy {level}; a person must approve "
                                                 f"this {'message' if mode == 'every-message' else 'conversation'} before it is "
                                                 f"delivered {how}")
 
@@ -175,21 +184,35 @@ class Facilitator:
         h, n = router.split(author)
         return n if n and n != self.mesh.node_id else h
 
-    def message_mode(self, author: str) -> tuple[str, str]:
-        """(the approval mode, the level) this node applies to a message by `author` that did not start in this node's own
-        agents: another node's by its card's level, an HTTP client's by the HTTP level; ('none', 'local') otherwise. The
-        receiving node decides, whatever the sender's node did."""
+    def message_mode(self, author: str, assignee: str | None = None) -> tuple[str, str]:
+        """(the approval mode, the policy) this node applies to a message by `author` that did not start in this node's own
+        agents: another node's by its card's policy, an HTTP client's by the HTTP policy; ('none', local) otherwise. The
+        receiving node decides, whatever the sender's node did. For a message of another node addressed to `assignee`
+        (this node's agent, a handle or a principal), that agent's own approval (mesh.yml expose.<handle>, 0.9.3) replaces
+        the policy's; the policy in the answer is still the sender's."""
         local = self.local_of(author)
         if local is not None:
             if self.is_http(local):
-                lv = self.mesh.http_level()
+                lv = self.mesh.http_policy()
                 return self.mesh.limit(lv, "approval")[0], lv
-            return "none", "local"
+            return "none", mesh_mod.LOCAL
         n = router.split(author)[1]
         card = self.net.cards().get(n) if self.net.active else None
         if not card:
-            return "none", "local"
-        return self.mesh.limit(card["level"], "approval")[0], card["level"]
+            return "none", mesh_mod.LOCAL
+        mode = self.mesh.limit(card["level"], "approval")[0]
+        own = self.agent_override(assignee)
+        return (own[0] if own else mode), card["level"]
+
+    def agent_override(self, assignee: str | None) -> tuple[str, str] | None:
+        """(approval, source) of the mesh.yml expose entry of this node's agent `assignee`, None when it sets none."""
+        h = self.local_of(assignee) if assignee else None
+        return self.mesh.agent_approval(h) if h else None
+
+    def cross_assignees(self, proj: dict, mid: str, submitted: bool = True) -> list[str]:
+        """The handles of this node's agents with a task for message `mid` (a submitted one, unless `submitted` is False)."""
+        return sorted({self.local_of(t["assignee"]) for r in proj["routes"].get(mid, []) for t in r["tasks"]
+                       if self.local_of(t["assignee"]) and (not submitted or proj["tasks"][t["task"]]["state"] == "submitted")})
 
     def own_answers(self, conv: str, led, proj: dict) -> tuple[set, set, set]:
         """(message ids approved, message ids denied, message ids with a held notice) by notices that THIS node's
@@ -204,12 +227,12 @@ class Facilitator:
                     {"approved": ok, "denied": no, "approval": held}[n["code"]].add(r["message_id"])
         return ok, no, held
 
-    def hold_state(self, conv: str, led, proj: dict, mid: str, mode: str | None = None) -> str:
+    def hold_state(self, conv: str, led, proj: dict, mid: str, mode: str | None = None, assignee: str | None = None) -> str:
         """'' (delivered or no approval needed), 'held' (waits for a person), 'denied' or 'expired' (held more than
         HELD_DAYS: never delivered) for a message under every-message or per-conversation."""
         m = proj["messages"][mid]
         if mode is None:
-            mode = self.message_mode(m["from"])[0]
+            mode = self.message_mode(m["from"], assignee)[0]
         if mode not in MESSAGE_APPROVALS:
             return ""
         ok, no, _ = self.own_answers(conv, led, proj)
@@ -239,18 +262,25 @@ class Facilitator:
                 continue
             for mid in proj["order"]:
                 m = proj["messages"][mid]
-                mode, level = self.message_mode(m["from"])
-                if mode not in MESSAGE_APPROVALS:
-                    continue
                 rs = proj["routes"].get(mid, [])
                 if self.local_of(m["from"]) is None:
-                    if not any(self.local_of(t["assignee"]) and proj["tasks"][t["task"]]["state"] == "submitted"
-                               for r in rs for t in r["tasks"]):
+                    # each of this node's agents with a task for it decides by its own approval (the policy's unless expose sets one)
+                    mode, level = "none", ""
+                    for a in self.cross_assignees(proj, mid):
+                        md, lv = self.message_mode(m["from"], a)
+                        if md in MESSAGE_APPROVALS and self.hold_state(c, led, proj, mid, md, a) in ("held", "expired"):
+                            mode, level = md, lv
+                            break
+                    if mode == "none":
                         continue
-                elif not (rs and not any(r["tasks"] for r in rs) and any(h["reason"] == "approval" for h in rs[-1]["held"])):
-                    continue
-                if self.hold_state(c, led, proj, mid, mode) not in ("held", "expired"):
-                    continue
+                else:
+                    mode, level = self.message_mode(m["from"])
+                    if mode not in MESSAGE_APPROVALS:
+                        continue
+                    if not (rs and not any(r["tasks"] for r in rs) and any(h["reason"] == "approval" for h in rs[-1]["held"])):
+                        continue
+                    if self.hold_state(c, led, proj, mid, mode) not in ("held", "expired"):
+                        continue
                 age = now - clients_mod.parse_iso(m["at"])
                 out.append({"conversation": c, "message_id": mid, "from": m["from"], "node": self.sender_of(m["from"]),
                             "level": level, "mode": mode, "line": (m["text"].strip().splitlines() or [""])[0][:80],
@@ -275,7 +305,7 @@ class Facilitator:
             if not approve:
                 self.record.add(c, FACILITATOR, "notice", {"thread": c, "code": "denied", "text":
                                 f"denied by {by} at {self.mesh.node_id}: this message from {h['from']} is not delivered "
-                                f"({h['mode']} at level {h['level']})", "refs": ref})
+                                f"({h['mode']} at policy {h['level']})", "refs": ref})
                 self.audit_event("message-denied", mid, by, f"{c} from {h['from']} ({h['mode']}, {h['level']})")
                 out.append({**what, "conversation": c, "message_id": mid, "delivered": False, "answer": "denied"})
                 continue
@@ -287,7 +317,7 @@ class Facilitator:
                 continue
             self.record.add(c, FACILITATOR, "notice", {"thread": c, "code": "approved", "text":
                             f"approved by {by} at {self.mesh.node_id}: this message from {h['from']} is delivered now "
-                            f"({h['mode']} at level {h['level']})", "refs": ref})
+                            f"({h['mode']} at policy {h['level']})", "refs": ref})
             self.audit_event("message-approved", mid, by, f"{c} from {h['from']} ({h['mode']}, {h['level']})")
             delivered = True
             if self.local_of(h["from"]) is not None:          # an HTTP client's: it was not routed, so route it now
@@ -301,6 +331,30 @@ class Facilitator:
         except Exception:                      # noqa: BLE001 - the notice in the conversation is the record; audit replay catches up
             pass
 
+    def note_overrides(self, conv: str) -> int:
+        """Records, once per message, in the audit register, each message of another node that an agent's own approval
+        (mesh.yml expose.<handle>, 0.9.3) lets through where the policy's approval would have held it, so `verify` can say
+        why it was not held. A message the policy would not have held is not recorded."""
+        try:
+            led, proj, _ = self.record.read(conv)
+            done = {e["subject"] for e in self.audit.events() if e["event"] == "message-no-approval"}
+        except Exception:                      # noqa: BLE001
+            return 0
+        n = 0
+        for mid in proj["order"]:
+            m = proj["messages"][mid]
+            if self.local_of(m["from"]) is not None or mid in done:
+                continue
+            for a in self.cross_assignees(proj, mid, False):
+                own = self.agent_override(a)
+                lvl = self.message_mode(m["from"])
+                if own and own[0] == "none" and lvl[0] != "none":
+                    self.audit_event("message-no-approval", mid, FACILITATOR,
+                                     f"agent override, {a}: {own[1]} approval none; limits.{lvl[1]}.approval {lvl[0]} would have applied")
+                    n += 1
+                    break
+        return n
+
     def note_held(self, conv: str) -> int:
         """Marks in the record, with a notice of this node's facilitator, each message of another node that waits here for
         a person (every-message, per-conversation), so the sender's replica shows it is held and why. Once per message."""
@@ -312,12 +366,15 @@ class Facilitator:
         n = 0
         for mid in proj["order"]:
             m = proj["messages"][mid]
-            mode, level = self.message_mode(m["from"])
-            if mode not in MESSAGE_APPROVALS or self.local_of(m["from"]) is not None or mid in seen:
+            if self.local_of(m["from"]) is not None or mid in seen:
                 continue
-            if not any(self.local_of(t["assignee"]) for r in proj["routes"].get(mid, []) for t in r["tasks"]):
-                continue
-            if self.hold_state(conv, led, proj, mid, mode) != "held":
+            mode, level = "none", ""
+            for a in self.cross_assignees(proj, mid):
+                md, lv = self.message_mode(m["from"], a)
+                if md in MESSAGE_APPROVALS and self.hold_state(conv, led, proj, mid, md, a) == "held":
+                    mode, level = md, lv
+                    break
+            if mode == "none":
                 continue
             self.record.add(conv, FACILITATOR, "notice", {"thread": conv, "code": "approval", "text":
                             f"held at {self.mesh.node_id}: a person there must approve this message from {m['from']} before it "
@@ -344,7 +401,7 @@ class Facilitator:
         pub, where = self.signer.ensure_key(name)
         self.state.set_identity(name, kind="http", key=pub, keystore=where,
                                 registered=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-        level = self.mesh.http_level()
+        level = self.mesh.http_policy()
         return {"client": name, "token": token, "level": level, "id": self.clients.spiffe_id(self.mesh, name),
                 "approval": self.mesh.limit(level, "approval")[0]}
 
@@ -381,13 +438,16 @@ class Facilitator:
             return False, "mesh.yml has findings, so the node runs standalone (fail narrow); fix them (facilitator check)"
         if self.mesh.preset == "solo":
             return False, ("HTTP is refused under the preset solo (mesh.yml, or none): set preset: team, which allows the "
-                           "level HTTP clients are mapped to")
+                           "policy HTTP clients are mapped to")
         if cfg.http_errors:
             return False, "; ".join(cfg.http_errors)
         h = cfg.http
-        lv = self.mesh.http_level()
+        lv = self.mesh.http_policy()
+        if lv is None:
+            return False, ("no policy for HTTP clients: mark one policy `http: true`, or map http." + self.mesh.home_domain
+                           + " in trust (facilitator check)")
         if self.mesh.limit(lv, "approval")[0] != "none" and not cfg.humans:
-            return False, ("approval: " + self.mesh.limit(lv, "approval")[0] + " at level " + lv + " needs a person to approve, and facilitator.yml's "
+            return False, ("approval: " + self.mesh.limit(lv, "approval")[0] + " at policy " + lv + " needs a person to approve, and facilitator.yml's "
                            "humans names nobody")
         if h.insecure and self.mesh.preset == "open":
             return False, ("http.insecure: true is refused under preset: open (a node reachable by strangers never runs "
@@ -473,7 +533,7 @@ class Facilitator:
         longer than HELD_DAYS is not (ruling BG)."""
         out = []
         now = time.time()
-        if self.mesh.limit(self.mesh.http_level(), "approval")[0] in MESSAGE_APPROVALS:
+        if self.mesh.limit(self.mesh.http_policy(), "approval")[0] in MESSAGE_APPROVALS:
             return out                         # these wait per message: facilitator approve <message> (answer_message)
         for c, mid in self.held_for_approval(name):
             _, proj, _ = self.record.read(c)
@@ -491,14 +551,14 @@ class Facilitator:
             out.append({"conversation": c, "message_id": mid, "delivered": r["delivered"], "to": r["to"]})
         return out
 
-    def remote_first_contact(self, principal: str) -> bool:
-        """Whether a message from another node's agent waits for a person's approval (level public, approval first-contact,
+    def remote_first_contact(self, principal: str, assignee: str | None = None) -> bool:
+        """Whether a message from another node's agent waits for a person's approval (a stranger policy, approval first-contact,
         and no unexpired approval of that agent): the receiving node enforces it, whatever the sender's node did."""
         h, n = router.split(principal)
         if not n or n == self.mesh.node_id or not self.net.active:
             return False
         card = self.net.cards().get(n)
-        if not card or self.mesh.limit(card["level"], "approval")[0] != "first-contact":
+        if not card or self.message_mode(principal, assignee)[0] != "first-contact":
             return False
         ttl = mesh_mod.seconds(self.mesh.limit(card["level"], "approval_ttl")[0])
         ap = self.net.approvals().get(principal)
@@ -516,13 +576,13 @@ class Facilitator:
                     continue
                 for t in proj["tasks"].values():
                     m = proj["messages"].get(t["message_id"])
-                    if m and t["state"] == "submitted" and self.local_of(t["assignee"]) and self.remote_first_contact(m["from"]):
+                    if m and t["state"] == "submitted" and self.local_of(t["assignee"]) and self.remote_first_contact(m["from"], t["assignee"]):
                         seen.setdefault(m["from"], set()).add(c)
             for who, convs in sorted(seen.items()):
                 out.append({"client": who, "held": len(convs), "conversations": sorted(convs), "id": f"spiffe://{self.net.cards()[router.split(who)[1]]['card']['domain']}/node/{router.split(who)[1]}/agent/{router.split(who)[0]}"})
         for name, c in sorted(self.clients.all().items()):
             if c["status"] not in ("enrolled", "approved") or not self.is_http(name) \
-                    or self.mesh.limit(self.mesh.http_level(), "approval")[0] in MESSAGE_APPROVALS:
+                    or self.mesh.limit(self.mesh.http_policy(), "approval")[0] in MESSAGE_APPROVALS:
                 continue
             held = self.held_for_approval(name)
             if held:
@@ -534,13 +594,14 @@ class Facilitator:
         """handle -> what another node's admitted card says of it (empty when standalone)."""
         return self.net.remote() if self.net.active else {}
 
-    def level_of_message(self, proj: dict, mid: str, convs: dict | None = None) -> str:
-        """A message's origin level (proposal 9): the widest level of the writers of its lineage, by reply_to
-        and refs, as far as this node holds it. A writer's level is its card's, or local for this node's own."""
+    def level_of_message(self, proj: dict, mid: str, convs: dict | None = None) -> frozenset:
+        """A message's origin policies (proposal 9): the set of policies of the writers of its lineage, by reply_to and refs, as
+        far as this node holds it (empty: this node's own agents only). A writer's policy is its card's, or local for this node's
+        own. Policies are not ordered: limits_for takes the tightest of the set."""
         http = any(i.get("kind") == "http" for i in self.state.roster().values())
         if not self.net.active and not http:
-            return "local"
-        level, seen, todo = "local", set(), [(None, mid)]
+            return frozenset()
+        level, seen, todo = set(), set(), [(None, mid)]
         while todo:
             c, m_id = todo.pop()
             p = proj if c is None else (convs or {}).get(c)
@@ -555,15 +616,16 @@ class Facilitator:
                 continue
             seen.add((c, m_id))
             if self.is_http(m["from"]):
-                level = mesh_mod.wider(level, self.mesh.http_level())
+                level.add(self.mesh.http_policy())
             elif self.net.active:
-                level = mesh_mod.wider(level, self.net.level_of(m["from"], m.get("key")))
+                level.add(self.net.level_of(m["from"], m.get("key")))
             if m.get("reply_to"):
                 todo.append((c, m["reply_to"]))
             for r in m.get("refs", []):
                 if "message_id" in r:
                     todo.append((r["thread"], r["message_id"]))
-        return level
+        level.discard(mesh_mod.LOCAL)
+        return frozenset(level)
 
     def participants(self):
         if self._list is None:
@@ -670,18 +732,53 @@ class Facilitator:
         for h in [x for x in members if x in self.humans()]:
             self.ensure_identity(h)
         if remote:
-            # a conversation shared with another node: each local member must be exposed at least as wide as
-            # the widest level of the remote ones (the reach rule, applied again by the receiving node)
-            widest = "local"
+            # a conversation shared with another node: each local member must be exposed through
+            # the policy of each remote one (the reach rule, applied again by the receiving node)
             for r in remote.values():
-                widest = mesh_mod.wider(widest, r["level"])
-            for m in members:
-                if m not in remote and not mesh_mod.reach_ok(widest, self.mesh.exposure(m)):
-                    raise FacilitatorError(f"{m} is exposed {self.mesh.exposure(m)} (mesh.yml expose), so it cannot be in a "
-                                           f"conversation with {', '.join(sorted(remote))} at level {widest}")
+                if not self.mesh.known(r["level"]):
+                    raise FacilitatorError(f"{r['handle']} is at the policy {r['level']!r}, which this node does not define "
+                                           f"({self.mesh.names()}); only this node's own mesh.yml defines its policies")
+            why = self.unexposed_member([m for m in members if m not in remote],
+                                        {r["node"]: r["level"] for r in remote.values()})
+            if why:
+                self.net.refuse("conversation", why)
+                raise FacilitatorError(why)
         kind = "direct" if len(members) == 2 else "group"
         humans = list(self.humans()) + [m for m, r in remote.items() if r.get("kind") == "human"]
         return self.record.create(kind, members, humans, title, remote=remote, node=self.mesh.node_id)
+
+    def unexposed_member(self, locals_: list[str], nodes: dict[str, str]) -> str | None:
+        """The sending node's check (the receiver's lock two applied before anything is stored or queued): the reason
+        one of this node's members is not exposed through the policy a node of the conversation gets from this node
+        (the card it holds of this node would not list it, so it refuses every entry), or None. `nodes`: node -> policy."""
+        roster = self.state.roster()
+        for h in locals_:
+            for node, lv in sorted(nodes.items()):
+                if not self.mesh.known(lv):
+                    return (f"{node} is at the policy {lv!r}, which this node does not define ({self.mesh.names()}); "
+                            "only this node's own mesh.yml defines its policies")
+                if not self.mesh.reaches(lv, h):
+                    return (f"{h} is not exposed through the policy {lv}, the one {node} gets from this node (mesh.yml expose: "
+                            f"{', '.join(self.mesh.exposure(h)) or 'none'}), so {node} would refuse every message of this "
+                            f"conversation: expose {h} in mesh.yml or leave {h} out of the conversation")
+                if not roster.get(h, {}).get("key"):
+                    return (f"{h} is not registered here (no key), so the card {node} holds of this node does not list it: "
+                            f"facilitator register {h}, or leave {h} out of the conversation")
+        return None
+
+    def check_sendable(self, th: dict) -> None:
+        """Refuse a write into a shared conversation when a member on this node is not exposed to a node of it."""
+        if not self.net.active:
+            return
+        me = self.mesh.node_id
+        cards = self.net.cards()
+        nodes = {n: cards[n]["level"] for m in th["members"] if (n := router.split(m)[1]) and n != me and n in cards}
+        if not nodes:
+            return
+        why = self.unexposed_member([h for m in th["members"] if (h := self.local_of(m)) is not None], nodes)
+        if why:
+            self.net.refuse("write", why)
+            raise FacilitatorError(f"{why}; this message was not written")
 
     def conversations_of(self, handle: str) -> list[str]:
         out = []
@@ -712,10 +809,11 @@ class Facilitator:
         human = me in th["humans"]
         lim = self.limits_for(self.conv_level(th))
         self.addressed_rule(th, proj, me, text, to, reply_to)
+        self.check_sendable(th)
         if self.is_http(author):
             for mm in th["members"]:
                 if mm != me and not self.visible(author, router.split(mm)[0]):
-                    raise FacilitatorError(f"{mm} is no longer reachable from your level; this message was not written")
+                    raise FacilitatorError(f"{mm} is no longer reachable through your policy; this message was not written")
             self.http_precheck(author, text)
         if not human and not guard.rate_ok(proj, me, lim, time.time()):
             raise FacilitatorError(f"rate limit: {author} wrote {lim.rate_limit} messages in the last minute; "
@@ -827,18 +925,18 @@ class Facilitator:
                 "tasks": [t["task"] for t in tasks], "held": held, "notified": delivered,
                 "notices": [t for _, t in notices], "delivered": verdict.deliver}
 
-    def conv_level(self, thread: dict) -> str:
-        """The widest level of a conversation's members (local for this node's own)."""
-        level = "local"
+    def conv_level(self, thread: dict) -> frozenset:
+        """The policies of a conversation's members (empty: this node's own only)."""
+        level = set()
         if self.net.active:
             remote = self.remote()
             for m in thread["members"]:
                 if self.local_of(m) is None and m in remote:
-                    level = mesh_mod.wider(level, remote[m]["level"])
+                    level.add(remote[m]["level"])
         for m in thread["members"]:
             if self.is_http(router.split(m)[0]):
-                level = mesh_mod.wider(level, self.mesh.http_level())
-        return level
+                level.add(self.mesh.http_policy())
+        return frozenset(level)
 
     def send(self, author: str, text: str, conv: str | None = None, to: list[str] | None = None,
              tr=None) -> dict:
@@ -855,7 +953,7 @@ class Facilitator:
 
     def send_http(self, client: str, text: str, conv: str | None = None, to: list[str] | None = None, tr=None) -> dict:
         """An HTTP client's `say` with no message received to answer: it begins a conversation (the node vouches for the
-        client with `via`; the message is a chain's root, hops 0, held until a person approves at level public) or writes
+        client with `via`; the message is a chain's root, hops 0, held until a person approves) or writes
         in one it is a member of. It never continues a paused one and never counts as a person."""
         if not self.is_http(client):
             raise FacilitatorError(f"{client} is not an HTTP client of this node")
@@ -903,9 +1001,9 @@ class Facilitator:
             for t in proj["tasks"].values():
                 if t["assignee"] == self.p(c, handle) and t["state"] == "submitted":
                     m = proj["messages"][t["message_id"]]
-                    if self.remote_first_contact(m["from"]):
+                    if self.remote_first_contact(m["from"], handle):
                         continue                        # another node's agent a person has not approved: held, shown to them
-                    if self.local_of(m["from"]) is None and self.hold_state(c, led, proj, t["message_id"]):
+                    if self.local_of(m["from"]) is None and self.hold_state(c, led, proj, t["message_id"], None, handle):
                         continue                        # every-message, per-conversation: held, denied or expired
                     out.append({"conv": c, "task": t["task"], "message": m, "pos": (t["at"], pos.get(t["history"][0][2], 0)),
                                 "members": proj["thread"]["members"]})
@@ -936,17 +1034,245 @@ class Facilitator:
         return self.dispatch(turn.conv, mid, tr)
 
     def say(self, handle: str, turn: Turn | None, conv: str | None, text: str, to: list[str] | None = None, tr=None) -> dict:
-        if turn is None:
-            raise FacilitatorError("a chain begins with a human: say needs a message you received (call receive first)")
+        """An agent's turn in another conversation. With a message received (and not older than TURN_HOURS) it derives from that
+        message, one hop more; opening a new conversation that way counts toward the agent's start_rate (the breadth limit).
+        With none it is an opening message of the agent's own: a draft a person approves (approved start), or, where mesh.yml
+        says `start: auto`, sent under that standing approval (ADR 0096)."""
+        if turn is None or time.time() - turn.at > starts_mod.TURN_HOURS * 3600:
+            return self.start(handle, conv, text, to, tr)
         self.http_precheck(handle, text)
         if not conv or conv == "new":
             named = [h for h in dict.fromkeys([*(to or []), *router.mentions(text, self.nodes())]) if h not in ("all", handle)]
             if not named:
                 raise FacilitatorError("say in a new conversation needs someone to say it to: to=[handle]")
+            self.check_breadth(handle, self.target_policies(handle, named))
             conv = self.new_conversation(handle, named)
+            self.drafts.note_opened(handle)
         refs = [{"thread": turn.conv, "message_id": turn.message_id}]
         mid = self.write(conv, handle, text, to, None, turn.root, turn.root_thread, turn.hops + 1, refs)
         return self.dispatch(conv, mid, tr)
+
+    # ------------------------------------------------------------ an agent's opening message (approved start, ADR 0096)
+
+    def target_policies(self, handle: str, named: list[str] | None = None, conv: str | None = None) -> frozenset:
+        """The policies an opening message reaches: each target's (another node's agent by its card, an HTTP client by the
+        HTTP policy, this node's own `local`), or a conversation's members'."""
+        out = set()
+        if conv:
+            _, proj, _ = self.record.read(conv)
+            th = proj["thread"]
+            out |= set(self.conv_level(th))
+            if any(self.local_of(m) not in (None, handle) for m in th["members"]):
+                out.add(mesh_mod.LOCAL)
+            return frozenset(out or {mesh_mod.LOCAL})
+        remote = self.remote()
+        for n in named or []:
+            try:
+                q = self.resolve_one(n.lower().lstrip("@"))
+            except FacilitatorError:
+                q = n
+            if q in remote:
+                out.add(remote[q]["level"])
+            elif self.is_http(q):
+                out.add(self.mesh.http_policy())
+            else:
+                out.add(mesh_mod.LOCAL)
+        return frozenset(x for x in out if x) or frozenset({mesh_mod.LOCAL})
+
+    def start_mode(self, handle: str, policies) -> tuple[str, str]:
+        """(approve | auto, where it came from) for an agent's opening message to these policies: the agent's own expose entry
+        (mesh.yml expose.<handle>.start), else the tightest of the policies' `start` (approve when any says approve). Never
+        auto toward a stranger policy, whatever mesh.yml says."""
+        pols = sorted(policies) or [mesh_mod.LOCAL]
+        stranger = [p for p in pols if self.mesh.is_stranger(p)]
+        own = self.mesh.agent_start(handle).get("start")
+        if own:
+            if own[0] == "auto" and stranger:
+                return "approve", f"policy {stranger[0]} is a stranger policy (never auto)"
+            return own
+        src = ""
+        for p in pols:
+            v, src = self.mesh.limit(p, "start")
+            if v != "auto" or p in stranger:
+                return "approve", src
+        return "auto", src
+
+    def start_rate(self, handle: str, policies) -> tuple[int, str]:
+        """(opening messages an hour, where it came from): the agent's own expose start_rate, else the tightest of the
+        policies'."""
+        own = self.mesh.agent_start(handle).get("start_rate")
+        if own:
+            return int(own[0]), own[1]
+        return min((self.mesh.limit(p, "start_rate", self.s) for p in sorted(policies) or [mesh_mod.LOCAL]), key=lambda x: x[0])
+
+    def check_breadth(self, handle: str, policies) -> None:
+        """The breadth limit: an agent opens at most start_rate conversations an hour on its own (from a received message, or
+        under a standing approval), counted across all its conversations. A person's approved start is not counted."""
+        n, src = self.start_rate(handle, policies)
+        have = self.drafts.opened(handle)
+        if have >= n:
+            raise FacilitatorError(f"start rate: @{handle} opened {have} conversations in the last hour; {src} allows {n} an "
+                                   "hour (start_rate); this one was not written")
+
+    def start_person(self, handle: str) -> tuple[str | None, str]:
+        """(the person an agent's opening message is approved by or recorded under, why not): the agent's expose start_by, else
+        the node's only person; None when that cannot be told."""
+        humans = list(self.humans())
+        own = self.mesh.agent_start(handle).get("start_by")
+        if own:
+            if own[0] not in humans:
+                return None, f"{own[1]} start_by {own[0]} is not a human of facilitator.yml ({', '.join(humans) or 'none'})"
+            return own[0], ""
+        if len(humans) == 1:
+            return humans[0], ""
+        if not humans:
+            return None, "facilitator.yml names no human, so nobody can approve an opening message here"
+        return None, f"facilitator.yml has several humans ({', '.join(humans)}): name one with start_by in mesh.yml expose"
+
+    def start(self, handle: str, conv: str | None, text: str, to: list[str] | None = None, tr=None) -> dict:
+        """An agent's opening message: checked as a write would be, then a draft (approve) or sent at once under the standing
+        approval (auto). A draft is never written to the record: nothing is sent until a person approves it."""
+        text = (text or "").strip()
+        if not text:
+            raise FacilitatorError("an empty message")
+        if self.is_http(handle):
+            raise FacilitatorError(f"{handle} is an HTTP client: its say begins a conversation the node vouches for")
+        self.http_precheck(handle, text)
+        tos = list(dict.fromkeys(t.lower().lstrip("@") for t in to)) if to else []
+        if not conv or conv == "new":
+            conv = "new"
+            named = [h for h in dict.fromkeys([*tos, *router.mentions(text, self.nodes())]) if h not in ("all", handle)]
+            if not named:
+                raise FacilitatorError("say in a new conversation needs someone to say it to: to=[handle]")
+            for n in named:
+                q = self.resolve_one(n)
+                if q not in self.known() | set(self.humans()) or q == FACILITATOR:
+                    raise FacilitatorError(f"{n} is not registered (facilitator participants lists them)")
+            pols = self.target_policies(handle, named)
+        else:
+            try:
+                _, proj, _ = self.record.read(conv)
+            except RecordError:
+                proj = {"thread": None}
+            if proj["thread"] is None:
+                raise FacilitatorError(f"no conversation {conv}")
+            if self.p(conv, handle) not in proj["thread"]["members"]:
+                raise FacilitatorError(f"{handle} is not a member of {conv}")
+            pols = self.target_policies(handle, conv=conv)
+        d = {"v": 1, "node": self.mesh.node_id, "agent": handle, "conversation": conv, "to": tos,
+             "mentions": router.mentions(text, self.nodes()), "text": text}
+        person, why = self.start_person(handle)
+        mode, src = self.start_mode(handle, pols)
+        note = ""
+        if mode == "auto":
+            if person is None:
+                note = f"start auto ({src}) does not apply: {why}"
+            else:
+                try:
+                    self.check_breadth(handle, pols)
+                except FacilitatorError as e:
+                    note = f"start auto ({src}) does not apply now: {e}"
+            if not note:
+                h = starts_mod.digest(d)
+                r = self._open_start(d, h, person, "standing", src, tr)
+                self.drafts.note_opened(handle)
+                return r
+        now = time.time()
+        d = {**d, "created": now, "expires": now + starts_mod.DRAFT_HOURS * 3600, "approver": person or "",
+             "mode": mode, "source": src, "note": note}
+        try:
+            h, d, _ = self.drafts.put(d)
+        except starts_mod.StartError as e:
+            raise FacilitatorError(str(e)) from None
+        tok = starts_mod.token(h)
+        who = person or f"a person of this node ({', '.join(self.humans()) or 'none named in facilitator.yml'})"
+        return {"draft": tok, "sha256": h, "status": "waiting", "approver": who, "conversation": conv, "to": tos,
+                "text": d["text"], "expires": _ago(d["expires"]), "note": d.get("note", ""), "delivered": False,
+                "start": {"how": "draft", "mode": mode, "source": src}}
+
+    def pending_starts(self) -> list[dict]:
+        """The drafts waiting for a person, oldest first (the expired ones are dropped)."""
+        out = []
+        for h, d in self.drafts.all():
+            targets = d["to"] or d["mentions"]
+            out.append({"token": starts_mod.token(h), "sha256": h, "agent": d["agent"], "conversation": d["conversation"],
+                        "to": targets, "line": (d["text"].strip().splitlines() or [""])[0][:80], "text": d["text"],
+                        "created": _ago(d.get("created")), "expires": _ago(d.get("expires")), "approver": d.get("approver", "")})
+        return out
+
+    def find_start(self, tok: str) -> tuple[str, dict]:
+        """(hash, draft) for a token: one draft, unexpired, whose stored content still hashes to it; FacilitatorError else."""
+        if not starts_mod.is_token(tok):
+            raise FacilitatorError(f"{tok!r} is not an opening message's token (s- and at least {starts_mod.MIN_TOKEN} hex digits)")
+        got = self.drafts.find(tok)
+        if not got:
+            raise FacilitatorError(f"no opening message waits under {tok} (facilitator mail lists them; one expires after "
+                                   f"{starts_mod.DRAFT_HOURS} h)")
+        if len(got) > 1:
+            raise FacilitatorError(f"{tok} names {len(got)} opening messages: give more of the token "
+                                   f"({', '.join(starts_mod.token(h) for h, _ in got)})")
+        h, d = got[0]
+        try:
+            again = starts_mod.digest(d)
+        except (KeyError, TypeError):
+            again = ""
+        if again != h or not h.startswith(tok[len(starts_mod.PREFIX):]):
+            raise FacilitatorError(f"the stored opening message under {tok} does not match its token: it changed after the token "
+                                   "was issued. Nothing was sent; deny it (facilitator deny " + tok + ") and ask the agent again")
+        if d.get("expires", 0) <= time.time():
+            self.drafts.drop(h)
+            raise FacilitatorError(f"the opening message under {tok} expired ({starts_mod.DRAFT_HOURS} h after it was made); "
+                                   "nothing was sent: ask the agent again")
+        return h, d
+
+    def approve_start(self, tok: str, by: str, tr=None) -> dict:
+        """A person's act (`facilitator approve <token>` in a terminal): the stored draft, checked against its token, is sent:
+        hop 0 by the person (recording the approval), hop 1 by the agent with refs to it."""
+        if by not in self.humans():
+            raise FacilitatorError(f"{by} is not a human of facilitator.yml (humans: {', '.join(self.humans())})")
+        h, d = self.find_start(tok)            # any person of the node may approve; the one who did is recorded in hop 0
+        r = self._open_start(d, h, by, "approved", "", tr)
+        self.drafts.drop(h)
+        return r
+
+    def deny_start(self, tok: str, by: str) -> dict:
+        got = self.drafts.find(tok) if starts_mod.is_token(tok) else []
+        if len(got) != 1:
+            raise FacilitatorError(f"no single opening message waits under {tok} (facilitator mail lists them)")
+        h, d = got[0]
+        self.drafts.drop(h)
+        self.audit_event("start-denied", starts_mod.token(h), by, f"@{d.get('agent')}'s opening message; sha256 {h}")
+        return {"token": starts_mod.token(h), "agent": d.get("agent"), "denied_by": by, "sent": False}
+
+    def _open_start(self, d: dict, h: str, person: str, how: str, source: str, tr=None) -> dict:
+        """Writes an opening message: the person's hop 0 in a conversation of the person and the agent (this node only), then the
+        agent's message at hop 1 with refs to it, routed as any message. `how`: approved (a person reviewed this draft) or
+        standing (mesh.yml start: auto; nobody reviewed it, and hop 0 says so)."""
+        agent, tok = d["agent"], starts_mod.token(h)
+        targets = ", ".join("@" + t for t in (d["to"] or d["mentions"])) or "its members"
+        where = "a new conversation" if d["conversation"] == "new" else f"conversation {d['conversation']}"
+        if how == "approved":
+            head = (f"Approved start {tok}: {person} reviewed @{agent}'s opening message to {targets} in {where} and approved it "
+                    f"(facilitator approve). sha256 {h}.")
+        else:
+            head = (f"Standing approval {tok}: @{agent}'s opening message to {targets} in {where} went out under {source} "
+                    f"(start: auto), recorded under {person}; no person reviewed this message. sha256 {h}.")
+        body = d["text"]
+        room = 30000 - len(head)
+        quoted = body if len(body) <= room else body[:room] + f"\n[... {len(body)} characters in all; the hash covers all of them]"
+        conv = d["conversation"]
+        if conv == "new":                      # first: a target another node would refuse is refused before anything is written
+            named = [x for x in dict.fromkeys([*d["to"], *d["mentions"]]) if x not in ("all", agent)]
+            conv = self.new_conversation(agent, named)
+        start = self.new_conversation(person, [agent], title=f"opening message {tok} of {agent}")
+        mid0 = self.write(start, person, f"{head}\nIts text:\n{quoted}", None, None, None, None, 0)
+        mid1 = self.write(conv, agent, d["text"], d["to"] or None, None, mid0, start, 1)
+        self.audit_event("start-approved" if how == "approved" else "start-auto", mid0, person,
+                         f"{tok} @{agent} -> {conv}/{mid1}; sha256 {h}" + (f"; {source}" if source else ""))
+        r = self.dispatch(conv, mid1, tr)
+        r["start"] = {"how": how, "token": tok, "sha256": h, "by": person, "root": mid0, "root_conversation": start,
+                      "source": source}
+        return r
 
     def ingest(self, raw: bytes) -> None:
         """A SLIM delivery: its packets checked and put in the store (a copy already there is the same id)."""
@@ -990,7 +1316,7 @@ class Facilitator:
         humans = list(cfg.humans) + [h for h, i in sorted(roster.items()) if i.get("kind") == "human" and h not in cfg.humans]
         for h in [x for x in humans if vis(x)]:
             rows.append({"handle": disp(h), "kind": "human", "registered": h in roster})
-        # participants of other nodes: only those their node exposes at least as wide as its domain's level (so a
+        # participants of other nodes: only those their node exposes through this node's policy (so a
         # local-only agent of another node is never listed here), through the hub's roster of cards
         for q, r in sorted({} if http else self.remote().items()):
             rows.append({"handle": disp(r["handle"], r["node"]), "kind": r.get("kind", "agent"), "node": r["node"],
@@ -1042,18 +1368,21 @@ class Facilitator:
         out, rest = msgs[:limit], msgs[limit:]
         approvals = self.pending_approvals() if handle in self.humans() else []
         held = self.held_messages() if handle in self.humans() else []
+        starts = self.pending_starts() if handle in self.humans() else []
         if mark:
             read: dict[str, list[str]] = {}
             for m in out:
                 read.setdefault(m["conversation"], []).append(m["message_id"])
             self.state.mark_read(handle, read)
         return {"messages": out, "more": len(rest), "conversations": convs,
-                "paused": [c["conversation"] for c in convs if c["paused"]], "approvals": approvals, "held": held}
+                "paused": [c["conversation"] for c in convs if c["paused"]], "approvals": approvals, "held": held,
+                "starts": starts}
 
     def mail_notice(self, handle: str) -> str:
         """The turn hook's one line ('' when nothing is unread), read only. A fingerprint of the
         conversations and of what was read lets a turn with nothing new skip reading the record."""
-        fp = [self.state.conversations_stamp(), self.state.marks_stamp(handle), self.clients.stamp()]
+        fp = [self.state.conversations_stamp(), self.state.marks_stamp(handle), self.clients.stamp(), self.drafts.stamp(),
+              int(time.time() // 3600)]
         cache = self.state.mail / f"{handle}.notice"
         try:
             c = json.loads(cache.read_text())
@@ -1063,7 +1392,8 @@ class Facilitator:
             pass
         msgs, convs = self.unread(handle)
         human = handle in self.humans()
-        line = notice_line(msgs, convs, self.pending_approvals() if human else [], self.held_messages() if human else [])
+        line = notice_line(msgs, convs, self.pending_approvals() if human else [], self.held_messages() if human else [],
+                           self.pending_starts() if human else [])
         try:
             self.state.write_private(cache, json.dumps({"fp": fp, "line": line}) + "\n")
         except OSError:
@@ -1072,14 +1402,18 @@ class Facilitator:
 
 
 def notice_line(msgs: list[dict], convs: list[dict], approvals: list[dict] | None = None,
-                held: list[dict] | None = None) -> str:
+                held: list[dict] | None = None, starts: list[dict] | None = None) -> str:
     waits = f"{len(held)} message{'s' if len(held) != 1 else ''} held for your approval" if held else ""
+    opening = (f"{len(starts)} opening message{'s' if len(starts) != 1 else ''} of an agent wait{'' if len(starts) != 1 else 's'} "
+               f"for your approval (facilitator mail shows them; facilitator approve <token> in a terminal)") if starts else ""
     if not msgs:
         parts = [f"{a['client']} waits for approval ({a['held']} held)" for a in approvals or []]
         if waits:
             parts.append(waits + " (facilitator mail; the approve and deny tools, or facilitator approve <message>)")
         elif parts:
             parts[-1] += " (the approve tool, or facilitator http approve)"
+        if opening:
+            parts.append(opening)
         return ("Facilitator: " + ", ".join(parts)) if parts else ""
     ids = list(dict.fromkeys(m["conversation"] for m in msgs))
     paused = [c["conversation"] for c in convs if c["paused"] and c["conversation"] in ids]
@@ -1091,6 +1425,8 @@ def notice_line(msgs: list[dict], convs: list[dict], approvals: list[dict] | Non
         line += "; waiting for approval: " + ", ".join(a["client"] for a in approvals)
     if waits:
         line += "; " + waits
+    if opening:
+        line += "; " + opening
     return line
 
 
@@ -1186,6 +1522,9 @@ class Session:
         """A person approves an HTTP client or another node's agent (first contact), or a held message or conversation
         (every-message, per-conversation: an id of mail's list): what waits is delivered."""
         self._human_only("approve")
+        if starts_mod.is_token(client):
+            raise FacilitatorError("an agent's opening message is approved by its person in a terminal, not by a session's tool: "
+                                   f"facilitator approve {client} shows the text and asks (ADR 0096)")
         if client[:2] in ("m-", "c-"):
             return self.fac.answer_message(client, self.handle, True)
         return self.fac.approve_client(client, self.handle)
@@ -1193,6 +1532,8 @@ class Session:
     def deny(self, target: str) -> dict:
         """A person denies a held message or conversation: it is not delivered, and the sender is told by a signed notice."""
         self._human_only("deny")
+        if starts_mod.is_token(target):
+            return self.fac.deny_start(target, self.handle)
         if target[:2] not in ("m-", "c-"):
             raise FacilitatorError(f"deny takes a held message or conversation id ({'facilitator mail lists them'}); "
                                    "a client is denied with facilitator http deny")
@@ -1202,7 +1543,7 @@ class Session:
 class HttpSession(Session):
     """One HTTP client's attachment (slice N4, ADR-0070): the node signs for it, so there is no token to check here
     (the endpoint authenticated the bearer token). Never `human`: it reads with `mail` and `transcript` (read only),
-    writes with `say` and `reply`, waits with `receive`, and sees `who` as its level allows; it has no `continue` and
+    writes with `say` and `reply`, waits with `receive`, and sees `who` as its policy allows; it has no `continue` and
     no `approve`, which only a person's session has."""
 
     def __init__(self, fac: Facilitator, handle: str, tr=None):

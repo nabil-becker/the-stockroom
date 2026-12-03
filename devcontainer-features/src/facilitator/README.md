@@ -18,7 +18,7 @@ The communication layer between agents of any vendor running in the devcontainer
 | installTaskfile | Install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under facilitator: in a root Taskfile that includes /usr/local/share/go-task/features.yml (the go-task Feature). | boolean | true |
 | backend | What carries the directory and delivery: agntcy (the AGNTCY Agent Directory and SLIM). lean (packet-relay) is refused in this version: not yet, slice 5. FACILITATOR_BACKEND overrides. | string | agntcy |
 | mode | node (the default): the whole bundle, and the Directory, the SLIM node and the facilitator's ssh-agent run here (autostart). leaf: the thin client only (facilitator mcp and what it needs; no slimctl): no daemon is started, infra up and node run are refused; a leaf reaching a node over the network is not built yet (slice N3 built hubs and spokes). FACILITATOR_MODE. | string | node |
-| bundleVersion | The facilitator node bundle to install (a release asset of this repository, facilitator-bundle-v<version>), verified against the SHA-256 pinned in digests.txt. latest means the bundle this Feature version was made with (0.9.0). With no pin for it, the bundle is built from the Feature's own source, every upstream download checked against the SHA-256 pinned in bundle-build.sh. | string | 0.9.0 |
+| bundleVersion | The facilitator node bundle to install (a release asset of this repository, facilitator-bundle-v<version>), verified against the SHA-256 pinned in digests.txt. latest means the bundle this Feature version was made with (0.9.8). With no pin for it, the bundle is built from the Feature's own source, every upstream download checked against the SHA-256 pinned in bundle-build.sh. | string | 0.9.8 |
 | dirVersion | Deprecated in 0.3.0 (removed in 1.0.0): use bundleVersion. The bundle fixes dirctl's version (1.9.1); 1.9.1 or latest are accepted, with a deprecation line from install, version and check, and any other version is refused. | string | - |
 | slimVersion | Deprecated in 0.3.0 (removed in 1.0.0): use bundleVersion. The bundle fixes slimctl's version (3.4.6); 3.4.6 or latest are accepted, with a deprecation line from install, version and check, and any other version is refused. | string | - |
 | hopLimit | Hops since the message that began the chain (a person's later messages count too) before the conversation pauses; a person's continue resumes it. The default of the local and private trust levels; mesh.yml limits override it per level. FACILITATOR_HOP_LIMIT. | string | 6 |
@@ -33,15 +33,17 @@ The communication layer between agents of any vendor running in the devcontainer
 
 ## Trust: how it is done and kept
 
-- **Levels.** `local` (this machine), `private` (your intranet domains) and `public` (named nodes you do not run): policy
-  profiles in `mesh.yml`; a trust domain maps to one level, a domain not listed is refused, not public. The preset
-  (`solo`, `team`, `open`) is the ceiling.
+- **Policies.** A node has the named policies its own `mesh.yml` defines (`policies:`), unordered, each with its own SLIM listener,
+  CA bundle, approval and limits; a trust domain maps to one policy, a domain not listed is refused; an agent is exposed through
+  one or more policies. `local` is built in and means no policy: the node's own agents. `policies: starter` includes a ready-made
+  set (`private`, `public`), which is data and may change; nothing in the code depends on those names
+  ([Policies](#policies)).
 - **Getting in, per level.** local: itself. private: a single-use join token (15 min) from a hub, or a pairing token between
   peers; the token carries the hash of the issuer's CA bundle (no trust on first use). public: the requester's key plus a
   person's `node approve` (signed audit entry); nothing is issued before that.
 - **Two locks on every message.** Lock one: each level has its own SLIM listener whose client CA holds only that level's
   domains. Lock two: the application checks the SPIFFE ID of every signed message against `mesh.yml` (the ID's domain is the
-  domain whose CA signed it, the domain is trusted at a level within the preset, the node is not revoked), and takes a
+  domain whose CA signed it, the domain is trusted at a level this node defines, the node is not revoked), and takes a
   packet's identity from its signer's key in an admitted card.
 - **Who issues.** A hub issues its domain's certificates itself by default (the **built-in CA**: nothing to unseal), or from
   an OpenBao PKI or an ssh-agent when `mesh.yml` names one; the tiers and what each protects are in
@@ -53,8 +55,8 @@ The communication layer between agents of any vendor running in the devcontainer
   SLIM secret rotates to the nodes that remain. What it already holds is not recalled.
 - **Who restricts what.** The receiving node enforces everything from its own `mesh.yml` (a peer's claim about its level,
   limits or exposure is never believed); the sender applies the same rules as a courtesy. `expose` says how far an agent may
-  be reached; `limits` per level bound hops, budget, rate, size, copy and approval. **Each node restricts the other**: what a
-  node asks a person to approve (`limits.<level>.approval`: nothing, each new sender, each message, or each new conversation) is
+  be reached; `limits` per policy bound hops, budget, rate, size, copy and approval. **Each node restricts the other**: what a
+  node asks a person to approve (`limits.<policy>.approval`: nothing, each new sender, each message, or each new conversation) is
   its own `mesh.yml`'s, applied on arrival, before anything is handed to its agent; a node that asks for nothing is not
   bound by the other's wish, and a sender's claim that "a person approved it" over there counts for nothing here
   ([Approval of what crosses between nodes](#approval-of-what-crosses-between-nodes-gate-a)).
@@ -194,7 +196,7 @@ the same bytes on one build host (sorted names, owner 0, times clamped to the so
    Feature tests (git-ignored);
 2. `FACILITATOR_ASSETS=<folder>` holding that file, for offline builds;
 3. the release `facilitator-bundle-v<bundleVersion>`, **when `digests.txt` pins the asset**:
-   downloaded and checked against the pin. Bundles 0.3.0 through 0.9.0 come from
+   downloaded and checked against the pin. Bundles 0.3.0 through 0.9.8 come from
    `nabil-becker/devcontainer-features`; subsequent releases come from `nabil-becker/the-stockroom`;
 4. otherwise the bundle is **built here from the Feature's own source** by `bundle-build.sh` (a byte-identical
    copy of the script, `task bundle:check`), each upstream piece checked against the script's pins. This is how
@@ -287,12 +289,13 @@ for CLIs is slice N4)
 ### mesh.yml
 
 One file per node, `.devcontainer/mesh.yml` (or `FACILITATOR_MESH_FILE`; in the image `/etc/facilitator/mesh.yml`).
-No file is `preset: solo`, `role: standalone`. Sections: `preset`, `role`, `node`, `trust`, `expose`, `limits`
+No file is `preset: solo`, `role: standalone`, with no policies (nothing crosses it); a file with no `policies:` block has the starter. Sections: `preset`, `role`, `node`, `policies`, `trust`, `expose`, `limits`
 (the slice's brief put `role` and `node` here, where the proposal had them in `facilitator.yml`).
 
 ```yaml
 preset: team                     # solo (only this machine) | team (plus your intranet domains) | open (plus public, N5a)
 role: spoke                      # standalone | spoke | hub | peer (no hub, slice N5a)
+policies: starter                # the policies this node has: a starter, or your own (see Policies)
 node:
   id: laptop-nb                  # default: the host name; node join writes it
   hub: hub.corp.example:46358    # these four are written by `facilitator node join`
@@ -303,12 +306,9 @@ node:
     peering: false               # the Directory beyond loopback; see "The Directory" below
 trust:                           # SPIFFE trust domain -> level; a domain not listed is refused
   corp.example: private
-expose:                          # handle or full SPIFFE ID -> the widest level it may be reached from
-  "*": local                     # the default: an agent opts outward, never inward
-  triage: private
-limits:                          # per level: hops, budget, rate, copy, svid_ttl, max_packet
-  private:
-    hops: 4
+expose:                          # handle or full SPIFFE ID -> the policy (or policies) it is exposed through
+  "*": local                     # the default: no policy, the node's own agents only (an agent opts outward, never inward)
+  triage: private                # or { policies: private, approval: none }: this agent's own approval (see Approval)
 ```
 
 A hub's `node` adds `name` (the DNS name in its certificate, which its spokes dial as `server_name`), `listen`
@@ -316,17 +316,110 @@ A hub's `node` adds `name` (the DNS name in its certificate, which its spokes di
 (`domain`, `openbao`, `mount`, `role`, `kv`, `approle`: the file with `role_id=` and `secret_id=` lines);
 [`bundles/facilitator/hub/mesh.yml`](../../bundles/facilitator/hub/mesh.yml) is a whole one.
 
-- **The reach rule:** a caller whose domain is at level L sees and messages an agent exposed E only when E is at
-  least as wide as L (local < private). A spoke's card lists only the participants exposed at least as wide as its
-  domain's level, so a local-only agent never leaves its node: no other node lists it, and `@` it answers as an
-  unknown handle.
-- **Limits** in this order (ruling AD): the level's default, then the Feature options `hopLimit`, `messageBudget`
-  and `rateLimit` (for local and private), then `mesh.yml` `limits`. `facilitator explain <handle or SPIFFE ID>`
-  prints each effective value and where it came from. A message gets the limits of its **origin level**, the widest
-  level of the writers of its lineage.
+- **The reach rule:** a caller whose domain `trust` maps to policy P sees and messages an agent only when the agent is exposed through
+  P (membership, no order). A spoke's card lists only the participants exposed through its domain's policy, so a local-only agent
+  never leaves its node: no other node lists it, and `@` it answers as an unknown handle.
+- **Limits** in this order (ruling AD): the generic most-restrictive default, then the Feature options `hopLimit`,
+  `messageBudget` and `rateLimit` (for a policy that does not set that key itself), then the policy's own definition in
+  `policies:` (the only place a policy's rules live; `policies.local` for the built-in; a deprecated top-level `limits:` is read
+  last, over it, and `check` warns). `facilitator explain <handle or SPIFFE ID>` prints each effective value and where it came from
+  (`policy private (mesh.yml)`, `policies.local (mesh.yml)`, `the generic default`, `HOP_LIMIT option`, or the deprecated
+  `mesh.yml limits.<policy>.<key>`). A message gets the limits of its **origin policies**, those of the writers
+  of its lineage (the tightest of each, when more than one).
 - `facilitator check mesh.yml` (or `-`) lints the file by NFR-11's contract: `path:line: rule: message`,
   `--format json`, exit 0, 1 or 2. **A file with findings never opens anything**: the node runs standalone and
   `check` says why (fail narrow).
+
+### Policies
+
+A node defines its own named **policies** in `mesh.yml`. A policy is a group of settings: its approval and limits, its SLIM listener
+(`node.listen.<policy>`), its CA bundle (the domains `trust` maps to it) and the agents exposed through it. Policies are **not
+ordered** (0.9.4; they replace the earlier trust levels and their ranks). `local` is the one built-in and means no policy: this
+node's own agents, which nothing from another node reaches. Only the node's own `mesh.yml` defines policies: a hub does not push
+policies to a spoke, and what a policy *is* (its name, its settings, its domains) is private to the node that wrote it.
+
+```yaml
+policies:
+  include: starter               # optional: start from the shipped set (private, public) ...
+  partner:                       # ... add a policy of your own, or replace a starter one by writing its name again
+    approval: every-message      # the policy's settings (hops, budget, rate, copy, approval, approval_ttl, svid_ttl,
+    copy: member                 #   max_packet, http_receive_wait): all of a policy's rules live here
+    hops: 3
+trust:
+  partner.example: partner       # the CA bundle(s) of the domains mapped to a policy are that policy's lock-one bundle
+expose:                          # many-to-many: an agent through one or more policies, a policy holds many agents
+  "*": []                        # the default: no policy, the node's own `local` only
+  triage: [private, partner]     # a list, or a single name
+  scribe: partner
+  build: { policies: [private], approval: none }   # an agent's own approval, with its policies
+node:
+  listen:
+    partner: 0.0.0.0:46360       # a policy's SLIM listener (a hub or a peer): one per policy, with that policy's CA bundle only
+```
+
+**The reach rule is membership.** A caller whose certificate's domain `trust` maps to policy P sees and messages an agent only when the
+agent is exposed through P. A caller at `local` (this node's own participants) reaches all; a domain not in `trust`, or a policy this
+node does not define, reaches nothing. There is no "wider" or "narrower": an agent exposed `public` is **not** reachable through
+`private` unless it is also exposed there (`expose: jester: [private, public]`).
+
+A policy has a **name** (lower-case letters, digits and `-`, starting with a letter; not `local`) and its settings. Two marks say what
+the code still needs to know about a policy, and nothing else governs whether it can be used (no ceilings, no floors, no ranks):
+
+- `stranger: true`: the policy of nodes you do not run. Its domain is `node.public.domain` (certificates issued by a person's approval),
+  its copy is `addressed` only, the Directory does not peer beside it, and the card shown through it lists only what is exposed to it.
+  An agent's own approval may not be `none` for a stranger policy.
+- `http: true`: the policy the node's HTTP clients get unless `trust` maps `http.<home domain>` elsewhere (at most one). Without either,
+  HTTP clients are refused.
+
+`facilitator check` lints all of it with a line number: a name not defined (in `trust`, `expose`, the deprecated `limits`, `node.listen`), a second
+`http` policy, an unknown key. A `mesh.yml` with **no `policies:` block** quietly means `policies: starter`; an **empty** `policies:`
+block, with a role, `trust`, `expose` or `limits`, is a node with no policies: `check` says "this node defines no policies. Add
+`policies: starter` ... or define your own", and the node runs standalone (fail narrow). A node with no `mesh.yml` is as before.
+
+**The starter** (`policies: starter`, or `include: starter` beside policies of your own) is data in `facilitator/starters.py`, shipped
+for quick starts and subject to change between versions; write the policies out in your own `policies:` to keep them fixed:
+
+| policy | marks | copy | approval | hops/budget/rate | svid_ttl | max_packet |
+|---|---|---|---|---|---|---|
+| `private` | | member | none | the Feature options | 24h | 256KiB |
+| `public` | stranger, http | addressed | first-contact (30d) | 2 / 10 / 3 | 1h | 16KiB |
+
+`local` has built-in settings (copy `full`, no approval, 24 h certificates, 1 MiB packets, the Feature options for hops, budget and
+rate). Its settings, if you want to change them, go in `policies.local` (settings only, no marks: `policies: {local: {hops: 8}}`); it
+is the smallest shape that keeps one place for settings (the `policies:` block) without making `local` a policy you define.
+
+**`limits:` is deprecated (0.9.4).** A policy's rules live only in its `policies:` entry. A top-level `limits:` block (and
+`limits.local`) still loads for 0.9.4, merged over the matching policy, and `check` warns `limits.<name> is deprecated: move it into
+policies.<name>` with the line; a later version drops it. Where this document (or an older one) says `limits.<policy>.<key>`, write
+`policies.<policy>.<key>`.
+
+**Replacing a starter policy.** `include: starter` then a policy of the same name replaces it whole (not merged: what the new
+definition omits gets the generic most-restrictive default: copy `addressed`, approval `first-contact`, 2 hops, 1 h certificates).
+To drop one, write your own `policies:` without the include. Policies of one purpose can sit side by side with different settings
+and domains ("workstation", "intranet", "vpn"); nothing says one is above another.
+
+**Limits of a conversation that crossed several policies.** The limits of a message's origin are those of the policies of the writers
+of its lineage; with more than one policy there is no widest, so the tightest of each of hops, budget and rate applies.
+
+**What a card shows.** A node's card for a receiver lists only the agents exposed through the policy the receiver's domain has *here*;
+each entry carries `exposure`, the receiver's policy as one name, and `policies`, the sender's own list of policy names, both for
+information only: the receiver cannot read another node's policy names and does not check them. (`exposure` stays one name so that
+0.9.0-0.9.3 nodes, which require one of their levels there, admit the card; 0.9.4 sent a list and split mixed meshes. A 0.9.5 node
+accepts a name or a list.) The reach rule is applied by the node that owns the agent, on the policy its own `trust` gives the sender.
+A message from a sender whose policy this node does not define is refused with the policies it has.
+
+**The top-level `preset:`** (`solo`, `team`, `open`) is unchanged but does not touch policies: it still refuses a role other than
+standalone under `solo`, HTTP under `solo` and `http.insecure` under `open`.
+
+**Joining.** `node join` and the pairing write the new domain into `trust` under the node's own **member policy** (the policy of its
+own domain, else the first policy that is not a stranger policy) and a request to join a stranger policy maps its domain to the
+**stranger policy**. `node join` refuses a `mesh.yml` that exists with no `policies:` block ("add `policies: starter` or your own
+yourself, then join again"): it never edits your policies. `node invite --policy <name>` names one of the node's own policies (a
+stranger policy opens the request window; any other issues a token; the default is the member policy).
+
+*Chosen by default, open to review:* policies are unordered and many-to-many; `local` is the built-in; a hub does not push policies;
+the `stranger` and `http` marks as above; a policy's own settings sit above the Feature options. See
+ADR 0093.
 
 ### Identity, and the two locks
 
@@ -347,6 +440,14 @@ a file, so the node's certificate key is a file in the volume, mode 600 (the exc
   certificate's key) binds packet keys to SPIFFE IDs, so every packet's signer has an ID: an entry signed by a key no
   admitted card binds to the principal it writes as is refused, and so is a roster entry adding such a key. A card
   or a roster older than the one held is a replay.
+- **The sender checks first.** Lock two on the receiving node refuses every entry of a shared conversation whose member on
+  the sending node its card of that node does not list, and only its own `refused.log` says so. So the sending node applies
+  the same rule before it stores or queues anything: a write (and the opening of a group) is refused when a member on this
+  node is not exposed through the policy the node of another member gets from this node, with the reason ("`you` is not
+  exposed through the policy `private`, the one `kgo-stockroom` gets from this node: expose `you` in `mesh.yml` or leave
+  `you` out of the conversation"), to the writer (MCP tool error, CLI exit 1) and into this node's `refused.log` (`send write`,
+  `send conversation`). The receiver's check stays as the second lock, for a forged or stale envelope. A person is not exposed
+  by default, and nothing adds one to a group: it is a member only when named.
 - Refusals go to `mesh/refused.log`; `facilitator check` shows the last ones ("lock two") and the TLS refusals in the
   SLIM log (a refused dialer sees only a timeout; the reason is in the dialer's log: `UnknownIssuer`,
   `CertificateRequired`, `not valid for name`).
@@ -417,6 +518,26 @@ tier; `facilitator node issuer migrate` moves a built-in hub onto it later witho
 From then on an agent mentions another node's agent like any other (`@b1`); `verify` passes on every node that
 holds the conversation and names each remote signer's SPIFFE ID and level.
 
+**A spoke that was off past its certificate's life** (a laptop or a workstation off for days; the certificate lasts `svid_ttl`, 24 h
+by default, and renews at half life over the link, which needs a valid certificate) is stranded by nothing but the person's
+token: run `facilitator node invite` on the hub and `facilitator node join --token <token>` on the spoke, **the same command
+as the first join**. The hub knows the node id, so it issues a new certificate for it (a new serial, a `rejoined` time and a count
+in the roster, a signed `node-rejoined` entry in the audit register) and keeps its card and what it signed. The token, single use
+and made by a person, is the consent. If the key in the request is not the one of the first join (a spoke whose volume was lost),
+the hub still issues, because the token is the authority, and says so plainly: the roster's `rejoin_key` and the audit entry read
+"a new key" (or "same key"; "key of the first join not recorded" for a node that joined before 0.9.2). A **revoked** node is refused
+as before. On the spoke nothing needs clearing: `mesh.yml`, the key and the certificate are overwritten. `facilitator check` on a
+spoke whose certificate expired says this. A workstation that sleeps for days can lengthen the lifetime instead, on the hub:
+`limits.private.svid_ttl: 7d` (the longest allowed; it renews at half life, 3.5 days), the price being that a revoked spoke's link
+may form for up to 7 days (see Revoke).
+
+```yaml
+# the hub's mesh.yml, for spokes on workstations that are off for days
+limits:
+  private:
+    svid_ttl: 7d
+```
+
 **Revoke** a spoke on the hub: `facilitator node revoke <node>` (asks to confirm). Its certificate is not renewed and
 expires within `svid_ttl` (24 h); lock two refuses it on the hub at once and on every spoke at its next roster
 (within 30 s); its card is kept, marked, so what it signed before stays readable. SLIM itself does not check
@@ -466,7 +587,7 @@ Two nodes may each have an agent with the same handle; both cards are admitted a
 `check` lists what is open beyond loopback ("open ports"). A standalone node and a spoke open nothing (a spoke dials
 out). A hub opens its SLIM listeners (`node.listen`, mutual TLS), the join endpoint only while a join token is live,
 and, with `directory.peering`, its Directory's libp2p and OCI ports. The Directory's API (8888) and gateway (8889)
-never leave loopback. Nothing opens without a `mesh.yml` whose preset allows a level above local.
+never leave loopback. Nothing opens without a `mesh.yml` whose levels include one above the node's own.
 
 ### The Directory, and mDNS
 
@@ -536,7 +657,7 @@ The communication layer between agents of any vendor running in the devcontainer
 | installTaskfile | Install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under facilitator: in a root Taskfile that includes /usr/local/share/go-task/features.yml (the go-task Feature). | boolean | true |
 | backend | What carries the directory and delivery: agntcy (the AGNTCY Agent Directory and SLIM). lean (packet-relay) is refused in this version: not yet, slice 5. FACILITATOR_BACKEND overrides. | string | agntcy |
 | mode | node (the default): the whole bundle, and the Directory, the SLIM node and the facilitator's ssh-agent run here (autostart). leaf: the thin client only (facilitator mcp and what it needs; no slimctl): no daemon is started, infra up and node run are refused; a leaf reaching a node over the network is not built yet (slice N3 built hubs and spokes). FACILITATOR_MODE. | string | node |
-| bundleVersion | The facilitator node bundle to install (a release asset of this repository, facilitator-bundle-v<version>), verified against the SHA-256 pinned in digests.txt. latest means the bundle this Feature version was made with (0.9.0). With no pin for it, the bundle is built from the Feature's own source, every upstream download checked against the SHA-256 pinned in bundle-build.sh. | string | 0.9.0 |
+| bundleVersion | The facilitator node bundle to install (a release asset of this repository, facilitator-bundle-v<version>), verified against the SHA-256 pinned in digests.txt. latest means the bundle this Feature version was made with (0.9.8). With no pin for it, the bundle is built from the Feature's own source, every upstream download checked against the SHA-256 pinned in bundle-build.sh. | string | 0.9.8 |
 | dirVersion | Deprecated in 0.3.0 (removed in 1.0.0): use bundleVersion. The bundle fixes dirctl's version (1.9.1); 1.9.1 or latest are accepted, with a deprecation line from install, version and check, and any other version is refused. | string | - |
 | slimVersion | Deprecated in 0.3.0 (removed in 1.0.0): use bundleVersion. The bundle fixes slimctl's version (3.4.6); 3.4.6 or latest are accepted, with a deprecation line from install, version and check, and any other version is refused. | string | - |
 | hopLimit | Hops since the message that began the chain (a person's later messages count too) before the conversation pauses; a person's continue resumes it. The default of the local and private trust levels; mesh.yml limits override it per level. FACILITATOR_HOP_LIMIT. | string | 6 |
@@ -669,11 +790,11 @@ Settings, all in `mesh.yml` (a setting here is in the NOTES by the standard; `fa
 | --- | --- |
 | `role: peer` | No hub. The node is the issuer of its own domain (`node.domain`, mapped `private` in `trust`) with a CA it keeps (`mesh/ca/<domain>/`, key mode 600, name-constrained to the domain's SPIFFE URIs); `node.name` is the DNS name in its certificate. |
 | `node.peers` | node id to `host:port` of that peer's SLIM listener, or `incoming` (the peer dials this node). `node peer` and the pairing write it. A pair has one link: the node that paired from the other's token dials. |
-| `preset: open` | The ceiling is `public`: `trust` may map named domains `public`, `expose: public` means reachable from them. `team` and `solo` refuse it (HTTP clients of this node stay as in 0.5.0). |
+| `preset: open` | The node may be reached by strangers: `http.insecure` is refused under it. It does not limit which policies `trust` and `expose` may name (0.9.4: policies are the node's own). |
 | `node.public.domain`, `node.public.join` | A hub or peer that issues a **public domain**: its own CA for it, certificates of `limits.public.svid_ttl` (1 h), issued only after a person approves. `join` is the **separate** public join endpoint (join requests, no token; refused if equal to `node.join`). Needs a `public` entry in `node.listen`. |
 | `node.listen.public` | The separate public SLIM listener: its CA bundle holds the public domains only, and it presents a certificate of the public domain (SP1). |
 | `limits.public.copy` | Only `addressed` (the default); `full` and `member` are refused at public. |
-| `limits.<level>.svid_ttl` | 1 minute to 7 days now (a test shortens it). |
+| `limits.<level>.svid_ttl` | 1 minute to 7 days (a test shortens it; a hub's workstation spokes may lengthen it at `private`). Issuance and renewal (at half life) both follow it; `check` shows it. |
 | `node.directory.peering` | Refused beside a public domain in `trust` (the libp2p port would admit any dialer, R3). |
 
 ### Peer to peer
@@ -695,7 +816,7 @@ until they revoke it too. A third peer pairs with either; for three nodes with n
 ```
  public node P                                                  issuer I  (node.public, preset open)
    node request <info>  ---- a key (signed request), TLS to the public join endpoint, checked against the bundle in <info> ---->  waits
-   (info: `node invite --level public` on I, handed over by a channel of the person's own: its CA bundle is what P trusts)
+   (info: `node invite --policy public` on I, handed over by a channel of the person's own: its CA bundle is what P trusts)
                                                                a person: node requests ; node approve <id>  (signed audit entry)
    node collect  <---- certificate (1 h), bundle, mesh secret, I's card (public agents only) ----
    P is a spoke of the public domain: mesh.yml role spoke, trust {open.example: public}, preset open
@@ -724,7 +845,7 @@ until they revoke it too. A third peer pairs with either; for three nodes with n
 
 The Operator's ruling of 2026-11-25 ("both, layered") has two gates. Gate A, here: the receiving node **holds a message that
 arrives from another node until a person approves it**, configurable per trust level. (Gate B, a person on the sending side,
-is a separate slice.) The setting is `limits.<level>.approval` in the **receiving** node's `mesh.yml`, for the level the
+is a separate slice.) The setting is `limits.<policy>.approval` in the **receiving** node's `mesh.yml`, for the level the
 sender's card puts it at (private or public), and for HTTP clients at the level they are mapped to:
 
 | Value | A person approves | Default at |
@@ -745,6 +866,33 @@ limits:
   private:
     approval: every-message
 ```
+
+**One agent, its own approval (0.9.3).** In `expose`, an agent's entry is a policy or a list of policies (`support: private`), or a map
+`{policies, approval}`, with `approval` one of the four values above. The receiving node applies it to what other nodes send
+**that agent**; every other agent keeps its policy's setting, and so do held messages, `mail`, the notices, `approve` and `deny`.
+
+```yaml
+limits:
+  private:
+    approval: every-message
+expose:
+  "*": local
+  support: { level: private, approval: none }   # locked down (read-only, backlog only: the agent's own settings)
+```
+
+- **Both ways.** An agent may relax (`none` under a level that asks) or tighten (`every-message` under a level that does not):
+  tightening is harmless, so it is allowed. The key is on the agent's entry (a handle, a full SPIFFE ID, or `"*"`), and
+  `check` refuses an unknown value, an unknown key, an `approval` on a `local` entry (nothing from another node reaches it),
+  and **`approval: none` at `public`**: a public caller is a stranger, so only an agent exposed `private` may skip approval.
+- **Scope.** It applies to messages that cross from another node. An HTTP client's approval is still the HTTP level's
+  (`approval_gate`), whatever agent it addresses. A message with two local recipients is held for the one whose approval
+  asks and delivered to the one whose approval does not.
+- **Seen.** `facilitator check` lists each exposed agent's effective approval and its source (`support none (mesh.yml
+  expose.support)`, or `limits.<policy>.approval` when it sets none), `facilitator explain <handle>` the same for one.
+- **Audit.** A message an override lets through where the level would have held it is an audit entry `message-no-approval`
+  (the message, the agent, the entry that set it, the level's mode that would have applied); `facilitator verify` prints
+  `no approval: agent override, <handle>` under it, so the record says why it was not held. Only the entries the node saw
+  arrive are recorded: an override added later does not rewrite what was already delivered.
 
 - **Held, in the record.** The message is written (a replica holds it like any other) and the receiving node's facilitator
   adds a signed notice `approval` to the conversation ("held at <node>: a person there must approve ...") that the sender's
@@ -768,6 +916,122 @@ limits:
 - **What it does not do.** It does not stop the sender's node from writing: the register is replicated whatever the receiver
   asks, so the receiver holds the delivery, not the bytes. A message to a **person** is shown in their `mail` as before (they
   read it themselves); the gate guards what reaches an agent.
+
+### An agent's opening message: approved start
+
+Every chain begins with a person (ADR-0066). Until 0.9.8 an agent's `say` with no message received to derive from was refused
+("a chain begins with a human"). From 0.9.8 (ADR-0096, the Operator's ruling of 2026-12-02) it becomes a **draft** that the
+agent's person approves by a token, or, where the node's `mesh.yml` says so, goes out under a **standing approval**; either way
+the chain still roots in a hop-0 message signed by a person.
+
+**As the agent sees it.** `say` with no conversation (or `new`) and `to`, or into a conversation it is a member of, with no
+message received (or one received more than 24 h ago), is checked as a write would be (the targets exist, it is a member) and
+answered:
+
+```text
+NOT SENT YET: an opening message of yours (no message received to answer) waits for you's approval. Show them this text and
+the token s-3f9c0a17d2b4e861; they run `facilitator approve s-3f9c0a17d2b4e861` in a terminal (or `facilitator deny
+s-3f9c0a17d2b4e861`). It expires 2026-12-03 10:00:00Z. Any change to the text, the conversation or the targets is another
+draft with another token.
+
+The text:
+@expert.node-b could we compare notes on the release plan?
+```
+
+Nothing is in the record yet: the draft is a file in this node's state (`starts/drafts/<sha256>.json`, mode 600), never
+replicated.
+
+**As the person sees it.** `facilitator mail` (and the MCP `mail` tool, `facilitator status`, the turn hook's line "1 opening
+message of an agent waits for your approval") lists `OPENING MESSAGE s-... of @agent to @... (a new conversation), waiting
+since ..., expires ...: <first line>`. In a plain terminal:
+
+```text
+$ facilitator approve s-3f9c0a17d2b4e861
+facilitator: @scout's opening message, waiting since 2026-12-02 10:00:00Z (expires 2026-12-03 10:00:00Z)
+  to      : @expert.node-b in a new conversation
+  sha256  : 3f9c0a17d2b4e861...  (the full 64 digits)
+  text    :
+    | @expert.node-b could we compare notes on the release plan?
+send it as @scout, approved by you? [y/N] y
+facilitator: s-3f9c0a17d2b4e861 approved by you: sent m-... in c-... to @expert.node-b; its chain begins with your approval, m-... in c-...
+```
+
+(`--yes` skips the question, never the display; `--as <person>` names who approves when the node has several.) **Any person
+of the node may approve any agent's draft**: the current rule (the Operator's, 2026-12-02), open to narrowing later to the person
+`start_by` names; the one who approved is recorded in hop 0 and the audit register. `facilitator
+deny s-...` (or the deny tool) drops it. A draft expires after **24 h**; an agent may have **20** waiting.
+
+**The token.** The facilitator computes it, never the agent: SHA-256 over a canonical JSON encoding of the node, the agent, the
+conversation (`new` or its id), the targets (`to`), the mentions and the text (nothing else: no time, no approver), shown as
+`s-` and the first 16 hex digits; `approve` takes any prefix of 12 or more that names one draft. The same draft has the same
+token; any change to it is another. `approve` recomputes the hash from the stored draft and refuses one that no longer matches
+("the stored opening message under s-... does not match its token: it changed after the token was issued. Nothing was sent").
+Why the agent cannot forge an approval: it never writes the record's hop 0 (only `approve` does); `approve` refuses inside an
+agent's job (`CLAUDECODE`, `DEVHOST_JOB_CHILD`, `FACILITATOR_HANDLE`, like `node approve`) and a session's `approve` tool refuses
+a token ("approved by its person in a terminal"); and whatever is stored is printed whole before it is sent, so a draft the
+agent swapped (with a token it computed for it) shows the swapped text to the person. The guard is an environment check, as for
+every person-only command: an agent with a shell that clears those variables can run it; the person's review is the protection
+there.
+
+**The chain.** Approving writes, in a new direct conversation of the person and the agent on this node only, a **hop-0 message
+signed by the person** that records the approval (`Approved start s-...: you reviewed @scout's opening message to
+@expert.node-b in a new conversation and approved it (facilitator approve). sha256 <64 digits>. Its text: ...`), never routed;
+then the **agent's message at hop 1** in the target conversation with `refs` to it, routed as any message. That is the shape a
+person's relay through their agent has always had (person to agent, agent `say new`), so there is no new field or kind (the
+message schema is closed) and nothing changes for a receiver: lock two checks the agent's entry against the card as before, and
+`verify` on another node says the parent is not copied there ("verify it on <home>"). `verify` on this node walks to the
+person's hop 0 and prints `an approved start: you approved the agent's opening message in a terminal (s-... @scout -> c-.../m-...;
+sha256 ...; audit entry ...)`. The audit register holds `start-approved`, `start-auto` and `start-denied`.
+
+**A standing approval: `start: auto`.** The person's per-message approval can be switched off, in the node's own `mesh.yml`
+(whoever edits it acts as a person), per agent and per policy, as an agent's own approval is (0.9.3):
+
+```yaml
+policies:
+  include: starter
+  local: { start_rate: 6 }                  # policies.<name>.start (approve | auto) and .start_rate: per policy
+expose:
+  "*": local
+  scout: { policies: private, start: auto, start_rate: 3, start_by: you }
+```
+
+| Key | Where | Values | Default |
+| --- | --- | --- | --- |
+| `start` | an agent's expose entry, a policy, `policies.local` | `approve` (a person approves each), `auto` (the standing approval) | `approve` |
+| `start_rate` | the same | opening messages an hour, per agent, across all its conversations | 6 |
+| `start_by` | an agent's expose entry | the person the standing approval is recorded under | the node's only human |
+
+The agent's own setting wins, else the tightest of the policies its targets are at (approve when any says approve; `local` for
+this node's own agents). Under `auto` the opening message goes out at once and the hop-0 message is still **signed with the
+person's key**, saying honestly what happened: `Standing approval s-...: @scout's opening message to @expert.node-b in a new
+conversation went out under mesh.yml expose.scout (start: auto), recorded under you; no person reviewed this message. sha256
+...`; `verify` prints `a standing approval (start: auto), recorded under you: no person reviewed the agent's opening message`.
+**`auto` means the person delegated their signature for this agent's opening messages**: the node signs as them without them
+present, as it already does for their MCP session's `say` (the node holds their key: OpenBao, or the fallback file). With
+several humans and no `start_by` (or a `start_by` that is not a human of `facilitator.yml`), the opening message drafts instead
+and the tool says why. `auto` is **refused at a stranger policy**, where `approval: none` is: on an agent exposed through one,
+and as `policies.<stranger>.start`; and at run time an opening message to a stranger policy is never sent under `auto`.
+`facilitator check` (part `agent start`: `* approve (the built-in local), 6 an hour ...; scout auto (mesh.yml expose.scout)`) and
+`facilitator explain <handle>` (`start: auto (mesh.yml expose.scout), at most 3 opening messages an hour ...; approved by or
+recorded under you`) show the setting and where it came from.
+
+**The breadth limit.** Hops bound depth, not breadth: one received message used to let an agent `say new` into any number of
+conversations, for ever. From 0.9.8 an agent opens at most **`start_rate` conversations an hour** on its own (6 by default),
+counted across all its conversations (`starts/rate/<handle>.json`), both under `auto` and by `say new` from a received message;
+past it, `auto` drafts (a person may still approve: `start auto ... does not apply now: start rate ...`) and `say new` from a
+received message is refused (`start rate: @scout opened 6 conversations in the last hour; ... allows 6 an hour (start_rate);
+this one was not written`). A person's approved start is not counted. A received message carries an agent's `say` for **24 h**;
+after that `say` drafts. Within a conversation the agent is in, `say` from a fresh received message is unchanged.
+
+**An empty `receive` says to go on, in its result.** When `receive` times out with nothing, its structured result is
+`{"message": null, "next": "nothing yet: call receive again now; an empty result is normal", "waited": <s>}` (0.9.8; `next` and
+`waited` are added fields), and its text says the same. A harness that backgrounds a long `receive` and later hands the agent only
+the JSON result (Claude Code's task notification) used to show `{"message": null}` alone, and a resident gave up its loop after
+55 of them; the instruction now survives. The HTTP endpoint's `receive` text says the same.
+
+**What it does not change.** A person's own `say`, `reply`, an HTTP client's `say` (a root the node vouches for, ADR-0076, held
+by its policy's approval) and the receiving node's approval (gate A) are as before: an approved start reaches another node's
+agent through that node's own approval like any message.
 
 ### The mesh secret's rotation (ruling H4)
 
@@ -1278,7 +1542,7 @@ mistake, not an attacker.
 | --- | --- | --- |
 | `facilitator:version` | `facilitator version` | What is installed. |
 | `facilitator:check` | `facilitator check [mesh.yml... \| -] [--format json]` | One line per part, each port's owner when it is taken, each participant registered and last seen, and the mesh: the file, the certificate, what is open beyond loopback, the hub, TLS refusals and lock two's refusals; no secret printed; exit 1 when not ready. With paths: lints mesh files (NFR-11). |
-| `facilitator:explain` | `facilitator explain <handle or SPIFFE ID>` | The level it gets here, what it reaches, each level's effective limits and where each came from. Read only. |
+| `facilitator:explain` | `facilitator explain <handle or SPIFFE ID>` | The policy it gets here, what it reaches, each policy's effective limits and where each came from. Read only. |
 | `facilitator:node-invite` | `facilitator node invite` | On a hub: a join token (single use, 15 minutes). Refused inside an agent's job. |
 | `facilitator:node-join` | `facilitator node join --token <token or file> [<join address>]` | On a spoke: its certificate from the hub's issuer; the hub into `mesh.yml`. |
 | `facilitator:node-revoke` | `facilitator node revoke <node> [--yes]` | On a hub: no renewal, refused by lock two. Asks to confirm; refused inside an agent's job. |
@@ -1287,7 +1551,7 @@ mistake, not an attacker.
 | `facilitator:node-issuer` | `facilitator node issuer status\|export-root --out <file>\|migrate [--openbao <url>] [--mount <m>] [--token-file <f>]` | The hub's issuer tier (read only); the built-in root CA's key out of the volume to a new file; the built-in CA moved into an OpenBao PKI, the same CA. `export-root` and `migrate` are a person's acts: refused inside an agent's job. |
 | `facilitator:node-status` | `facilitator node status` | The peers part, the admitted cards, a hub's roster, the last refusals (JSON). |
 | (no task) | `facilitator node bundle <domain> --file <pem>`, `node renew`, `node restore-roster`, `node peers` | A federated domain's trust bundle; renew this spoke's certificate now; a hub's roster back from OpenBao or from its volume; the peers part in the foreground (`infra up` starts it). |
-| `facilitator:approve`, `facilitator:deny` | `facilitator approve\|deny <message id \| conversation id \| client>` | A person's answer to what waits (`mail` lists it; gate A, `every-message` and `per-conversation`): approve delivers, deny drops it with a signed notice. `approve` also takes an HTTP client or another node's agent (first contact). Refused inside an agent's job. |
+| `facilitator:approve`, `facilitator:deny` | `facilitator approve\|deny <message id \| conversation id \| client \| token>` | A person's answer to what waits (`mail` lists it; gate A, `every-message` and `per-conversation`): approve delivers, deny drops it with a signed notice. `approve` also takes an HTTP client or another node's agent (first contact), and both take an agent's opening message by its token (`s-...`; approve shows it whole and asks, `--yes` skips the question). Refused inside an agent's job. |
 | `facilitator:http-token` | `facilitator http token <client> [--label ..] [--as <person>]` | A bearer token for an HTTP client, shown once (only its hash is kept). A person's act: refused inside an agent's job. |
 | `facilitator:http-forget` | `facilitator http forget <client>` | Lets a revoked or denied client back as new (an OAuth login enrols again, held for approval). A person's act; a live client is refused. |
 | `facilitator:http` | `facilitator http list\|audit\|approve <client>\|deny <client>\|revoke <client>` | The clients (no secret), the audit chain, first-contact approval, the end of a client's token. `approve`, `deny` and `revoke` are a person's acts. `http serve` is what the `http` infra part runs. |
@@ -1318,7 +1582,7 @@ An agent's:
 | --- | --- | --- |
 | `receive` | `wait_seconds?` (0 to 3600) | `MESSAGE in conversation ...` with `structuredContent.message` {conversation, message_id, from, text, members, hops, parts}; or `nothing yet`. Several replies to one question waiting at once come as one turn (the collector, plain joining). |
 | `reply` | `text`, `to?` | Answers what `receive` handed over (`reply_to`, hops + 1); no mention: back to the asker. Completes the delivery's A2A task. |
-| `say` | `text`, `conversation?` (an id or `new`), `to?` | A turn in another conversation; needs a message received first (every chain begins with a human). |
+| `say` | `text`, `conversation?` (an id or `new`), `to?` | A turn in another conversation, from the message received (hop + 1; a new conversation counts toward `start_rate`). With none received (or one older than 24 h): an opening message, a draft its person approves by token (`NOT SENT YET ... s-...`), or sent at once under `start: auto` ("An agent's opening message: approved start"). |
 | `who` | none | The handles, attached or not, and your conversations. |
 
 A person's (none of them waits):
@@ -1330,7 +1594,7 @@ A person's (none of them waits):
 | `transcript` | `conversation`, `limit?` (1 to 500, default 50) | A conversation you are in: its last `limit` messages with their routes and notices, and how many earlier ones are not shown. |
 | `continue` | `conversation` | A paused conversation runs another hop limit (and its budget is reset); its last held message is delivered. The only thing that resets the hops. |
 | `approve` | `client` | An HTTP client's or another node's agent's first contact (its name), or one held message or conversation (its id, `m-...` or `c-...`, from `mail`): what waits is delivered. |
-| `deny` | `message` | A held message or conversation (its id from `mail`): not delivered; the sender's node gets a signed notice in the conversation. |
+| `deny` | `message` | A held message or conversation (its id from `mail`): not delivered; the sender's node gets a signed notice in the conversation. Or an agent's opening message (its token, `s-...`): dropped. (An opening message is approved only in a terminal: `facilitator approve s-...`.) |
 | `who` | none | As an agent's. |
 
 An **HTTP client's** (over `facilitator http serve`, never `human`; "MCP over HTTP for CLIs" above): `who` (only what its
@@ -1439,12 +1703,16 @@ the Directory's data) is kept. A new AGNTCY or CPython version is a new bundle (
 `release-bundle` and pinned in `digests.txt`. 0.x: the MCP tools, the packet fields and the CLI verbs may still
 change before 1.0.
 
-**From 0.8.0 to 0.9.0:** rebuild the container. Nothing changes unless `mesh.yml` sets `limits.<level>.approval` to the new
+**From 0.9.0 to 0.9.2:** rebuild the container (a hub: its image). Nothing to change. New: `node join --token` for a node the hub already
+knows (a spoke whose certificate expired), the audit event `node-rejoined` (a 0.9.0 verifier flags an entry it does not know), the
+roster's `fp`, `rejoined`, `rejoins` and `rejoin_key`, `check`'s hint and its `svid_ttl`. The default lifetime stays 24 h. The bundle is
+0.9.2 (unreleased: until `release-bundle` runs and `digests.txt` pins it, the Feature builds it from its own source).
+
+**From 0.8.0 to 0.9.0:** rebuild the container. Nothing changes unless `mesh.yml` sets `limits.<policy>.approval` to the new
 `every-message` or `per-conversation` (a node that does not is exactly 0.8.0's). New: those two values, `mail` and the turn hook
 line for held messages, `facilitator approve` and `deny` and the person's MCP tool `deny`, the audit events `message-approved` and
 `message-denied`, `check`'s approval row. A 0.8.0 node that meets a 0.9.0 node's `approved` or `denied` notice reads it as it
-read the HTTP ones (the codes exist since 0.5.0). The bundle is 0.9.0 (unreleased: until `release-bundle` runs and `digests.txt` pins
-it, the Feature builds it from its own source).
+read the HTTP ones (the codes exist since 0.5.0). The bundle is 0.9.0.
 
 **From 0.6.0 to 0.7.0:** rebuild the container (the Feature, and the node image). Nothing changes for a node that is not a
 hub, and a hub with `node.issuer.openbao` keeps its OpenBao PKI. A hub with **no** `openbao` (it had a single built-in CA
@@ -1502,95 +1770,53 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 
 ## Changes
 
-### [0.9.1] - 2026-11-26
+### [0.9.8] - 2026-12-02
 
-- Download new node bundles from the-stockroom; retain the original release assets and SHA-256 pins for bundles 0.3.0 through 0.9.0.
+**An agent can open a conversation for its person: the approved start (ADR 0096).** An agent's `say` with no message
+received (or one received more than 24 h ago) was refused ("a chain begins with a human"). It is now a **draft** kept in the
+node's own state, and the tool answers with a **token** the facilitator computes (SHA-256 over the exact draft: agent,
+conversation, targets, mentions, text). The agent shows its person the text and the token; the person runs
+`facilitator approve s-...` in a terminal, which shows the stored draft whole, refuses it when it no longer matches the
+token, and sends it: a hop-0 message signed by the person records the approval, and the agent's message follows at hop 1
+with `refs` to it, the shape a relay always had, so `verify` and older receivers see an ordinary chain (no wire change).
+`facilitator deny s-...` drops one; drafts expire after 24 h; `mail`, `status` and the turn hook list them. `approve` of a
+token is refused inside an agent's job and by a session's approve tool.
+- **A standing approval, `start: auto`.** `mesh.yml` may switch the per-message approval off, per agent
+  (`expose.<agent>: { policies: ..., start: auto, start_rate: 3, start_by: you }`) or per policy (`policies.<name>.start`).
+  The opening message then goes out at once, still rooted in a person-signed hop 0 that says "no person reviewed this
+  message" and the setting it went out under: `auto` means the person delegated their signature for that agent's opening
+  messages. Refused for an agent exposed through a stranger policy and on a stranger policy (`check`), and never applied
+  to a stranger target at run time. `check` (`agent start`) and `explain <handle>` show the setting and its source.
+- **The breadth limit (act if your agents fan out).** An agent opens at most `start_rate` conversations an hour on its own
+  (default **6**), under `auto` and by `say new` from a received message, which was unbounded; past it `say new` is refused
+  and `auto` drafts. A received message carries an agent's `say` for 24 h, then `say` drafts. Raise `start_rate` (per agent
+  or in `policies.local`) if an agent needs more.
+- New audit-register events `start-approved`, `start-auto`, `start-denied`; `verify` prints them under the hop 0. Any
+  person of the node may approve any agent's draft (for now).
+- **An empty `receive` result says to go on.** Its structured result adds `"next": "nothing yet: call receive again now; an
+  empty result is normal"` and `"waited"` beside `"message": null`, so an agent whose harness delivers only the JSON of a
+  backgrounded receive keeps its loop (a resident stopped after 55 bare `{"message": null}`). Added fields only.
+- `bundleVersion` defaults to `0.9.8`; the node bundle `facilitator-bundle-v0.9.8` is pinned in `digests.txt` once the
+  release publishes it. Rebuild (a hub: its image) to take it.
 
-### [0.9.0] - 2026-11-25
+### [0.9.7] - 2026-12-01
 
-Gate A of the Operator's ruling of 2026-11-25 ("both, layered"): a node **holds what arrives from another node until a person
-approves it**, set per trust level in the receiving node's own `mesh.yml`. A node that sets nothing behaves as 0.8.0. Rebuild the
-container. No new Python dependency.
+**The one-line `expose` entry in NOTES now works.** `build: { policies: [private], approval: none }` was refused by
+`facilitator check` (`bad-yaml: a flow map is {key: value, ...} with plain values`), and a node whose `mesh.yml` has a
+finding runs standalone, so copying the docs cut it off the mesh. A flow map may now hold a flow list of plain values
+(`{ policies: [private, public], approval: none }`) and means the same as the block form. A nested map inside a flow
+map is still refused (use the block form). Rebuild (a hub: its image) to take it; a `mesh.yml` that already works is
+unchanged.
+- `bundleVersion` defaults to `0.9.7`; the node bundle `facilitator-bundle-v0.9.7` is pinned in `digests.txt` once the
+  release publishes it.
 
-#### Added
+### [0.9.6] - 2026-12-01
 
-- **`limits.<level>.approval: every-message`**: each message that arrives from another node at that level (or from an HTTP client
-  mapped to it) is written and held until a person approves that message. **`per-conversation`**: the first message of each new
-  conversation with another node is held; once approved, that sender's rest of the conversation flows. Valid at `private` and
-  `public`; `check` refuses them at `local`. `none` and `first-contact` are unchanged.
-- **Held messages are listed**: the person's `mail` (the MCP tool and `facilitator mail`) shows each one (id, sender with its node,
-  level and mode, conversation, first line, age) and the turn hook line counts them ("N messages held for your approval").
-- **`facilitator approve <message | conversation | client>`** and **`facilitator deny ...`** (tasks `facilitator:approve` and
-  `facilitator:deny`), and the person's MCP tool **`deny`**; the `approve` tool's `client` argument also takes a held message or
-  conversation id. A person's acts only: refused inside an agent's job, refused to an agent's or an HTTP client's session. A deny
-  drops the message with a signed `denied` notice in the conversation, which the sender's node shows.
-- The receiving node writes a signed `approval` notice in the record when it holds a message, and an `approved` or `denied` notice
-  when a person answers; each answer is also an entry of the audit register (`message-approved`, `message-denied`). Only a notice
-  signed by **this** node's facilitator answers for this node. `verify` shows, under the message, that it was held and that a
-  person approved or denied it.
-- A message held more than 7 days is not delivered, approved or not (ruling BG, as for first contact).
-- `check` shows the effective approval of each level, and `explain` the one a handle or SPIFFE ID gets and where it came from.
-
-#### Facts established
-
-- `first-contact` was already enforced for another node's agents at **private** when `mesh.yml` sets it there (the receiver reads
-  the sender's card level); only the default (public) made it look public-only. A unit test now says so.
-
-#### Changed
-
-- `http_ready` asks for a person in `facilitator.yml` whenever the HTTP level's approval is not `none` (it asked for
-  `first-contact` only).
-- `bundleVersion` defaults to `0.9.0`: the Feature installs the published node bundle `facilitator-bundle-v0.9.0`
-  (amd64 and arm64), pinned by SHA-256 in `digests.txt`.
-
-### [0.8.0] - 2026-11-24
-
-Cloud AIs over OAuth 2.1 (slice N5b of the facilitator-node proposal; ruling PB3, ADR-0070 decisions 1, 2 and 5 to 8). The node is
-an OAuth **resource server only**; bearer tokens keep working beside it, and a node that sets no `http.issuers` behaves as
-0.7.0 (except that the well-known metadata path now answers 404 until issuers are set). Rebuild the container. No new
-Python dependency: the bundle already carries PyJWT and `cryptography` (the `mcp` library's).
-
-#### Added
-
-- **`facilitator.http.issuers`**: the allow list of authorization servers whose JWT access tokens are accepted. Each entry has a
-  `name` (a handle, at most 24 characters), the `issuer` URL, and optionally `jwks_uri` (else found from the issuer's
-  discovery document), `algorithms` (default RS256 and ES256; `none` and `HS*` are refused), `scope` (default
-  `facilitator:participate`) and `audience` (default the node's resource URL). It needs `http.url`, the public HTTPS
-  address, and beyond loopback TLS or `behind_proxy: true` as before (ADR-0070 decision 8). `check` lints every option and
-  fetches nothing.
-- **The token checks** (`oauth.py`): issuer, algorithm, signature against the issuer's JWKS (fetched over HTTPS, kept an hour,
-  re-read once a minute for an unknown `kid`), `exp`, the audience of this node's `/mcp` URL (RFC 8707), the scope. A refused
-  token is a 401 with `WWW-Authenticate: Bearer error="invalid_token", resource_metadata=...` and no detail; a token without
-  the scope is a 403 `insufficient_scope`; **keys that cannot be read close the door** (503, not counted against the caller,
-  the log says why).
-- **The RFC 9728 protected-resource metadata** at `/.well-known/oauth-protected-resource` and `.../mcp`, naming the node's
-  resource, the authorization servers and the scope; and a 401 with `resource_metadata` for a request with no token, so a cloud
-  AI finds where to log in.
-- **An OAuth client is the (issuer, subject)** of its token, enrolled on its first valid token and held until a person approves
-  it (first contact, as for a bearer client); handle `<issuer name>-<subject>`; the same HTTP client in every other way (never
-  `human`, the participant tools only, `http.<home domain>`, the public limits). Its packets carry `via` = `{transport: http,
-  auth: oauth, client, issuer, subject}`; `transcript` and `verify` show it. The conversation type accepts `subject` in `via`.
-- **`facilitator http issuers`** reads each issuer's keys now and says which are readable; `facilitator http list` shows an OAuth
-  client's issuer and subject; `check` has an `http oauth` line.
-- **`facilitator http forget <client>`** (task `facilitator:http-forget`, ruling OA3): a person's act that drops a revoked or denied client's entry so the same login (OAuth: issuer and subject; bearer: the name) is new next time, enrolled again and held for approval; a live client is refused; a `forget` event is written to the audit log and register.
-- **`facilitator.http.insecure: true`** (ruling OA6): plain `http://` for `http.url` on any address, and the TLS rule beyond loopback waived, for a local machine or a test environment; every start and `check` warn that tokens travel in plain text; refused under `preset: open`.
-- **`task facilitator:oauth-local`** (`oauth-local-keycloak`): Claude Code's OAuth login tried on one machine with no public address: Keycloak 26.8.2 (pinned by digest) in the internal Docker as the login server and a node with `http.insecure`; `task test:facilitator-oauth-local` runs the browserless part (dynamic registration, code + PKCE + resource, the token, the node) against them.
-- **With `http.insecure`, an issuer's `jwks_uri` (and its discovery document) may be plain `http://` on any host**, so a node in a cluster reads the keys from the issuer's in-cluster service while the issuer URL the browser sees is `http://localhost:...` (`oauth.py`, `participants.py`; unit-tested). Without `insecure` the rule is as before: https, or http on loopback.
-- **`task facilitator:oauth-local-k8s`**: the same OAuth test in the workstation's Rancher Desktop cluster (`test/facilitator/oauth-local/k8s/`, namespace `facilitator-oauth-test`): Keycloak and the hub of the `rancher-desktop` overlay with its HTTP endpoint and a public test agent, both Services LoadBalancers that Rancher Desktop forwards to the machine's localhost, so Claude Code on Windows can log in.
-- **The hub's StatefulSet sets `fsGroupChangePolicy: OnRootMismatch`**: without it the kubelet adds group read/write to every file of the state volume at each pod start, and `ssh-keygen` then refuses the node's own signing key after the first restart. (Fix to the base manifests of this release; redeploy.)
-- NOTES: "MCP over HTTP for cloud AIs", a section per setting and how a person connects a claude.ai custom connector.
-- Tests: `test_oauth.py` (a local test issuer; the right and the wrong audience, expired, wrong issuer, wrong scope, alg none,
-  HS256 forged with the public key, a rotated key, keys that cannot be read, the endpoint's statuses and challenges, enrolment,
-  approval, `via`), more in `test_http.py`, and `test/facilitator/oauth_flow.sh` (`task test:facilitator-oauth`): an MCP
-  client holding an OAuth token end to end through a built bundle's endpoint.
-
-#### Changed
-
-- The well-known metadata path answers **404** on a node with no `http.issuers` (0.7.0 answered the library's metadata naming
-  the node itself as its authorization server, which was wrong: a node hosts none).
-- A revoked or denied OAuth client is no longer refused for good: a person can `forget` it.
-- `facilitator.http.issuers` is no longer refused; a bare list of URLs is refused by name (an entry needs a `name`).
-- `bundleVersion` defaults to `0.8.0`: the Feature installs the published node bundle `facilitator-bundle-v0.8.0`
+**A reply to a public node is no longer lost.** When a node held back a conversation from a node at copy `addressed`
+(a message without its route yet), it also dropped the push the route entry queued a moment later, so the reply never
+went out. The outbox now keeps a push queued while it was checking. Rebuild (a hub: its image) to take it; nothing else
+changes.
+- `bundleVersion` defaults to `0.9.6`: the Feature installs the published node bundle `facilitator-bundle-v0.9.6`
   (amd64 and arm64), pinned by SHA-256 in `digests.txt`.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/facilitator/CHANGELOG.md).

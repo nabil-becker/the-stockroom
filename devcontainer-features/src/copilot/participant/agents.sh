@@ -5,7 +5,7 @@
 #
 #   agents start <name> [--resume | --new [--yes]] [--] [extra CLI args...]
 #   agents [start]   (no name: starts the agent marked `default: true` in the list; none: this text)
-#   agents up [--no-wait] [--post-start]
+#   agents up [--no-wait] [--post-start [--await-facilitator]]
 #   agents list [--json]
 #   agents stop <name> [--extras]
 #   agents logs <name>
@@ -35,10 +35,7 @@
 #       definition: host      # the CLI's agent profile; read and checked, not passed yet
 #       default: true         # at most one: what `agents` with no name starts
 #       session-name: "{machine} {handle}"   # the name the CLI shows (2.1); default: the option
-#       attachment: mcp       # mcp | pump | model: how the facilitator attaches it (1.1); with mcp
-#                             #   (1.5.0) its CLI gets FACILITATOR_HANDLE (the identity) and
-#                             #   FACILITATOR_TOKEN ($FACILITATOR_HOME/tokens/<identity>) when
-#                             #   that token exists; validated,
+#       attachment: mcp       # mcp | pump | model: how the facilitator attaches it (1.1); validated,
 #       description: "..."    #   passed through in list --json with description and skills
 #       skills: [review]      #   (a flow or block list), never acted on by agents itself
 #       registry-path: /Corp/MyDepartment/team/review   # who this agent is in the component
@@ -46,6 +43,25 @@
 #       registry-skills: split  # (participant 1.4.0, ADR-0074) split | shared | off: how its CLI
 #                             # keeps the agent's resolved skills; default
 #                             # COMPONENT_REGISTRY_SKILLS_MODE, else split
+#       prompt: .devcontainer/agent-prompt.txt    # (participant 1.5.0) a file, repo-relative, the CLI
+#                             # adds to its system prompt at a fresh start (the adapter's business)
+#       facilitator: true     # (participant 1.5.0) true (default) | false: whether starting it wires it
+#                             # to the facilitator (below)
+#
+# The facilitator wiring (participant 1.5.0, backlog agents-facilitator-wiring). When `facilitator` is
+# on the PATH and the agent is registered (its token file FACILITATOR_HOME/tokens/<name> exists), every
+# call the component makes about that agent gives the adapter AGENT_FACILITATOR_HANDLE (the name) and
+# AGENT_FACILITATOR_TOKEN (read from that file; in the adapter's environment only, never written
+# anywhere), and, for a resident, AGENT_FACILITATOR_LOOP=1 (it begins the receive loop by itself). The
+# adapter makes the CLI's shared facilitator entry (once, no handle or token in it), starts the CLI with
+# FACILITATOR_HANDLE and FACILITATOR_TOKEN in its process environment and gives a resident its first
+# message. A token older than this container start (the facilitator's own post-start hook makes them
+# again and may run after this one's) is never used: `up` holds that resident back, and `up
+# --post-start --await-facilitator` (claude-code's hook) leaves a detached watcher that starts it once the
+# token is fresh (AGENTS_CONTAINER_START overrides the start time, /proc/1's; AGENTS_FACILITATOR_AWAIT the
+# 300 s). `facilitator: false` opts one agent out. A prompt: file reaches the adapter in
+# AGENT_PROMPT_FILE (an absolute path) whether or not the facilitator is there. All of them are empty on
+# every call about no agent, as AGENT_SESSION_NAME.
 #
 # The session name (2.1). The handle (the name above) stays the address: it keys the lease, the
 # record and every verb. The session name is the label the CLI shows, rendered from a template
@@ -115,11 +131,8 @@ export AGENT_SESSION_NAME=''
 # AGENT_MODEL (participant 1.3.0): the model of the agent's definition in the component registry,
 # set on the calls about that agent only, empty on every other call.
 export AGENT_MODEL=''
-# FACILITATOR_HANDLE and FACILITATOR_TOKEN (participant 1.5.0): who `facilitator mcp` attaches as.
-# Set only on the calls about an agent with attachment: mcp whose token the facilitator made
-# ($FACILITATOR_HOME/tokens/<identity>); empty on every other call, so a person's or another
-# agent's identity inherited from a parent session never reaches an adapter.
-export FACILITATOR_HANDLE='' FACILITATOR_TOKEN=''
+# The facilitator wiring and the prompt (participant 1.5.0): set on the calls about one agent only.
+export AGENT_FACILITATOR_HANDLE='' AGENT_FACILITATOR_TOKEN='' AGENT_FACILITATOR_LOOP='' AGENT_PROMPT_FILE=''
 DEFAULT_FILE=.devcontainer/agents.yml
 
 warn() { printf 'agents: %s\n' "$*" >&2; }
@@ -198,7 +211,7 @@ resolve_file() {
 
 # The parser: the YAML subset above, one record per line out:
 #   I <n> <line>             an entry starts
-#   K <n> <key> <value>      name, cli, kind, folder, lifecycle, identity, lease, definition, default, session-name, attachment, description, registry-path, registry-skills
+#   K <n> <key> <value>      name, cli, kind, folder, lifecycle, identity, lease, definition, default, session-name, attachment, description, registry-path, registry-skills, prompt, facilitator
 #   L <n> <line>             the line of the entry's session-name key
 #   A <n>                    the entry has args
 #   G <n> <value>            one arg
@@ -289,7 +302,7 @@ function keyline(t,   k, v) {
     if (substr(v, 1, 1) == "[") { flow(v); return }
     fail("skills must be a list: skills: [review, plan], or one - value per line below it")
   }
-  if (k == "name" || k == "cli" || k == "kind" || k == "folder" || k == "lifecycle" || k == "identity" || k == "lease" || k == "definition" || k == "default" || k == "session-name" || k == "attachment" || k == "description" || k == "registry-path" || k == "registry-skills") {
+  if (k == "name" || k == "cli" || k == "kind" || k == "folder" || k == "lifecycle" || k == "identity" || k == "lease" || k == "definition" || k == "default" || k == "session-name" || k == "attachment" || k == "description" || k == "registry-path" || k == "registry-skills" || k == "prompt" || k == "facilitator") {
     if (v == "" || substr(v, 1, 1) == "#") fail("'" k "' has no value")
     if (k == "session-name" && substr(v, 1, 1) == "{") fail("a session-name that starts with { must be quoted: session-name: \"{machine} {handle}\"")
     if (k == "lease" && substr(v, 1, 1) == "{") fail("lease is one word, not a map: lease: container (or none)")
@@ -368,7 +381,7 @@ load_list() {
     die 2 "no agent list at $AF_ABS (from $AF_SOURCE); write one (see the agents Feature notes) (.devcontainer/participants.yml is the name to use) or set PARTICIPANTS_FILE (or AGENTS_FILE) to its path relative to $ROOT."
   fi
   out="$(awk "$PARSER" "$AF_ABS")"; rc=$?
-  N=0 ATTACH=() DESCR=() SKILLS=() NAME=() CLI=() KIND=() FOLDER=() ARGS=() LINE=() HASARGS=() LIFE=() IDENT=() LEASE=() DEF=() DFLT=() SNKEY=() SNSET=() SNLINE=() SNAME=() REGPATH=() SKSRC=() LSKILLS=() RMODEL=() RFROM=() RNOTE=() REGSK=()
+  N=0 ATTACH=() DESCR=() SKILLS=() NAME=() CLI=() KIND=() FOLDER=() ARGS=() LINE=() HASARGS=() LIFE=() IDENT=() LEASE=() DEF=() DFLT=() SNKEY=() SNSET=() SNLINE=() SNAME=() REGPATH=() SKSRC=() LSKILLS=() RMODEL=() RFROM=() RNOTE=() REGSK=() PROMPT=() FACIL=()
   resolve_template
   while IFS=$'\t' read -r rec a b c; do
     case "$rec" in
@@ -380,6 +393,8 @@ load_list() {
            attachment) ATTACH[a]="$c" ;; description) DESCR[a]="$c" ;;
            registry-path) REGPATH[a]="$c" ;;
            registry-skills) REGSK[a]="$c" ;;
+           prompt) PROMPT[a]="$c" ;;
+           facilitator) FACIL[a]="$c" ;;
          esac ;;
       L) SNLINE[a]="$b" ;;
       A) HASARGS[a]=1 ;;
@@ -481,6 +496,16 @@ check_v2() {
     '' | split | shared | off) ;;
     *) warn "$at: registry-skills '${REGSK[i]}' must be split, shared or off"; V2ERRS=$((V2ERRS + 1)) ;;
   esac
+  # facilitator and prompt (participant 1.5.0)
+  case "${FACIL[i]:-}" in
+    '' | true | false) ;;
+    *) warn "$at: facilitator '${FACIL[i]}' must be true or false"; V2ERRS=$((V2ERRS + 1)) ;;
+  esac
+  if [ -n "${PROMPT[i]:-}" ]; then
+    case "${PROMPT[i]}" in
+      /* | ../* | */../* | .. | */..) warn "$at: prompt '${PROMPT[i]}' must be a path inside the repository (relative, no ..)"; V2ERRS=$((V2ERRS + 1)) ;;
+    esac
+  fi
   case "${DFLT[i]:-}" in
     '' | false) DFLT[i]='' ;;
     true)
@@ -677,7 +702,7 @@ sessions_of() {
   local cli="$1" out rc errf err=''
   [ -n "${LIST_RC[$cli]:-}" ] && return 0
   errf="$(mktemp 2>/dev/null)" || errf=''
-  out="$("$ADAPTER" list </dev/null 2>"${errf:-/dev/null}")"; rc=$?
+  out="$(AGENT_LIST_TURN=1 "$ADAPTER" list </dev/null 2>"${errf:-/dev/null}")"; rc=$?
   if [ -n "$errf" ]; then
     err="$(tr -d '\r' < "$errf" | sed '/^[[:space:]]*$/d; s/^agent-adapter-[A-Za-z0-9_-]*: //' | head -n 3 | tr '\n' ' ' | cut -c1-400)"
     [ "$rc" -eq 0 ] && cat "$errf" >&2
@@ -687,29 +712,32 @@ sessions_of() {
 }
 reread() { unset 'LIST_RC[$1]'; sessions_of "$1"; }
 
-# state_of <i>: STATE (running, stopped, failed, none, unknown, error), SID (the id) and
-# EXTRAS (how many more running sessions the agent has) from the adapter's list; a session
+# state_of <i>: STATE (running, stopped, failed, none, unknown, error), SID (the id),
+# EXTRAS (how many more running sessions the agent has) and TURN (participant 1.6.0: the running
+# session's turn from the list's fifth column, which the caller asks for with AGENT_LIST_TURN=1:
+# done, its turn is over and nothing is pending; blocked; busy; idle; empty when the adapter does not
+# say) from the adapter's list; a session
 # is the agent's when its folder is the agent's and its name is the agent's name, or the
 # name with a collision number, "host (2)". unknown: the CLI cannot list (exit 3, the
 # agreed fallback); error: the listing failed (returns 1; nothing may be started on it). An
 # on-demand agent shows only a running session; otherwise none (its stopped ones are only
 # what --resume reaches).
 state_of() {
-  local i="$1" cli="${CLI[$1]}" nm id st fo first='' firstst='' running=0 runid=''
+  local i="$1" cli="${CLI[$1]}" nm id st fo turn first='' firstst='' running=0 runid='' runturn=''
   sessions_of "$cli"
-  STATE=none SID='' EXTRAS=0
+  STATE=none SID='' EXTRAS=0 TURN=
   if [ "${LIST_RC[$cli]}" = 3 ]; then STATE=unknown; return 0; fi
   if [ "${LIST_RC[$cli]}" != 0 ]; then STATE=error; return 1; fi
-  while IFS=$'\t' read -r nm id st fo; do
+  while IFS=$'\t' read -r nm id st fo turn; do
     [ -n "${nm:-}" ] || continue
     [ "$fo" = "$DIR" ] || continue
     name_is "$i" "$nm" || continue
     if [ "$st" = running ]; then
-      running=$((running + 1)); [ -z "$runid" ] && runid="$id"
+      running=$((running + 1)); [ -z "$runid" ] && { runid="$id"; runturn="${turn%%$'\t'*}"; }
     fi
     [ -z "$first" ] && { first="$id"; firstst="$st"; }
   done <<< "${LISTS[$cli]}"
-  if [ "$running" -gt 0 ]; then STATE=running SID="$runid" EXTRAS=$((running - 1))
+  if [ "$running" -gt 0 ]; then STATE=running SID="$runid" EXTRAS=$((running - 1)) TURN="$runturn"
   elif [ -n "$first" ] && [ "${KIND[i]}" != on-demand ]; then STATE="$firstst" SID="$first"
   fi
   return 0
@@ -728,31 +756,41 @@ list_failed() {
   fi
 }
 
-# facilitator_identity <i>: FH and FT, the handle and token agent i attaches to the facilitator as;
-# both empty unless its attachment is mcp and the token file is readable (said once otherwise).
-facilitator_identity() {
-  local i="$1" f
-  FH='' FT=''
-  [ "${ATTACH[i]:-}" = mcp ] || return 0
-  f="${FACILITATOR_HOME:-/var/lib/devcontainer-features/facilitator}/tokens/${IDENT[i]:-${NAME[i]}}"
-  if [ -r "$f" ] && FT="$(cat "$f" 2>/dev/null)" && [ -n "$FT" ]; then
-    FH="${IDENT[i]:-${NAME[i]}}"
-  else
-    FT=''
-    [ -n "${FACILITATOR_WARNED[i]:-}" ] || warn "${NAME[i]}: attachment mcp, but no facilitator token for '${IDENT[i]:-${NAME[i]}}' ($f); run 'facilitator register ${IDENT[i]:-${NAME[i]}}'. Starting it unattached."
-    FACILITATOR_WARNED[i]=1
+# fac_env <i>: FAC_H, FAC_T, FAC_L and FAC_P for entry i (all empty when none applies): the handle and
+# token of its facilitator wiring (the facilitator is installed, the agent is registered and does not
+# opt out with facilitator: false), 1 in FAC_L for a resident, and the absolute path of its prompt:
+# file when that file is there.
+fac_env() {
+  local i="$1" tf tm cs
+  FAC_H='' FAC_T='' FAC_L='' FAC_P='' FAC_STALE=''
+  if [ "${FACIL[i]:-}" != false ] && command -v facilitator >/dev/null 2>&1; then
+    tf="${FACILITATOR_HOME:-/var/lib/devcontainer-features/facilitator}/tokens/${NAME[i]}"
+    if [ -s "$tf" ]; then
+      FAC_T="$(head -n 1 "$tf" 2>/dev/null | tr -d '\r\n')"
+      if [ -n "$FAC_T" ]; then
+        # a token is valid for one container start (the facilitator makes it again in its own post-start
+        # hook, which may run after this Feature's): one older than this container start is stale, and
+        # an agent is never wired with it
+        cs="${AGENTS_CONTAINER_START:-$(stat -c %Y /proc/1 2>/dev/null || echo 0)}"; tm="$(stat -c %Y "$tf" 2>/dev/null || echo 0)"
+        if [ "$cs" -gt 0 ] && [ "$tm" -lt $((cs - 2)) ]; then FAC_T='' FAC_STALE=1
+        else FAC_H="${NAME[i]}"; [ "${KIND[i]:-}" = resident ] && FAC_L=1; fi
+      fi
+    fi
   fi
+  if [ -n "${PROMPT[i]:-}" ]; then
+    if [ -f "$ROOT/${PROMPT[i]}" ]; then FAC_P="$ROOT/${PROMPT[i]}"
+    else warn "${NAME[i]}: its prompt file ${PROMPT[i]} is not in $ROOT; starting without it."; fi
+  fi
+  return 0
 }
-FACILITATOR_WARNED=()
 
 call() { # call <verb> <i> [adapter flags]: the adapter for entry i, CLI args after --
-  local verb="$1" i="$2" FH FT; shift 2
+  local verb="$1" i="$2"; shift 2
   args_of "$i"
-  case "$verb" in
-    start-bg | wake | attach | resume | new) facilitator_identity "$i" ;;
-    *) FH='' FT='' ;;
-  esac
-  AGENT_SESSION_NAME="${SNAME[i]:-${NAME[i]}}" AGENT_MODEL="${RMODEL[i]:-}" FACILITATOR_HANDLE="$FH" FACILITATOR_TOKEN="$FT" "$ADAPTER" "$verb" "${NAME[i]}" "$DIR" "$@" -- ${CLIARGS[@]+"${CLIARGS[@]}"} ${PASS[@]+"${PASS[@]}"}
+  fac_env "$i"
+  AGENT_SESSION_NAME="${SNAME[i]:-${NAME[i]}}" AGENT_MODEL="${RMODEL[i]:-}" \
+    AGENT_FACILITATOR_HANDLE="$FAC_H" AGENT_FACILITATOR_TOKEN="$FAC_T" AGENT_FACILITATOR_LOOP="$FAC_L" AGENT_PROMPT_FILE="$FAC_P" \
+    "$ADAPTER" "$verb" "${NAME[i]}" "$DIR" "$@" -- ${CLIARGS[@]+"${CLIARGS[@]}"} ${PASS[@]+"${PASS[@]}"}
 }
 
 # call_out <verb> <i>: call, stdin from /dev/null, its stdout in OUT. Through a file, not a pipe,
@@ -1296,7 +1334,13 @@ lease_run() {
   lease_take "$i"; r=$?
   case "$r" in
     0) ;;
-    10 | 11) join_line "$i" "$r"; JOINED=1; return 0 ;;
+    10 | 11)
+      # (1.6.0) a resident whose session runs but no longer receives (its turn done) is revived
+      if [ "$r" = 10 ]; then
+        revive_done "$i"
+        case $? in 0) JOINED=1; return 0 ;; 2) return 1 ;; esac
+      fi
+      join_line "$i" "$r"; JOINED=1; return 0 ;;
     12) list_failed "$i"; return 1 ;;
     *) return 1 ;;
   esac
@@ -1330,6 +1374,42 @@ run_sid() {
   state_of "$i" && [ "$STATE" = running ] || SID=''
 }
 
+# revive_done <i> (1.6.0, backlog resident-loop): a resident wired to the facilitator whose session
+# runs but is done (the list's turn: over, nothing pending, so nothing prompts it again and it no
+# longer receives) is revived by the adapter's revive verb (Claude Code: stopped, then woken with a
+# prompt that restarts its receive loop: the same session and conversation, so the lease's carrier
+# stays). Judged again from a fresh list under the agent's takeover lock, so two runs never revive it
+# twice (a second wake starts a copy). 0 revived or said why not (one line), 1 nothing to do, 2 the
+# revive failed (said).
+revive_done() {
+  local i="$1" h="${NAME[$1]}" rc was locked=''
+  [ "${KIND[i]}" = resident ] || return 1
+  state_of "$i" || return 1
+  [ "$STATE" = running ] && [ "$TURN" = "done" ] || return 1
+  fac_env "$i"
+  [ -n "$FAC_L" ] || return 1
+  if mkdir -p "$LEASE_DIR" 2>/dev/null && [ -w "$LEASE_DIR" ]; then takeover_lock "$h"; locked=1; fi
+  reread "${CLI[i]}"
+  if ! state_of "$i" || [ "$STATE" != running ] || [ "$TURN" != "done" ]; then
+    [ -z "$locked" ] || takeover_unlock "$h"
+    state_of "$i"; return 1
+  fi
+  was="$SID"
+  call_out revive "$i"; rc=$?
+  [ -z "$locked" ] || takeover_unlock "$h"
+  case "$rc" in
+    0)
+      if [ -z "$OUT" ]; then echo "$h: running ($was)"; return 0; fi
+      mark_started "$h"; run_sid "$i" "$OUT"
+      echo "$h: its receive loop had ended (session ${SID:-$was} done: its turn over, nothing pending); revived it with its conversation"
+      return 0 ;;
+    3)
+      echo "$h: running ($was), but its turn is done and nothing is pending, so it no longer receives; ${CLI[i]}'s adapter cannot revive it: task agents:stop -- $h, then task agents:up."
+      return 0 ;;
+    *) warn "$h: its receive loop had ended (session $was done), and reviving it failed."; return 2 ;;
+  esac
+}
+
 # make_run <i>: make the resident run in the background (no attach). Prints one line on
 # what it did; SID is the session that runs. Returns 0 running, 1 failed, 3 the CLI has no
 # background mode.
@@ -1338,6 +1418,8 @@ make_run() {
   state_of "$i" || { list_failed "$i"; return 1; }
   case "$STATE" in
     running)
+      revive_done "$i"
+      case $? in 0) return 0 ;; 2) return 1 ;; esac
       echo "$nm: running ($SID)"
       [ "$EXTRAS" -gt 0 ] && echo "$nm: $EXTRAS more running session(s) for this agent; task agents:stop -- $nm --extras stops them."
       return 0 ;;
@@ -1398,6 +1480,8 @@ cmd_start() {
   find_agent "$name"
   local i="$AI"
   adapter_of "$i" || exit 1
+  fac_env "$i"
+  [ -z "$FAC_STALE" ] || warn "${NAME[i]}: its facilitator token is from an earlier container start (the facilitator's own start has not made it again), so it starts without the facilitator; run facilitator start, then start it again."
   definition_note "$i"
   if [ "${KIND[i]}" = resident ]; then
     registry_step "$i"
@@ -1483,12 +1567,13 @@ cmd_start() {
 }
 
 cmd_up() {
-  local wait=1 post='' a
+  local wait=1 post='' await='' a t n
   for a in "$@"; do
     case "$a" in
       --no-wait) wait='' ;;
       --post-start) post=1 ;;
-      *) die 2 "up: unknown argument '$a' (--no-wait, --post-start)" ;;
+      --await-facilitator) await=1 ;;
+      *) die 2 "up: unknown argument '$a' (--no-wait, --post-start, --await-facilitator)" ;;
     esac
   done
   if [ -n "$post" ]; then
@@ -1498,7 +1583,25 @@ cmd_up() {
       exit 0
     fi
     # never fatal at container start: whatever happens is said, the start goes on
+    rm -f "$STATE_DIR/await-facilitator" 2>/dev/null
     ( cmd_up_body "$wait" ) || echo "agents: some agents did not start (above); the container start goes on."
+    # (1.5.0) residents held back for a stale facilitator token: with --await-facilitator a detached
+    # watcher runs this again every 2 seconds, up to AGENTS_FACILITATOR_AWAIT seconds (default 300),
+    # until none is held back, so the order of the two post-start hooks does not matter
+    if [ -n "$await" ] && [ -e "$STATE_DIR/await-facilitator" ]; then
+      t="${AGENTS_FACILITATOR_AWAIT:-300}"; case "$t" in '' | *[!0-9]*) t=300 ;; esac
+      n=$((t / 2))
+      mkdir -p "$STATE_DIR/logs" 2>/dev/null
+      echo "agents: waiting in the background (up to ${t}s) for the facilitator's start to make the tokens again."
+      # shellcheck disable=SC2016  # the watcher's script is single-quoted on purpose
+      nohup setsid bash -c '
+        for ((k = 0; k < $1; k++)); do
+          sleep "${AGENTS_FACILITATOR_AWAIT_INTERVAL:-2}"
+          rm -f "$2/await-facilitator"
+          "$3" up --post-start --no-wait
+          [ -e "$2/await-facilitator" ] || break
+        done' _ "$n" "$STATE_DIR" "$0" >> "$STATE_DIR/logs/await-facilitator.log" 2>&1 < /dev/null &
+    fi
     exit 0
   fi
   cmd_up_body "$wait"
@@ -1518,6 +1621,12 @@ cmd_up_body() {
     adapter_of "$i" || { rc=1; continue; }
     if [ -n "$wait" ] && [ -z "${settled[${CLI[i]}]:-}" ]; then
       settle "${CLI[i]}"; settled[${CLI[i]}]=1
+    fi
+    fac_env "$i"
+    if [ -n "$FAC_STALE" ]; then
+      echo "${NAME[i]}: not started yet: its facilitator token is from an earlier container start (the facilitator's own start makes it again); it starts as soon as that has run."
+      mkdir -p "$STATE_DIR" 2>/dev/null && : > "$STATE_DIR/await-facilitator" 2>/dev/null
+      continue
     fi
     definition_note "$i"
     registry_step "$i"
@@ -1578,7 +1687,7 @@ json_extras() {
 }
 
 cmd_list() {
-  local json='' i first=1 st a c named='' nw=4
+  local json='' i first=1 st a c named='' nw=4 ended=''
   declare -A failed=()
   for a in "$@"; do
     case "$a" in --json) json=1 ;; *) die 2 "list: unknown argument '$a' (--json)" ;; esac
@@ -1606,6 +1715,14 @@ cmd_list() {
     else
       STATE=no-folder
     fi
+    # (1.6.0) a resident whose session runs but whose turn is done (nothing pending: it no longer
+    # receives) or blocked (waiting for input, or an API error) shows that, not running
+    if [ "${KIND[i]}" = resident ] && [ "$STATE" = running ]; then
+      case "${TURN:-}" in
+        done) STATE="done"; ended="$ended ${NAME[i]}" ;;
+        blocked) STATE=blocked ;;
+      esac
+    fi
     st="$STATE"; [ "$EXTRAS" -gt 0 ] && st="$STATE+$EXTRAS"
     local state="$STATE" sid="$SID" extras="$EXTRAS"
     lease_of "$i"
@@ -1631,6 +1748,9 @@ cmd_list() {
   [ -n "$json" ] && printf ']\n'
   for c in "${!failed[@]}"; do
     warn "the $c sessions could not be listed: ${failed[$c]}"
+  done
+  for c in $ended; do
+    warn "$c: its session runs, but its turn is done and nothing is pending, so it no longer receives; task agents:up revives it."
   done
   return 0
 }

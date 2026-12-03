@@ -168,7 +168,7 @@ elif [ -n "$ASSETS" ] && [ -f "$ASSETS/$asset" ]; then
 elif [ -n "$pin" ]; then
   # These immutable bundles predate the stockroom. Their recorded digests and location stay valid.
   case "$BUNDLEVERSION" in
-    0.[3-9].0) repo=nabil-becker/devcontainer-features ;;
+    0.[3-8].0|0.9.[0-8]) repo=nabil-becker/devcontainer-features ;;
     *) repo=nabil-becker/the-stockroom ;;
   esac
   say "downloading the facilitator bundle $BUNDLEVERSION ($arch)..."

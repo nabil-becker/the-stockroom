@@ -13,7 +13,7 @@ Keep each artifact type self-contained under its own top-level folder. Expose it
 
 ## Layout
 
-- `devcontainer-features/` was imported from `nabil-becker/devcontainer-features` at `9295031`. Only `src/<id>/` is packaged. `components/` supplies code vendored into Features; `bundles/` builds facilitator assets. Do not import upstream's local-only Features (including `devhost`).
+- `devcontainer-features/` was imported from `nabil-becker/devcontainer-features` at `9295031` and re-synced to `27df8a2`. Only `src/<id>/` is packaged. `components/` supplies code vendored into Features; `bundles/` builds facilitator assets. Do not import upstream's local-only Features (including `devhost`).
 - `test/<id>/` holds a Feature's defaults and scenarios; `test/_global/` installs them together. Root `.github/workflows/devcontainer-features-*.yaml` discover IDs from `src/`, not from test directories (which also contain support suites). Keep the all-Features scenario in sync when adding an ID.
 - Keep `ghcr.io/nabil-becker/devcontainer-features/<id>` stable: the publisher needs **both** `base-path-to-features: ./devcontainer-features/src` and `features-namespace: nabil-becker/devcontainer-features`. Releases are manually started on `main`, not on push or PR. The [collection guide](../devcontainer-features/CONTRIBUTING.md) describes versioning, changelogs and the facilitator bundle/pin/image sequence.
 
