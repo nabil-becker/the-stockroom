@@ -70,8 +70,8 @@ The domain words of the project itself are not here; they live with the project'
 - **Mesh**: the set of facilitator nodes that trust each other. Each node has its own `mesh.yml`, naming
   the SPIFFE trust domains it trusts at each level and one of three presets: solo, team or open
   (ADR-0067; not built yet).
-- **Trust level**: how far a facilitator node trusts a client or peer: local, private or public. A
-  client that arrives over MCP over HTTP is public unless marked trusted (ADR-0067; not built yet).
+- **Trust level**: superseded by **Policy** (facilitator 0.9.4, ADR-0093). It was how far a node
+  trusted a client or peer: local, private or public, ordered by rank.
 - **Node bundle**: the built, checksummed package of one facilitator release for one architecture
   (the application, its venv and own Python interpreter, `dirctl`, `slimctl`); the Feature and the
   server image both install from it, and the option `bundleVersion` picks it (ADR-0067). Not the SPIFFE
@@ -648,3 +648,51 @@ renamed. Each project is a tree growing in its own ground.
 - **Protected-resource metadata**: the RFC 9728 document at `/.well-known/oauth-protected-resource`
   naming the node's resource URL and its authorization servers, which the 401 `WWW-Authenticate`
   challenge points to so a cloud client can find where to sign in (ADR-0082).
+- **Message approval**: the setting `limits.<level>.approval: every-message | per-conversation` in a
+  receiving node's `mesh.yml` (beside `none` and `first-contact`), valid at `private`, `public` and for
+  HTTP clients, refused at `local`: each message from another node (`every-message`), or the first of each
+  new cross-node conversation (`per-conversation`), is held until a person approves it; the receiving node
+  enforces it (facilitator 0.9.0, ADR-0087).
+- **Held message**: a cross-node message written to the record and marked held, not delivered to the local
+  agent until a person approves it with `facilitator approve` or the `approve` tool; `deny` drops it with a
+  signed notice to the sender, one held more than 7 days is never delivered, and `mail` and the turn hook
+  line list and count them (facilitator 0.9.0, ADR-0087).
+- **Mesh agent**: the agent a devhost exposes to the mesh (`mesh: private`) while the host session stays
+  local; it runs in the CLI's default permission mode, so it asks the person before every tool it runs on a
+  request from another devcontainer (ADR-0087).
+- **Gated agent**: a mesh agent run on a tested prompt that sorts each request from another node into one
+  of three paths: answer it (read-only, such as listing files) without asking anyone, forward it in a new
+  conversation with `@host` for a person to decide (anything that changes state), or refuse it (secrets such
+  as an OpenBao token). Tested with Haiku; the prompt is `gated-agent/mesh-prompt.txt` in the reference
+  architecture.
+
+- **Support agent**: the `support` agent of the upstream devhost (`nabil-becker/devcontainer-features`, not imported here): a resident agent on Claude Code (Haiku) in
+  `dontAsk` mode, allowed only Read, Grep, Glob, the `task backlog:*` tasks and the facilitator's receive, reply and who. It is the one
+  participant the node exposes to the mesh (`support: private`), so a request from another
+  devcontainer never reaches the host. Decided 2026-11-30 (ADR-0090).
+- **Agent approval override**: the `approval` key in a `mesh.yml` `expose` entry written as a map
+  (`support: { level: private, approval: none }`): the receiving node applies it to cross-node messages
+  addressed to that agent instead of the level's setting, and the other agents keep the level's. It may
+  relax or tighten, is refused as `none` at `public` and on a `local` entry, and a message it lets through
+  is audited as `message-no-approval` (facilitator 0.9.3, ADR-0092).
+- **Policy**: a named group of settings a facilitator node defines in its own `mesh.yml` `policies:`
+  (approval, limits, listener, the CA it trusts), such as workstation, intranet or vpn. The mesh is the
+  fact record that joins agents to policies (`expose`); the policy holds the rules. Policies are not
+  ordered: reach is membership, an agent may be exposed through several and a policy may hold many.
+  `local`, no policy, is the one built-in (its settings under `policies.local`). Starter policies are
+  optional data; no `policies:` block means the starter, and `node join` refuses a `mesh.yml` with none.
+  Replaces "trust level" (facilitator 0.9.4, ADR-0093).
+- **Approved start**: how an agent opens a conversation with no message received to answer (or one
+  received over 24 hours ago). Its `say` becomes a **draft** kept only in the sending node's own state;
+  the facilitator computes the token (`s-` and the first 16 hex digits of a SHA-256 over the node, agent,
+  conversation, targets, mentions and text, so any change is another token). The person reviews the
+  full text and runs `facilitator approve <token>` (person-only, refused in agent jobs and through a
+  session's tool; `facilitator deny <token>` drops it; drafts expire after 24 hours). The node then
+  writes a person-signed hop 0 recording the approval and the agent's message at hop 1 referring to it,
+  the shape a relay makes, so no receiver changes and `verify` sees a chain rooted in a person
+  (facilitator 0.9.8, ADR-0096).
+- **Standing approval**: the `start: auto` setting (per agent in `expose`, or per policy; default
+  `approve`) that lets an agent's opening messages go out at once. Hop 0 is still signed with the
+  person's key (`start_by`, else the node's only human) and says no person reviewed that message; it is
+  refused at stranger policies, and `start_rate` (default 6 an hour) caps how many conversations an agent
+  opens on its own, falling back to a draft past it (facilitator 0.9.8, ADR-0096).

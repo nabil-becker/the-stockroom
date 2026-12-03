@@ -9,20 +9,55 @@ change here, add the entry below, run `task components:sync`, and bump every Fea
 copy. Backward compatible within a major (NFR-5): `agents.yml` and `AGENTS_FILE` stay (as aliases of
 `participants.yml` and `PARTICIPANTS_FILE` from 1.1.0) until the next major.
 
-## [1.5.0] - 2026-11-29
+## [1.6.0] - 2026-12-02
+
+### Fixed
+
+- **A resident whose receive loop has ended is revived, and the list says so** (backlog `resident-loop`).
+  A Claude Code resident whose session finished its turn with no receive in flight stayed alive but was
+  never prompted again, so it no longer received, while `agents list` said `running`. The list now asks
+  the adapter for the session's turn (`AGENT_LIST_TURN=1`: an optional fifth column, `busy`, `done`,
+  `blocked`, `idle` or `unknown`; an adapter without it prints four, as before), and for a `resident`
+  shows `done` (its turn over, nothing pending, with one line naming the fix) or `blocked` (waiting for
+  input, or an API error) instead of `running`. `agents up` and `agents start <resident>` revive a done
+  resident wired to the facilitator with the adapter's new optional verb `revive` (Claude Code: the same
+  session and conversation, prompted to call receive again), judged again under the agent's takeover
+  lock so two runs never revive it twice; the lease stays with that session. An adapter without
+  `revive` (exit 3) gets one line naming `agents stop`, then `agents up`.
+
+Nothing to do beyond the Feature upgrade that carries this copy, a rebuild and `agents up`.
+
+## [1.5.0] - 2026-11-30
 
 ### Added
 
-- **`attachment: mcp` attaches the agent's CLI to the facilitator.** On the calls that start or attach
-  an agent's CLI (`start-bg`, `wake`, `attach`, `resume`, `new`), an agent with `attachment: mcp` gets
-  `FACILITATOR_HANDLE` (its identity) and `FACILITATOR_TOKEN` (`$FACILITATOR_HOME/tokens/<identity>`),
-  so `facilitator mcp` attaches it as itself. Without that token it is said in one line (with the
-  `facilitator register` command) and the agent starts unattached.
-
-### Changed
-
-- Every other call, and every agent without `attachment: mcp`, gets both variables empty: an identity
-  inherited from a parent session (a person's, or another agent's) never reaches an adapter.
+- **Starting a participant wires it to the facilitator** (backlog `agents-facilitator-wiring`). When
+  `facilitator` is on the PATH and the agent is registered (its token file
+  `FACILITATOR_HOME/tokens/<name>` exists), every call about the agent gives the CLI adapter
+  `AGENT_FACILITATOR_HANDLE` (the name) and `AGENT_FACILITATOR_TOKEN` (read from the file; in the
+  adapter's environment only, never printed or written), and, for a `resident`,
+  `AGENT_FACILITATOR_LOOP=1`. The Claude Code adapter makes the shared MCP entry once, starts the CLI with
+  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` in its environment and gives a resident a first message, so
+  it starts its receive loop by itself (claude-code 1.15.1). Before this, `task agents -- <name>` started a
+  participant that could not receive until a person ran `facilitator snippet` by hand.
+- **`prompt:`**, an optional per-agent key: a repository-relative file the CLI adds to its system prompt at a
+  fresh start (`AGENT_PROMPT_FILE`, an absolute path; a missing file is said and the agent starts without it).
+- **`facilitator: false`**, an optional per-agent key: opts one agent out of the wiring.
+- **Start order.** A token is made again at every container start by the facilitator's own post-start hook,
+  which may run after claude-code's. A token older than the container start is never given to an agent:
+  `agents up` holds that resident back and says so, `agents start` starts the agent without the
+  facilitator and says so, and `agents up --post-start --await-facilitator` (what claude-code's hook runs)
+  leaves a detached watcher that runs `up` again every 2 seconds (up to `AGENTS_FACILITATOR_AWAIT`, default
+  300) until the token is fresh. `AGENTS_CONTAINER_START` overrides the start time (default `/proc/1`'s).
+- Backward compatible: a list without the two keys, and a container without the facilitator, behave as before.
+  An adapter that ignores the new variables (copilot) is unaffected.
+- **`attachment: mcp` attaches the agent's CLI to the facilitator** (first numbered 1.5.0 and published from
+  `nabil-becker/the-stockroom` on 2026-11-29). On the calls that start or attach an agent's CLI
+  (`start-bg`, `wake`, `attach`, `resume`, `new`), an agent with `attachment: mcp` gets `FACILITATOR_HANDLE` (its identity)
+  and `FACILITATOR_TOKEN` (`$FACILITATOR_HOME/tokens/<identity>`), so `facilitator mcp` attaches it as itself. Without that
+  token it is said in one line (with the `facilitator register` command) and the agent starts unattached. Every other call,
+  and every agent without `attachment: mcp`, gets both variables empty: an identity inherited from a parent session never
+  reaches an adapter.
 
 ## [1.4.0] - 2026-11-21
 

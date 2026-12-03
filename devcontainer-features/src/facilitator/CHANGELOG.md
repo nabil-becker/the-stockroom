@@ -6,6 +6,166 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.9.8] - 2026-12-02
+
+**An agent can open a conversation for its person: the approved start (ADR 0096).** An agent's `say` with no message
+received (or one received more than 24 h ago) was refused ("a chain begins with a human"). It is now a **draft** kept in the
+node's own state, and the tool answers with a **token** the facilitator computes (SHA-256 over the exact draft: agent,
+conversation, targets, mentions, text). The agent shows its person the text and the token; the person runs
+`facilitator approve s-...` in a terminal, which shows the stored draft whole, refuses it when it no longer matches the
+token, and sends it: a hop-0 message signed by the person records the approval, and the agent's message follows at hop 1
+with `refs` to it, the shape a relay always had, so `verify` and older receivers see an ordinary chain (no wire change).
+`facilitator deny s-...` drops one; drafts expire after 24 h; `mail`, `status` and the turn hook list them. `approve` of a
+token is refused inside an agent's job and by a session's approve tool.
+- **A standing approval, `start: auto`.** `mesh.yml` may switch the per-message approval off, per agent
+  (`expose.<agent>: { policies: ..., start: auto, start_rate: 3, start_by: you }`) or per policy (`policies.<name>.start`).
+  The opening message then goes out at once, still rooted in a person-signed hop 0 that says "no person reviewed this
+  message" and the setting it went out under: `auto` means the person delegated their signature for that agent's opening
+  messages. Refused for an agent exposed through a stranger policy and on a stranger policy (`check`), and never applied
+  to a stranger target at run time. `check` (`agent start`) and `explain <handle>` show the setting and its source.
+- **The breadth limit (act if your agents fan out).** An agent opens at most `start_rate` conversations an hour on its own
+  (default **6**), under `auto` and by `say new` from a received message, which was unbounded; past it `say new` is refused
+  and `auto` drafts. A received message carries an agent's `say` for 24 h, then `say` drafts. Raise `start_rate` (per agent
+  or in `policies.local`) if an agent needs more.
+- New audit-register events `start-approved`, `start-auto`, `start-denied`; `verify` prints them under the hop 0. Any
+  person of the node may approve any agent's draft (for now).
+- **An empty `receive` result says to go on.** Its structured result adds `"next": "nothing yet: call receive again now; an
+  empty result is normal"` and `"waited"` beside `"message": null`, so an agent whose harness delivers only the JSON of a
+  backgrounded receive keeps its loop (a resident stopped after 55 bare `{"message": null}`). Added fields only.
+- `bundleVersion` defaults to `0.9.8`; the node bundle `facilitator-bundle-v0.9.8` is pinned in `digests.txt` once the
+  release publishes it. Rebuild (a hub: its image) to take it.
+
+## [0.9.7] - 2026-12-01
+
+**The one-line `expose` entry in NOTES now works.** `build: { policies: [private], approval: none }` was refused by
+`facilitator check` (`bad-yaml: a flow map is {key: value, ...} with plain values`), and a node whose `mesh.yml` has a
+finding runs standalone, so copying the docs cut it off the mesh. A flow map may now hold a flow list of plain values
+(`{ policies: [private, public], approval: none }`) and means the same as the block form. A nested map inside a flow
+map is still refused (use the block form). Rebuild (a hub: its image) to take it; a `mesh.yml` that already works is
+unchanged.
+- `bundleVersion` defaults to `0.9.7`; the node bundle `facilitator-bundle-v0.9.7` is pinned in `digests.txt` once the
+  release publishes it.
+
+## [0.9.6] - 2026-12-01
+
+**A reply to a public node is no longer lost.** When a node held back a conversation from a node at copy `addressed`
+(a message without its route yet), it also dropped the push the route entry queued a moment later, so the reply never
+went out. The outbox now keeps a push queued while it was checking. Rebuild (a hub: its image) to take it; nothing else
+changes.
+- `bundleVersion` defaults to `0.9.6`: the Feature installs the published node bundle `facilitator-bundle-v0.9.6`
+  (amd64 and arm64), pinned by SHA-256 in `digests.txt`.
+
+## [0.9.5] - 2026-12-01
+
+**0.9.4 and older nodes refused each other's cards; 0.9.5 talks to both.** 0.9.4 changed a card's `exposure` from one
+level name to a list, which 0.9.0-0.9.3 refuse, and 0.9.4 refused the single name older nodes send, so a mesh with both
+split (lock two: "a participant entry is malformed"). A 0.9.5 card sends `exposure` as one name again, the policy the
+receiver gets, with the agent's policies beside it as `policies`, and a 0.9.5 node accepts either form. Rebuild (a hub:
+its image) to take it; skip 0.9.4 on a node that shares a mesh with older ones. A custom policy name still reaches an
+older node only if that node has a level of that name.
+- `bundleVersion` defaults to `0.9.5`: the Feature installs the published node bundle `facilitator-bundle-v0.9.5`
+  (amd64 and arm64), pinned by SHA-256 in `digests.txt`.
+
+## [0.9.4] - 2026-11-30
+
+**A node's trust comes from named policies in its own `mesh.yml`.** Rebuild the container (a hub: its image) to take it. A `mesh.yml`
+with no `policies:` block quietly means the starter (`private` and `public`); an existing `expose` entry that named `public` now means
+exposed through `public` **only** (see Changed). Version 0.9.3 (per-agent approval) is unpublished; consumers adopting 0.9.4 take both.
+
+### Added
+
+- **Policies.** `policies:` in `mesh.yml` defines the node's named policies: each a group of settings (`hops`, `budget`, `rate`,
+  `copy`, `approval`, `approval_ttl`, `svid_ttl`, `max_packet`, `http_receive_wait`), with its own SLIM listener (`node.listen`)
+  and CA bundle (the domains `trust` maps to it). Policies are not ordered and have no rank. `local` is built in and means no
+  policy: the node's own agents. `trust`, `expose`, `limits` and `node.listen` name policies; a name the node does not define is
+  refused by `check` with its line. Lock one (a listener and CA bundle per policy) and lock two (the SPIFFE ID against `trust` and
+  `expose`) work for any policy. Only the node's own `mesh.yml` defines policies: a message from a sender at a policy the receiver
+  does not define is refused with the policies it has.
+- **One place for a policy's rules.** `limits:` is folded into `policies:`: a policy's approval and limits live only in its
+  `policies:` entry, and the built-in `local` takes its settings in `policies.local` (settings only, no marks). A top-level `limits:`
+  block (and `limits.local`) **still loads in 0.9.4**, merged over the matching policy, and `check` warns `limits.<name> is
+  deprecated: move it into policies.<name>` with the line; **a later version drops it**. `explain` shows the source of each value.
+- **Many-to-many exposure.** `expose: {handle: policy | [policy, ...]}` (or `{ policies: [...], approval }`): an agent is exposed
+  through one or more policies and a policy holds many agents. An agent is reachable through a policy only if exposed there.
+- **A starter.** `policies: starter` (or `include: starter` beside policies of your own, or no `policies:` block) gives `private`
+  and `public`, shipped as data (`facilitator/starters.py`), optional and subject to change. A policy of the same name replaces a
+  starter one.
+- Two marks: `stranger: true` (a policy of nodes you do not run) and `http: true` (the policy HTTP clients get).
+- `facilitator check` lists the policies; `facilitator explain` prints each policy's marks, approval and limits;
+  `node invite --policy <name>` takes any policy of the node.
+
+### Fixed
+
+- **A message that the receiving node would refuse is refused where it is written.** A conversation shared with another node
+  whose members on this node include one not exposed through the policy that node gets from this node (for example the person
+  `you`, not exposed by default) used to be accepted here and refused only in the other node's `refused.log`, so the message
+  vanished silently. Now the write (and the opening of a group) is refused on this node, to the writer, with the reason and the
+  fix (expose it in `mesh.yml`, or leave it out of the conversation), and recorded in this node's `refused.log`. The receiver's
+  lock two is unchanged. No action needed; expose the member or drop it from the conversation when you see the refusal.
+
+### Changed
+
+- **Reach is membership, not order.** Before, an agent exposed `public` was also reachable by `private` callers (wider covered
+  narrower). Now list every policy: `expose: jester: [private, public]`. An agent with no entry is exposed through no policy.
+- An empty `policies:` block is a node with no policies: `check` says what is missing and the node runs standalone. No `mesh.yml`
+  at all behaves as before.
+- `node join` and the pairing map the new domain to the node's own member policy (or stranger policy). `node join` refuses a
+  `mesh.yml` that exists with no `policies:` block, saying so; it never edits your policies (a new file gets none written).
+- A card lists only what is exposed through the receiver's policy; each entry's `exposure` is now the sender's list of policy names,
+  for information (the receiver does not check it). The persisted `level` key of a card and the join replies keep their name.
+- A policy that sets nothing gets the most restrictive defaults (`copy: addressed`, `approval: first-contact`, 2 hops, 1 h
+  certificates), never another policy's values. A conversation that crossed several policies gets the tightest limits of them.
+- The join endpoints are called `token` and `request` in the status file (`join_open_kinds`); per-policy CA bundle files are
+  `policy-<name>.pem` (were `level-<name>.pem`).
+- `bundleVersion` defaults to `0.9.4`: the Feature installs the published node bundle `facilitator-bundle-v0.9.4`
+  (amd64 and arm64), pinned by SHA-256 in `digests.txt`.
+
+## [0.9.3] - 2026-11-30
+
+0.9.2 is the number already released; this is the next. Consumers adopt nothing unless they use the map form: a `mesh.yml`
+with plain `expose` entries behaves exactly as before. Rebuild the container only to take it.
+
+### Added
+
+- **A per-agent approval.** `expose.<handle>` accepts `{ level, approval }` besides the level string. The receiving node
+  applies that approval to what other nodes send that agent (`none`, `first-contact`, `every-message`, `per-conversation`),
+  while every other agent keeps its level's `limits.<level>.approval`. Example: `support: { level: private, approval: none }`
+  under `limits.private.approval: every-message`. An agent may relax or tighten its level; `none` is refused at `public`, and
+  `approval` on a `local` entry is refused (`facilitator check`).
+- `facilitator check` lists each exposed agent's effective approval and its source; `facilitator explain <handle>` shows it.
+- **Audit.** A message an agent's own approval let through where its level would have held it is a `message-no-approval` entry
+  of the audit register, and `facilitator verify` prints `no approval: agent override, <handle>` under it.
+
+## [0.9.2] - 2026-11-30
+
+Version 0.9.1 was published from nabil-becker/the-stockroom (2026-11-26: newer node bundles downloaded from that repository's releases); 0.9.2 is this repository's next version until the facilitator moves there.
+
+A spoke that was off for more than its certificate's life (24 h by default) can join again. Rebuild the container (a hub: its
+image). Nothing to change; the default lifetime is unchanged.
+
+### Fixed
+
+- **A stranded spoke.** A spoke's certificate renews at half life over the link to the hub, and the link needs a valid
+  certificate; a spoke off for days could not renew, and `node join --token` was refused with 409 "has joined already". Now a
+  **known, non-revoked** node joins again with a fresh single-use token (the person's `node invite` is the consent): the hub issues
+  a new certificate for the same node id, updates its roster entry (new serial, `rejoined`, `rejoins`, and `rejoin_key`: "same
+  key", "a new key" or "key of the first join not recorded"), writes a signed `node-rejoined` audit entry and keeps the card. A
+  new key is allowed and recorded plainly. A revoked node is still refused (403); a used token is still refused.
+  On the spoke the same `facilitator node join --token <token>` overwrites its certificate; nothing is cleared by hand.
+
+### Changed
+
+- `facilitator check` on a spoke with an expired certificate says what to do (`facilitator node invite` on the hub,
+  `facilitator node join --token <token>` here), and shows the level's `svid_ttl` beside the time left.
+- `limits.private.svid_ttl` up to `7d` is documented as the option for workstations that are off for days (NOTES, "A spoke that
+  was off past its certificate's life"); issuance and renewal at half life already followed it. The default stays 24 h.
+
+### Added
+
+- The audit event `node-rejoined`.
+- `bundleVersion` defaults to `0.9.2`: the Feature installs the published node bundle `facilitator-bundle-v0.9.2`
+  (amd64 and arm64), pinned by SHA-256 in `digests.txt`.
+
 ## [0.9.1] - 2026-11-26
 
 - Download new node bundles from the-stockroom; retain the original release assets and SHA-256 pins for bundles 0.3.0 through 0.9.0.

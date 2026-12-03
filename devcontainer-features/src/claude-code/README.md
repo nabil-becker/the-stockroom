@@ -81,6 +81,51 @@ page exists.
   container's environment (`containerEnv`) or in `.devcontainer/.env`. Keeping both Features for a
   while is fine: one copy is installed, and `task agents:version` and `task agents:check` print one
   line, `deprecated: use claude-code participants: true`, until the `agents` line goes.
+- **Connected to the facilitator at start (1.15.1, 1.15.2; participant 1.5.0).** When `facilitator` is on
+  the PATH and the agent is registered (`facilitator register`, so `tokens/<name>` exists), every session of
+  the agent that `agents` starts, wakes or resumes gets its own MCP config, `--mcp-config
+  $CLAUDE_CONFIG_DIR/agent-adapter-claude/facilitator-mcp/<name>.json` (owner-only): one server named
+  `facilitator` whose command sets `FACILITATOR_HANDLE=<name>` and reads `FACILITATOR_TOKEN` from
+  `$FACILITATOR_HOME/tokens/<name>` when the server starts, so a token made again at a container start is
+  never stale, and no token is in the file, on a command line or in the CLI's environment. A server given
+  with `--mcp-config` wins over one of the same name in the user, project or local scope, so a shared
+  `facilitator` entry made by hand (for a person) does not get in the way, and the agent's other MCP servers
+  stay (no `--strict-mcp-config`). Not the environment, as 1.15.1 did: a `claude --bg` session is spawned by
+  Claude Code's background service, which never sees the variables of the process that asked for it, so a
+  resident never attached. Claude Code saves `--mcp-config` with the session's options and puts it back at a
+  wake; a session started before 1.15.2 lacks it, is woken as it is (its conversation kept) and stays
+  unattached, which one line says how to start it fresh with its identity: `agents stop <name>`, then `agents reset <name> --purge` (`--force` when the checkout has untracked files; a plain reset keeps an ended session's conversation, so the next `agents up` would wake the old one), then `agents up`. A
+  `resident` agent also gets the first message "go: call the facilitator receive tool now ...", right after
+  `--name` (a word after a flag that takes several values, such as `--mcp-config` or `--add-dir`, is read as
+  one of them), so it
+  starts its receive loop itself; a wake stays bare (see "Don't wake a resident session with flags"), so a
+  woken conversation continues where it was. `facilitator: false` in the agent's list entry opts it out.
+  A token older than the container start (the facilitator's post-start makes them again, maybe after this
+  Feature's) is never used: the resident is started by a short-lived background watcher once it is fresh.
+  When `args` already end with a positional prompt no first message is sent.
+  `prompt: <repo-relative file>` is added to the system prompt (`--append-system-prompt-file`) at a fresh
+  start: the place for the agent's persona and its loop rules.
+- **A resident keeps receiving (1.15.4, backlog `resident-loop`).** Claude Code moves an MCP call that runs
+  past 120 s to the background, so a resident's turn ends while `receive` waits, and the call's completion
+  prompts it again. A turn that ends with no `receive` in flight leaves the background session `done`:
+  alive, never prompted again, no longer receiving (the support agent stopped after 55 empty receives in
+  three hours, reasoning that each one cost a turn). Three layers keep the loop going:
+  - **The loop rule, every time it matters.** A fresh resident gets `--settings
+    $CLAUDE_CONFIG_DIR/agent-adapter-claude/resident-settings.json` (owner-only), one Stop hook,
+    `agent-adapter-claude resident-stop`. When a turn would end with no `receive` in flight (read from the
+    session's transcript), it blocks the stop once and hands the model the rule: call receive now, an
+    empty or backgrounded result is normal, never end the loop or ask whether to go on. A stop that
+    follows its own block is let through, so a broken facilitator never loops. Args with their own
+    `--settings` keep those alone, and one line names the hook to add. The first message says the same.
+  - **A longer wait.** The resident's facilitator server waits `AGENT_ADAPTER_RESIDENT_WAIT` seconds per
+    `receive` (default 1800, at most 3600; the facilitator's own default is 300), so an idle resident
+    costs two turns per wait.
+  - **`revive`.** A resident that is `done` anyway (one started before 1.15.4, or an API error at the
+    wrong moment) is stopped by its id and woken with a prompt, `claude --bg --resume <session id>
+    "go: ..."`. A prompt is no flag, so Claude Code continues the same session (checked on 2.1.330). The
+    participant component's `agents up` does this (participant 1.6.0), and `agents list` shows such a
+    resident `done`, not `running`. `list` gives the session's turn as a fifth column when asked
+    (`AGENT_LIST_TURN=1`): `busy` (working, including a receive in flight), `done`, `blocked`, `idle`.
 
 Off (the default), nothing of the component is installed and the post-start hook prints nothing.
 
@@ -593,35 +638,64 @@ the CLI) contend for `.claude.json.lock`; run one.
 
 ## Changes
 
-### [1.15.0] - 2026-11-29
+### [1.15.4] - 2026-12-02
 
-#### Added
+#### Fixed
 
-- The participant component 1.5.0: an agent with `attachment: mcp` in the agent list starts with
-  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` (its identity and the token the facilitator made), so
-  `facilitator mcp` attaches it as itself; every other agent gets both empty, never a parent session's.
+- **A resident agent no longer stops receiving after a while** (backlog `resident-loop`). Claude Code
+  moves a facilitator `receive` that waits past 120 s to the background and ends the agent's turn. When a
+  turn ended without a new `receive`, the background session went `done` and nothing prompted it again.
+  The support agent did this after three hours of empty receives, while `agents list` still said
+  `running`. Now:
+  - a fresh resident gets a Stop hook (`--settings $CLAUDE_CONFIG_DIR/agent-adapter-claude/resident-settings.json`,
+    running `agent-adapter-claude resident-stop`): a turn that would end with no `receive` in flight is
+    sent back once, with the loop rule (call receive again; never end the loop or ask whether to go on);
+  - the first message says the loop never ends and that empty results are normal;
+  - its facilitator server waits up to `AGENT_ADAPTER_RESIDENT_WAIT` seconds per `receive` (default 1800,
+    at most 3600), so an idle resident costs far fewer turns;
+  - a new adapter verb, `revive`, stops a resident whose session is `done` and wakes the same session with
+    a prompt that restarts its loop, and `list` reports each session's turn when asked
+    (`AGENT_LIST_TURN=1`). The participant component 1.6.0 carried here uses both: `agents list` shows such
+    a resident `done`, and `agents up` revives it.
+- The participant component 1.6.0 (see its changelog).
 
-### [1.14.2] - 2026-11-24
+After upgrading: rebuild, then `agents up` (or `task agents:up`). A resident whose session is `done` is
+revived with its conversation; a resident still running keeps its session. A resident started before this
+version has no Stop hook until it starts fresh: `agents stop <name>`, `agents reset <name> --purge` (add
+`--force` when the checkout has untracked files), then `agents up`.
 
-#### Changed
+### [1.15.3] - 2026-12-01
 
-- The skills hand-over code (`skills`, `skills-show`, the `--add-dir` folder and the start line) is
-  now the collection's shared helper `dcf-skills.sh`, carried inside `agent-adapter-claude` (backlog
-  `skills-shared-helper`). No change in behaviour: the same files, modes, folders and lines,
-  checked byte for byte before and after in `split`, `shared`, `off` and forget. Nothing to do.
+#### Fixed
 
-### [1.14.1] - 2026-11-23
+- **The line for a resident started before 1.15.2 now names the steps that work.** It said `agents reset <name>`
+  starts it fresh, but a plain reset keeps an ended session's conversation, so `agents up` woke the old,
+  unattached session again. To give it its facilitator identity: `agents stop <name>`, then
+  `agents reset <name> --purge` (add `--force` when the checkout has untracked files), then `agents up`.
+  The message, NOTES and the 1.15.2 entry say so. No action beyond a rebuild.
 
-#### Changed
+### [1.15.2] - 2026-12-01
 
-- **Resolved skills arrive rendered from templates** (ADR-0077, backlog `templating-build`). With
-  component-registry 1.11.0, `dcf-registry handover claude` renders the `claude` templates with
-  `minijinja-cli` and gives the `skills` verb the result instead of the view's own `skills/`. The
-  built-in base template reproduces each `SKILL.md` byte for byte, so nothing changes until a layer
-  replaces a template, changes one of its blocks or adds one (a file such as
-  `skills/<name>/checklist.md` then reaches Claude Code). A template that does not render fails
-  the hand-over before the verb runs: the skills already in place stay. The verb itself is
-  unchanged; nothing to do.
+#### Fixed
+
+- **A resident agent now attaches to the facilitator** (backlog `agents-mcp-config-token`). 1.15.1 put
+  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` in the environment of the `claude` it ran, but a background
+  session (`claude --bg`) is spawned by Claude Code's background service, which never sees that environment:
+  the facilitator MCP server refused with "no handle" and `facilitator status` showed the agent not attached.
+  `agent-adapter-claude` now gives each registered agent its own MCP config,
+  `$CLAUDE_CONFIG_DIR/agent-adapter-claude/facilitator-mcp/<name>.json` (owner-only), passed with
+  `--mcp-config` to every start, wake and resume: one server named `facilitator` that sets the handle and
+  reads the token from `$FACILITATOR_HOME/tokens/<name>` when it starts. No token is in the file, on a command
+  line or in the session's environment any more; the agent's other MCP servers stay (no
+  `--strict-mcp-config`), and this server wins over a shared `facilitator` entry of any scope.
+- **The adapter no longer makes the shared user-scope entry** (`claude mcp add --scope user facilitator --
+  facilitator mcp`); one it made before is left alone (a person may use it).
+- **A resident's first message** now goes right after `--name`, before the agent's args: after a flag that
+  takes several values (`--add-dir`, which an agent with its own registry skills gets, or `--mcp-config`) it was
+  read as one more value and the resident never began its loop.
+
+**Rebuild** the container to get it. A resident session started under 1.15.1 is woken as it is and stays
+unattached (one line says so); to start it fresh with its identity see 1.15.3 (`agents reset <name>` alone does not).
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/claude-code/CHANGELOG.md).
 
