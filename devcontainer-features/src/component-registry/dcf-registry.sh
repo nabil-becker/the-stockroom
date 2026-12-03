@@ -58,6 +58,7 @@
 #         - { kind: git, url: https://git.example.invalid/corp/monorepo.git, branch: main, path: registry/corp }   # 2.2.0: a folder of the repository is the layer root
 #         - { kind: http, url: "https://github.com/acme/registry/releases/download/v3/registry.tar.gz", archive: tar.gz, sha256: "<64 hex>", path: registry, max-size: 200M }   # 2.2.0: an archive (max-size optional, default 100M)
 #         - { kind: http, url: "https://registry.example.invalid/corp.layer", auth: { type: bearer, secret: registry/corp } }
+#         - { kind: git, url: https://github.com/acme/skills, commit: <sha>, path: my-skill, format: skills }   # 2.3.0: Agent Skills folders, not *.layer files
 #         - { kind: cloud-folder, remote: registry/mine }   # a folder under the cloud folder
 #         - { kind: path, path: .registry-mine }   # repo-relative or absolute folder
 #         - { kind: db, driver: postgres, host: db.example.invalid, database: registry, user: reader, table: registry_rows, auth: { secret: registry/db } }   # 1.5.0
@@ -66,7 +67,8 @@
 # Only that subset of YAML is read (comments, plain and quoted scalars, block entries, one-line
 # { } maps); unknown keys are refused with file:line. The parser is awk (NFR-7).
 #
-# A layer's content is one or more *.layer files (*.reg is not read since 2.0.0) at the root of its copy (the grammar is in the
+# A layer's content is one or more *.layer files, or with format: skills on the source (2.3.0)
+# Agent Skills folders (see "format: skills" below). Otherwise: one or more *.layer files (*.reg is not read since 2.0.0) at the root of its copy (the grammar is in the
 # Feature NOTES and docs/proposals/component-registry.md section 3.2); the merge is section 3.3.
 #
 # State (owner-only, never committed) in COMPONENT_REGISTRY_STATE_DIR
@@ -128,7 +130,7 @@ SHARE_DIR="${COMPONENT_REGISTRY_SHARE_DIR:-/usr/local/share/component-registry-f
 # resolved in this release; lines of the others are reported, not merged.
 KINDS="skills agents prompts settings lexicon"
 ACTIVE_KINDS="skills agents"
-declare -A S_KIND S_REQ S_LINE S_ARGS S_PIN
+declare -A S_KIND S_REQ S_LINE S_ARGS S_PIN S_FMT
 # The built-in base layer: the Feature's utility skills, rank 0, below every listed layer.
 BASE_ID=component-registry
 BASE_DIR="${COMPONENT_REGISTRY_BASE_DIR:-$SHARE_DIR/base}"
@@ -261,7 +263,7 @@ function setkey(where, k, v,   id) {
     return
   }
   if (where == "source") {
-    if (k !~ /^(kind|url|branch|tag|commit|path|remote|required|allow-insecure|archive|sha256|max-size|driver|host|port|database|user|sslmode|table|query)$/) fail("unknown key '" k "' in a source (kind, url, branch, tag, commit, path, remote, required, allow-insecure, archive, sha256, max-size, driver, host, port, database, user, sslmode, table, query, auth)")
+    if (k !~ /^(kind|url|branch|tag|commit|path|remote|required|allow-insecure|archive|sha256|max-size|driver|host|port|database|user|sslmode|table|query|format)$/) fail("unknown key '" k "' in a source (kind, url, branch, tag, commit, path, remote, required, allow-insecure, archive, sha256, max-size, driver, host, port, database, user, sslmode, table, query, format, auth)")
     id = k
   } else {
     if (k !~ /^(type|secret|user|header)$/) fail("unknown key '" k "' in auth (type, secret, user, header)")
@@ -424,7 +426,7 @@ load_list() {
   local out rc rec a b c d errs=0 i j at k v
   [ -f "$RF_ABS" ] || die 2 "no layer list at $RF_ABS (from $RF_SOURCE); write one (see the component-registry Feature notes) or set COMPONENT_REGISTRY_FILE to its path relative to $ROOT."
   out="$(awk "$LIST_PARSER" "$RF_ABS")"; rc=$?
-  NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=()
+  NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=() S_FMT=()
   while IFS=$'\t' read -r rec a b c d _; do
     case "$rec" in
       Y) NL="$a"; L_LINE[a]="$b" L_NSRC[a]=0 L_REQ[a]=false ;;
@@ -434,6 +436,8 @@ load_list() {
       P) case "$c" in
            kind) S_KIND["$a.$b"]="$d" ;;
            required) S_REQ["$a.$b"]="$d" ;;
+           # 2.3.0 (ADR-0097): how the copy is read, never handed to the source
+           format) S_FMT["$a.$b"]="$d" ;;
            *) S_ARGS["$a.$b"]+="$c=$d"$'\n' ;;
          esac ;;
       E) die 2 "$RF:$a: $b" ;;
@@ -526,6 +530,17 @@ load_list() {
           # A relative path is the repository's; the source gets it absolute.
           v="$(sed -n 's/^path=//p' <<< "${S_ARGS[$k]}")"
           case "$v" in /*) ;; *) S_ARGS[$k]="$(grep -v '^path=' <<< "${S_ARGS[$k]}")"$'\n'"path=$ROOT/$v"$'\n' ;; esac ;;
+      esac
+      # 2.3.0 (ADR-0097): format: skills reads the copy as Agent Skills folders, not *.layer files
+      case "${S_FMT[$k]:-layer}" in
+        layer) ;;
+        skills)
+          case "${S_KIND[$k]}" in
+            db) warn "$at: format: skills needs a folder of files; a db source renders rows into a .layer file"; errs=$((errs + 1)) ;;
+            http) grep -q '^archive=' <<< "${S_ARGS[$k]}" || { warn "$at: format: skills on an http source needs archive (tar.gz, tgz or zip); a plain http source is one .layer file"; errs=$((errs + 1)); } ;;
+          esac
+          [ -z "${L_NS[i]:-}" ] || { warn "$at: format: skills delivers skills under their own names, so it cannot be in a layer with namespace ${L_NS[i]}; give it a layer without namespace"; errs=$((errs + 1)); } ;;
+        *) warn "$at: format is layer (the default: *.layer files) or skills (Agent Skills folders, each with a SKILL.md)"; errs=$((errs + 1)) ;;
       esac
       # The pin: what the list says to read. A changed pin is another copy, never the old one.
       S_PIN[$k]="kind=${S_KIND[$k]}"$'\x1f'"$(printf '%s' "${S_ARGS[$k]}" | LC_ALL=C sort | tr '\n' '\037')"
@@ -1044,7 +1059,8 @@ BEGIN {
 }
 {
   RANK = $1; CURLAYER = $2; AT = $3; SRC = $4; VER = $5; COPY = $6; REL = $7; NSP = ($8 == "-" ? "" : $8)
-  parse(COPY "/" REL)
+  # 2.3.0: a format: skills source's rows name the generated .layer file in $9; REL is its SKILL.md
+  parse(NF >= 9 && $9 != "" ? $9 : COPY "/" REL)
 }
 END {
   # The components: the literal component paths of the sections that apply to W.
@@ -1416,6 +1432,127 @@ render_view() {
   return 0
 }
 
+# ------------------------------------------------------------ format: skills ----
+# 2.3.0 (ADR-0097): a source with format: skills is a folder of Agent Skills
+# (agentskills.io/specification), not *.layer files. Its copy root is one skill when it holds a
+# SKILL.md (named after the last segment of the source's path or remote), else each direct
+# subfolder holding a SKILL.md is one. A skill is checked against the specification: front matter
+# name 1-64 characters of a-z, 0-9 and -, no leading, trailing or double -, equal to the folder
+# name; description 1-1024 characters. A skill that fails is skipped and said; the others are read.
+# Each one becomes a generated line [skills/<name>] files:value = @dir <folder>, mounted at the
+# layer's at, so it merges like any skill and is never namespaced (the layer may not have one).
+
+# SKILL_FM: a SKILL.md's front matter -> "error<TAB>why" or "name<TAB>v" and "description<TAB>v"
+# (a value's line breaks as spaces). The YAML subset: plain, '...' and "..." scalars (over several
+# lines too), and | and > blocks.
+read -r -d '' SKILL_FM <<'AWK'
+function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+function dq(s,   o, i, c) {
+  o = ""
+  for (i = 1; i <= length(s); i++) {
+    c = substr(s, i, 1)
+    if (c == "\\" && i < length(s)) { i++; c = substr(s, i, 1); if (c == "n") c = " "; else if (c == "t") c = " " }
+    o = o c
+  }
+  return o
+}
+function value(k, v, i,   j, q, t, u, out) {
+  if (v ~ /^[|>]/) {
+    out = ""
+    for (j = i + 1; j <= n && (L[j] ~ /^[ \t]/ || L[j] == ""); j++) out = out (out == "" ? "" : " ") trim(L[j])
+    return trim(out)
+  }
+  q = substr(v, 1, 1)
+  if (q == "\"" || q == "'") {
+    t = substr(v, 2)
+    for (j = i + 1; ; j++) {
+      if (q == "\"" && match(t, /(^|[^\\])(\\\\)*"[ \t]*(#.*)?$/)) { t = substr(t, 1, RSTART + RLENGTH - 1); sub(/"[ \t]*(#.*)?$/, "", t); return dq(t) }
+      if (q == "'") { u = t; gsub(/''/, "\001", u); if (match(u, /'[ \t]*(#.*)?$/)) { u = substr(u, 1, RSTART - 1); gsub(/\001/, "'", u); return u } }
+      if (j > n || L[j] !~ /^[ \t]/) { BAD = k " has a quote that is not closed"; return "" }
+      t = t " " trim(L[j])
+    }
+  }
+  sub(/[ \t]+#.*$/, "", v); out = v
+  for (j = i + 1; j <= n && L[j] ~ /^[ \t]+[^ \t#]/; j++) out = out (out == "" ? "" : " ") trim(L[j])
+  return trim(out)
+}
+{ sub(/\r$/, ""); A[NR] = $0 }
+END {
+  if (NR == 0 || A[1] != "---") { print "error\tSKILL.md does not start with a --- front matter"; exit }
+  n = 0; closed = 0
+  for (i = 2; i <= NR; i++) { if (A[i] == "---") { closed = 1; break } L[++n] = A[i] }
+  if (!closed) { print "error\tthe SKILL.md front matter is not closed with ---"; exit }
+  for (i = 1; i <= n; i++) {
+    if (L[i] !~ /^(name|description):/) continue
+    k = L[i]; sub(/:.*/, "", k)
+    if (k in got) { print "error\t" k " appears twice in the front matter"; exit }
+    v = trim(substr(L[i], length(k) + 2)); BAD = ""
+    got[k] = value(k, v, i)
+    if (BAD != "") { print "error\t" BAD; exit }
+  }
+  for (k in got) print k "\t" got[k]
+}
+AWK
+
+# skill_check <folder> <name>: SK_WHY is why the folder is not a valid skill named <name>, else ""
+skill_check() {
+  local f="$1/SKILL.md" want="$2" out k v nm='' ds='' hasn=0 hasd=0 len
+  SK_WHY=''
+  if ! [[ "$want" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ "${#want}" -gt 64 ]; then
+    SK_WHY="the folder name '$want' is no skill name (1-64 characters of a-z, 0-9 and -, no leading, trailing or double -)"; return
+  fi
+  [ -f "$f" ] && [ -r "$f" ] || { SK_WHY="no readable SKILL.md"; return; }
+  out="$(awk "$SKILL_FM" "$f")"
+  while IFS=$'\t' read -r k v; do
+    case "$k" in
+      error) SK_WHY="$v"; return ;;
+      name) nm="$v" hasn=1 ;;
+      description) ds="$v" hasd=1 ;;
+    esac
+  done <<< "$out"
+  [ "$hasn" = 1 ] && [ -n "$nm" ] || { SK_WHY="the front matter has no name"; return; }
+  [ "$nm" = "$want" ] || { SK_WHY="its name '$nm' is not its folder name '$want'"; return; }
+  [ "$hasd" = 1 ] && [ -n "$ds" ] || { SK_WHY="the front matter has no description"; return; }
+  # characters, not bytes (a description may hold any script)
+  len="$(LC_ALL=C.UTF-8 bash -c 'printf %s "${#1}"' _ "$ds" 2>/dev/null)" || len="${#ds}"
+  [ "$len" -le 1024 ] || { SK_WHY="its description is $len characters, more than 1024"; return; }
+}
+
+# skills_rows <n> <m> <copy>: the manifest rows of a format: skills source (one generated .layer
+# file per valid skill, in $TMP/skills/<n>.<m>/); a skipped skill is said and recorded in
+# $TMP/skill-problems (layer, loc, why) for meta/problems.tsv
+skills_rows() {
+  local n="$1" m="$2" dir="$3" k="$1.$2" id="${L_ID[$1]}" root d nm rel gen cnt=0
+  gen="$TMP/skills/$k"; mkdir -p "$gen"
+  root="$(sed -n 's/^path=//p' <<< "${S_ARGS[$k]}")"
+  [ -n "$root" ] || root="$(sed -n 's/^remote=//p' <<< "${S_ARGS[$k]}")"
+  root="${root%/}"; root="${root##*/}"
+  local -a cands=()
+  if [ -f "$dir/SKILL.md" ]; then
+    if [ -z "$root" ] || [ "$root" = . ]; then
+      warn "layer $id source $m: skipped the skill at the root of the copy: it has no folder name (give the source a path, the skill's folder)"
+      printf '%s\t%s:SKILL.md\t%s\n' "$id" "$m" "a SKILL.md at the root of a source without path has no folder name" >> "$TMP/skill-problems"
+    else
+      cands+=(".")
+    fi
+  else
+    while IFS= read -r d; do [ -n "$d" ] && cands+=("$d"); done < <(cd "$dir" && find . -mindepth 2 -maxdepth 2 -type f -name SKILL.md | sed 's|^\./||; s|/SKILL\.md$||' | LC_ALL=C sort)
+  fi
+  for rel in "${cands[@]+"${cands[@]}"}"; do
+    if [ "$rel" = . ]; then nm="$root" d="SKILL.md"; else nm="$rel" d="$rel/SKILL.md"; fi
+    skill_check "$dir/$rel" "$nm"
+    if [ -n "$SK_WHY" ]; then
+      warn "layer $id source $m: skipped skill $d: $SK_WHY (agentskills.io/specification)"
+      printf '%s\t%s:%s\t%s\n' "$id" "$m" "$d" "not an Agent Skill: $SK_WHY" >> "$TMP/skill-problems"
+      continue
+    fi
+    printf '[skills/%s]\nfiles:value = @dir %s\n' "$nm" "$rel" > "$gen/$nm.layer"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$id" "${L_AT[n]}" "$m" "$SRC_VER" "$dir" "$d" - "$gen/$nm.layer" >> "$TMP/manifest"
+    cnt=$((cnt + 1))
+  done
+  [ "$cnt" -gt 0 ] || [ "${#cands[@]}" -gt 0 ] || warn "layer $id source $m (format: skills): no folder with a SKILL.md in the copy"
+}
+
 # --------------------------------------------------------------------- verbs ----
 cmd_resolve() {
   local as='' n m k kind dir v rc failed=0 stamp stage keep id f line c layer loc key why st out
@@ -1480,6 +1617,7 @@ cmd_resolve() {
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$id" "${L_AT[n]}" "$m" "$kind" "${SRC_VER:--}" "$SRC_STATE" "${SRC_AT:--}" "${SRC_NOTE:--}" "${L_NS[n]:--}" "${v:--}" | tr -d '\r' >> "$stage/layers.tsv"
       [ "$SRC_STATE" = missing ] && continue
       TSRC+=("$n"$'\t'"$id"$'\t'"${L_AT[n]}"$'\t'"$m"$'\t'"$SRC_VER"$'\t'"$dir"$'\t'"${L_NS[n]:--}")
+      if [ "${S_FMT[$k]:-layer}" = skills ]; then skills_rows "$n" "$m" "$dir"; continue; fi
       oldreg=''
       while IFS= read -r f; do
         [ -n "$f" ] || continue
@@ -1532,6 +1670,11 @@ cmd_resolve() {
     -v AGENTNAMES="$(tr '\n' ' ' < "$stage/agent-names")" "$RESOLVER" "$TMP/manifest")"; rc=$?
   [ "$rc" -eq 0 ] || { rm -rf "$stage"; die 1 "the merge failed (awk exit $rc); the resolved view was left as it was"; }
   local nres=0 nskip=0 nprob=0
+  # 2.3.0: the skills a format: skills source skipped (said when read) are problems too
+  if [ -s "$TMP/skill-problems" ]; then
+    cat "$TMP/skill-problems" >> "$stage/meta/problems.tsv"
+    nprob=$(wc -l < "$TMP/skill-problems")
+  fi
   while IFS=$'\t' read -r line c layer loc key why; do
     case "$line" in
       C) mkdir -p "$stage/$c"; cp -R "$layer/." "$stage/$c/" ;;

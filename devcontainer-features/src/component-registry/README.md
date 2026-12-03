@@ -1,7 +1,7 @@
 
 # Component registry (component-registry)
 
-A registry for agentic components, shaped like the Windows Registry (ADR-0063). Layers from any number of sources (a git branch, tag or commit; one .layer file over http(s) with bearer, header or basic log-in, the secret through dcf-secret and never over plain http without allow-insecure; a folder or mounted file share; a folder in the cloud folder, from the cloud-folder Feature; the rows of a SQLite or PostgreSQL table or query, rendered into a .layer file, the password through dcf-secret into the client's environment only) are fetched into local layer copies (version first, so an unchanged layer is skipped; offline, the last good copy is used and said) and merged by value type into one resolved view for who you are (COMPONENT_REGISTRY_WHOAMI, a path such as /Corp/MyDepartment/team/me): value replaces, list combines (!item takes out), text stacks in layer order (under a heading per layer, or none with the layer key heading: false), a skill's name and description values go into its SKILL.md front matter, ref points at another path; the higher layer wins, the more specific scope inside a layer, a locked key beats both, and a permission key comes from a component's lowest layer only. dcf-registry resolve and dcf-registry explain <path> [--uses] [--color auto|always|never] (task component-registry:resolve, :explain); release 1 resolves skills, and dcf-registry handover gives them to a CLI's adapter (agent-adapter-<cli> skills; Claude Code: its personal skills folder, live in running sessions), which the participant component (claude-code participants: true) does at every agent's start; a view is kept per who-you-are path, so agents with different paths each get their own skills (split, shared or off per agent), and /registry-refresh refreshes the calling agent. From 1.6.0 it also resolves agent definitions (agents/<name>: model and skills only, which replace the agents list's; the registry never sets an agent's identity, lease, folder, args or permissions), which the participant component reads at each agent's start. From 1.7.0 a layer can carry namespace: <name> (a public or community source): its components become <name>:<component>, merge only with layers of the same namespace and never reach the Operator's own; a namespaced skill is handed over as <name>--<skill>. From 1.11.0 (ADR-0077) each vendor's files are rendered from Jinja templates by minijinja-cli (one pinned static binary, checked against its sha256 at build) at every hand-over: templates are components (templates/<vendor>/<file>.j2 in a layer) that a higher layer replaces whole, changes one block of with extends, or adds to, under the same layer precedence, locks and namespaces; the built-in base layer ships Claude Code's and (2.1.0) Copilot CLI's SKILL.md template, which reproduces the resolved skill byte for byte; dcf-registry render previews and explain templates/<vendor> says whose template won. A built-in base layer ships the utility skills /registry-refresh, /registry-explain and /registry-remember (appends to the layer marked writable: true). The layer list is .devcontainer/registry.yml (option registryFile, COMPONENT_REGISTRY_FILE). Layer copies and the resolved view live owner-only in a named volume at COMPONENT_REGISTRY_STATE_DIR=/var/lib/devcontainer-features/component-registry, made usable by component-registry-setup at start. Bash, awk and sed, and minijinja-cli, the one download at build.
+A registry for agentic components, shaped like the Windows Registry (ADR-0063). Layers from any number of sources (a git branch, tag or commit; one .layer file over http(s) with bearer, header or basic log-in, the secret through dcf-secret and never over plain http without allow-insecure; a folder or mounted file share; a folder in the cloud folder, from the cloud-folder Feature; the rows of a SQLite or PostgreSQL table or query, rendered into a .layer file, the password through dcf-secret into the client's environment only) are fetched into local layer copies (version first, so an unchanged layer is skipped; offline, the last good copy is used and said) and merged by value type into one resolved view for who you are (COMPONENT_REGISTRY_WHOAMI, a path such as /Corp/MyDepartment/team/me): value replaces, list combines (!item takes out), text stacks in layer order (under a heading per layer, or none with the layer key heading: false), a skill's name and description values go into its SKILL.md front matter, ref points at another path; the higher layer wins, the more specific scope inside a layer, a locked key beats both, and a permission key comes from a component's lowest layer only. dcf-registry resolve and dcf-registry explain <path> [--uses] [--color auto|always|never] (task component-registry:resolve, :explain); release 1 resolves skills, and dcf-registry handover gives them to a CLI's adapter (agent-adapter-<cli> skills; Claude Code: its personal skills folder, live in running sessions), which the participant component (claude-code participants: true) does at every agent's start; a view is kept per who-you-are path, so agents with different paths each get their own skills (split, shared or off per agent), and /registry-refresh refreshes the calling agent. From 1.6.0 it also resolves agent definitions (agents/<name>: model and skills only, which replace the agents list's; the registry never sets an agent's identity, lease, folder, args or permissions), which the participant component reads at each agent's start. From 1.7.0 a layer can carry namespace: <name> (a public or community source): its components become <name>:<component>, merge only with layers of the same namespace and never reach the Operator's own; a namespaced skill is handed over as <name>--<skill>. From 1.11.0 (ADR-0077) each vendor's files are rendered from Jinja templates by minijinja-cli (one pinned static binary, checked against its sha256 at build) at every hand-over: templates are components (templates/<vendor>/<file>.j2 in a layer) that a higher layer replaces whole, changes one block of with extends, or adds to, under the same layer precedence, locks and namespaces; the built-in base layer ships Claude Code's and (2.1.0) Copilot CLI's SKILL.md template, which reproduces the resolved skill byte for byte; dcf-registry render previews and explain templates/<vendor> says whose template won. From 2.3.0 (ADR-0097) a source with format: skills is a folder of Agent Skills (each SKILL.md checked against the specification, a bad one skipped with a warning), delivered under their own names. A built-in base layer ships the utility skills /registry-refresh, /registry-explain and /registry-remember (appends to the layer marked writable: true). The layer list is .devcontainer/registry.yml (option registryFile, COMPONENT_REGISTRY_FILE). Layer copies and the resolved view live owner-only in a named volume at COMPONENT_REGISTRY_STATE_DIR=/var/lib/devcontainer-features/component-registry, made usable by component-registry-setup at start. Bash, awk and sed, and minijinja-cli, the one download at build.
 
 ## Example Usage
 
@@ -190,6 +190,10 @@ Only this YAML subset is read: comments, plain and quoted values, block entries 
 | `cloud-folder` | `remote` (a folder under the cloud folder); `required` | the cloud folder's own set-up (cloud-folder Feature 1.4.0 or later installs the source) |
 | `db` | `driver` (`sqlite`, `postgres`); `path` or `host`, `port`, `database`, `user`, `sslmode`; one of `table`, `query`; `required` | `auth.secret`, a `dcf-secret` name, the postgres password; sqlite: the file's own permissions |
 
+Every source also takes `format` (2.3.0): `layer` (the default, `*.layer` files) or `skills`
+(Agent Skills folders, see [A source of Agent Skills](#a-source-of-agent-skills-format-skills-230)).
+
+
 ### The `http` source
 
 `registry-source-http` reads one `.layer` file of at most 1 MiB, saved in the layer copy under the
@@ -346,6 +350,46 @@ no rclone credentials of its own and writes nothing into the folder. The version
 of names, sizes and times, as for `path`. When the cloud folder is not set up (the Feature's
 status says why) or the folder is absent, the source exits 1 with one line and `resolve` uses the
 last good copy.
+
+### A source of Agent Skills: `format: skills` (2.3.0)
+
+With `format: skills` a source's copy is read as a folder of
+[Agent Skills](https://agentskills.io/specification), not `*.layer` files
+([ADR-0097](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0097-a-source-may-be-a-folder-of-agent-skills-checked-against-the-specification-and-its-skills-keep-their-own-names.md)),
+so a published skill repository is used as it is, with no `.layer` file written for it.
+
+- **Which folders.** When the copy root holds a `SKILL.md`, the root is one skill, named after the
+  last segment of the source's `path` (or a cloud folder's `remote`); a root skill of a source
+  without `path` has no folder name and is skipped and said. Otherwise each direct subfolder that
+  holds a `SKILL.md` is one skill. Everything inside a skill's folder, a nested `SKILL.md` too,
+  is that skill's files. `*.layer` files in the copy are not read.
+- **Checked against the specification.** The `SKILL.md` front matter `name` is 1-64 characters of
+  `a-z`, `0-9` and `-`, does not start or end with `-`, holds no `--`, and equals the folder name;
+  `description` is 1-1024 characters (characters, not bytes). Plain, quoted and multi-line values
+  and `|` / `>` blocks are read. **A skill that fails is skipped, not fatal**: `resolve` prints
+  `skipped skill <folder>/SKILL.md: <why> (agentskills.io/specification)`, lists it in
+  `meta/problems.tsv` and counts it as unreadable; the source's other skills resolve.
+- **Its own name, never namespaced.** Each skill becomes the generated line
+  `[skills/<name>] files:value = @dir <folder>` of the layer, mounted at the layer's `at`, so it
+  merges with other layers' lines for the same skill like any `files` line (a higher layer's
+  files of the same name replace its), `explain` shows it at `<source>:<folder>/SKILL.md`, and it
+  is handed over as `<name>` with all its files and its `SKILL.md` as published. Because it can
+  then meet the Operator's own skills, `format: skills` is refused in a layer with `namespace`.
+- **Sources.** `git` (with or without `path`), `path`, `cloud-folder` and `http` with `archive`;
+  refused on `db` and on a plain `http` source (one `.layer` file).
+- **Upgrade order.** 2.2.0 and earlier refuse the key (`unknown key 'format'`), so bump the Feature
+  pin before a layer list uses it.
+
+```yaml
+- id: archify
+  at: /
+  sources:
+    - kind: git
+      url: "https://github.com/tt-a1i/archify"
+      commit: 3dccf81688933b5a019b2487c806ccf2c54e840b
+      path: archify               # the folder holding SKILL.md: the skill archify
+      format: skills
+```
 
 ## A layer's content: `.layer` files
 
@@ -975,6 +1019,10 @@ every skipped line with its reason, and `resolved N component(s) for <W>`.
   `/registry-remember` are removed in 2.0.0 (`dcf-registry remember` says so and exits 1), and
   `writable` on a layer is ignored with a warning. Edit your layer; a `remembered.layer` left in a
   layer folder is an ordinary layer file.
+- `format: skills` (2.3.0) reads a skill's `name` and `description` only to check them; the
+  skill is copied as published, so a higher layer can add files to it but its `SKILL.md` front
+  matter values (`name:value`, `description:value`) are not written into it (no `body` line).
+  Skills nested deeper than one folder below the source root are not found.
 - A `path` source's version is a fingerprint of names, sizes and
   modification times, so a change that keeps all three is not seen.
 - `*` and `**` are whole segments; there are no value filters.
@@ -1007,6 +1055,25 @@ else (1.11.0: a rebuild installs `minijinja-cli`; a view resolved before 1.11.0 
 and is handed over as it is until the next `resolve`, which every agent start runs); the `.layer` grammar and the layer list keys only grow within 2.x.
 
 ## Changes
+
+### [2.3.0] - 2026-12-03
+
+#### Added
+
+- Source key `format: skills` (ADR-0097): the source's copy is a folder of
+  [Agent Skills](https://agentskills.io/specification), not `*.layer` files. The copy root is one
+  skill when it holds a `SKILL.md` (named after the last segment of the source's `path` or
+  `remote`), else each direct subfolder holding a `SKILL.md` is one. Each is checked against the
+  specification (front matter `name` 1-64 characters of `a-z`, `0-9` and `-`, no leading, trailing
+  or double `-`, equal to the folder name; `description` 1-1024 characters); a skill that fails is
+  skipped with a warning naming it and why, and listed in `meta/problems.tsv`, while the others
+  resolve. A skill is delivered under its own name (never namespaced) with all its files and
+  merges with the other layers' lines for it as a `files = @dir` line does. For `git`, `path`,
+  `cloud-folder` and archive `http` sources; refused on `db`, plain `http` and in a layer with
+  `namespace`. `format: layer` is the default and unchanged.
+
+Action: none; existing layer lists work unchanged. A list that uses `format` is refused by 2.2.0
+and earlier (unknown key), so bump the Feature before adding one.
 
 ### [2.2.0] - 2026-11-24
 
@@ -1041,24 +1108,6 @@ folder or a release asset.
 
 Nothing to do for Claude Code. A Copilot agent gets registry skills from copilot 0.3.0; see that
 Feature's changelog for the default and how to turn it off.
-
-### [2.0.0] - 2026-11-23
-
-Breaking: removes what 1.9.0 and 1.10.0 deprecated, all at once (the Operator's rulings of
-2026-11-20 and 2026-11-23). Pin `component-registry:2` after you have migrated.
-
-#### Removed
-
-- `.reg` layer files are no longer read. `resolve` prints a warning per layer source naming them
-  ("not read since 2.0.0: ...; rename to .layer") and goes on without them; a `required` layer
-  holding only `.reg` files resolves with nothing, so rename them. The `http` source always saves
-  `<layer>.layer`, even for a URL ending in `.reg`. Action: `git mv x.reg x.layer` in each layer.
-- `writable: true` on a layer is ignored: `resolve` prints one warning per such layer, and an old
-  `registry.yml` still resolves. Action: delete the line.
-- `dcf-registry remember`, `task component-registry:remember` and the built-in `/registry-remember`
-  skill (the base layer now ships two utility skills). `dcf-registry remember` prints "removed in
-  2.0.0: edit your layer" and exits 1; the task is gone. A `remembered.layer` already in a layer
-  folder is an ordinary layer file. Action: edit your layer instead; stop using the skill.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/component-registry/CHANGELOG.md).
 
