@@ -1,15 +1,16 @@
 ---
 name: archify-artifact
-description: "Turn an idea or a JSON spec into an interactive archify diagram page that reuses a once-reviewed viewer. With the claude-artifacts tools, publish it as a private Claude artifact; without them (e.g. Copilot CLI), leave it in a local folder. Never self-hosts. Use when asked for an archify diagram as a Claude artifact or a shareable interactive diagram page."
+description: "Turn an idea or a spec into an interactive archify diagram, or a one-page archify explainer with its diagrams, that reuses shared parts reviewed once per archify version. With the claude-artifacts tools, publish it as a private Claude artifact; without them (e.g. Copilot CLI), leave it in a local folder. Never self-hosts."
 metadata:
   version: "1.0.0"
 ---
 
 # archify artifact
 
-An archify page is about 940 KB, but about 880 KB of it (viewer script, stylesheet, fonts, licence
-notice, translations) is the same in every diagram. This skill splits that viewer out once per
-archify version, reviews it once, and gives each diagram a small page (about 60 KB) that loads it.
+An archify page is about 940 KB, but about 880 KB of it is the same in every diagram: the viewer
+script, stylesheet, fonts, licence notice, translations and a short theme script. This skill
+splits those shared parts out once per archify version, reviews them once, and gives each new
+page a small part of its own that loads them.
 
 Never host the result yourself: no GitHub Pages, gists, or own site.
 
@@ -22,25 +23,25 @@ Never host the result yourself: no GitHub Pages, gists, or own site.
 
 ## Steps
 
-1. **Pin archify.** One fixed version, never updated in place:
+1. **Pin archify.** One fixed version, never updated:
    [references/pin-and-build.md](references/pin-and-build.md).
-2. **Build the diagram** with archify's `finalize` (same file).
-3. **Viewer.** Split it and check the split:
-   [references/split-and-assemble.md](references/split-and-assemble.md). Then review it or check
-   its hashes, as your path file says.
+2. **Build** a diagram or an explainer with archify's `finalize` (same file).
+3. **Shared parts.** Split them and check the split:
+   [references/split-and-assemble.md](references/split-and-assemble.md). Then review them or
+   check their hashes, as your path file says.
 4. **Assemble the page** (same file).
 5. **Publish**: publish path only.
-6. **Combined page** (optional): publish path only.
+6. **Fallback layout**: publish path only, when an explainer does not fit.
 
 ## Helper script
 
 `node <this skill>/scripts/archify-artifact.mjs <command>`. Commands: `install`, `paths`,
-`build`, `split`, `scan`, `record`, `check`, `assemble`. Each prints JSON; run it with no
-command for usage.
+`build`, `split`, `wrap`, `scan`, `record`, `check`, `assemble`. Each prints JSON; run it with
+no command for usage. Needs Node 18 or later, `git`, and `fold`/`cmp` for `wrap`.
 
 ## Rules
 
 - Never publish a file that the Claude publishing it has not read in full.
-- Never put secrets, personal data or client names into a diagram.
+- Never put secrets, personal data or client names into a page.
 - The pinned archify version and its `REVIEWED.md` live in one folder. A new version means a new
   folder and a new review.
