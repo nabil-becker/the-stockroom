@@ -46,9 +46,9 @@
       "integrity": "sha256:bc523a676e51bf61a8c026c8771878a162d83202bc035b1f82985cc99bebf4bc"
     },
     "ghcr.io/nabil-becker/devcontainer-features/component-registry:2": {
-      "version": "2.2.0",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/component-registry@sha256:342eaedaac05bb2352f388561a433ccd8d046e104034816ba53812c3b300a4a4",
-      "integrity": "sha256:342eaedaac05bb2352f388561a433ccd8d046e104034816ba53812c3b300a4a4"
+      "version": "2.3.0",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/component-registry@sha256:86cf6161d8ada37b7176b05ff18c6887203ce4a64b15c0ffa879caab600c49ea",
+      "integrity": "sha256:86cf6161d8ada37b7176b05ff18c6887203ce4a64b15c0ffa879caab600c49ea"
     },
     "ghcr.io/nabil-becker/devcontainer-features/copilot:0": {
       "version": "0.4.1",
