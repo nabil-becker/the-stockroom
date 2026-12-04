@@ -33,11 +33,10 @@ The root workspace's Facilitator Feature keeps its named volume when mounted.
 On Coder, where Envbuilder omits Feature mounts, on-create links its state
 to the persistent workspace home. It refuses to replace a nonempty unmounted
 state directory.
-As a stopgap until the gh and git Features do this themselves, every start
-(`.devcontainer/feature-state.sh`, before the facilitator step, never failing)
-links the gh, git, claude-code, component-registry, openbao and sign-packet
-state folders the same way; it skips real mounts and nonempty directories.
-Tests: `python3 .devcontainer/test-feature-state.py`.
+Every start runs `dcf-persist` (from the Features, ADR-0098) on the gh, git,
+claude-code, component-registry, openbao and sign-packet state folders: without a
+mount it links each to `~/.local/state/devcontainer-features/<id>`; it skips real
+mounts and never fails.
 
 The root workspace is node `0-stockroom`, a spoke of the Primary hub (trust
 domain `cluster.local`), exposing only `stella`. Post-create writes `mesh.yml`
