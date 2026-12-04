@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Vendored dcf-persist gains the home fallback (ADR 0098), but open-model-agent opts out with DCF_PERSIST_FALLBACK=0: without a mount its models and state stay ephemeral and never fill the home volume.",
+      "type": "patch"
+    }
+  ],
+  "created_at": "2026-12-04T15:49:49+00:00",
+  "version": "0.1.1"
+}

@@ -48,7 +48,8 @@ root="${OPEN_MODEL_AGENT_HOME:-/var/lib/devcontainer-features/open-model-agent}"
 # foreign symlink is left alone.
 persist_state() {
   [ -n "${HOME:-}" ] || return 0
-  if [ "$quiet" = true ]; then dcf-persist --label open-model-agent "$root" >/dev/null 2>&1; else dcf-persist --label open-model-agent "$root"; fi
+  # Models are re-pullable and large: never fall back to the home volume (ADR-0098).
+  if [ "$quiet" = true ]; then DCF_PERSIST_FALLBACK=0 dcf-persist --label open-model-agent "$root" >/dev/null 2>&1; else DCF_PERSIST_FALLBACK=0 dcf-persist --label open-model-agent "$root"; fi
   if [ ! -w "$root" ]; then say "$root is not writable; opencode's state stays in the home"; return 0; fi
   local pair src dst
   for pair in \
@@ -110,7 +111,7 @@ start_server() {
   answers && return 0
   mkdir -p "$state" 2>/dev/null || { say "cannot create $state"; return 1; }
   if [ -n "${OLLAMA_MODELS:-}" ] && command -v dcf-persist >/dev/null 2>&1; then
-    if [ "$quiet" = true ]; then dcf-persist --label open-model-agent "$OLLAMA_MODELS" >/dev/null 2>&1; else dcf-persist --label open-model-agent "$OLLAMA_MODELS"; fi
+    if [ "$quiet" = true ]; then DCF_PERSIST_FALLBACK=0 dcf-persist --label open-model-agent "$OLLAMA_MODELS" >/dev/null 2>&1; else DCF_PERSIST_FALLBACK=0 dcf-persist --label open-model-agent "$OLLAMA_MODELS"; fi
   fi
   (
     # One starter at a time; the lock is not inherited by the server.

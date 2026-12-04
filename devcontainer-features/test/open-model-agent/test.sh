@@ -36,5 +36,9 @@ check "the seeded file moved into the volume" test -e "$root/opencode/data/marke
 check "the model store is under the volume" test -d "$root/models"
 check "the server log landed in the volume" test -s "$root/logs/ollama.log"
 check "taskfile registered" test -f /usr/local/share/go-task/includes.d/open-model-agent.yml
+# No mount and a home on a volume (here the Feature's own): the Feature opts out of the home
+# fallback (ADR-0098), so the unmounted root stays a plain folder, never a link into the home.
+nomount=/var/lib/devcontainer-features/open-model-agent-nomount
+check "an unmounted root is not linked into the home" bash -c "env HOME=$root/home-test XDG_STATE_HOME=$root/home-test/state OPEN_MODEL_AGENT_HOME=$nomount open-model-agent-local persist --quiet; ! test -L $nomount && ! test -e $root/home-test/state/devcontainer-features/open-model-agent-nomount"
 
 reportResults

@@ -6,18 +6,16 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
-## [0.2.0] - 2026-12-04
+## [0.1.1] - 2026-12-04
 
 ### Changed
 
-- Where no mount backs the state folder `/var/lib/devcontainer-features/open-model-agent` (Envbuilder, so Coder, ignores Feature
-  `mounts`), the vendored `dcf-persist` now links it to
-  `~/.local/state/devcontainer-features/open-model-agent` (mode 700) when the home folder is on a
-  volume, so logins and settings survive a restart, and reports the backing as `home`
-  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+- The vendored `dcf-persist` gains the home fallback of ADR-0098, but this Feature opts out
+  (`DCF_PERSIST_FALLBACK=0`): where no mount backs `/var/lib/devcontainer-features/open-model-agent`
+  (Envbuilder, so Coder), models and opencode's state stay in the container and are re-pulled
+  after a restart rather than fill the home volume. No change with the devcontainer CLI.
 
-Action: none with the devcontainer CLI. The model store moves with it, so it fills the home volume: with a small one, mount a volume or set `DCF_PERSIST_FALLBACK=0`. Under Envbuilder, which runs no Feature hook, add
-`dcf-persist /var/lib/devcontainer-features/open-model-agent` to the repo's `postStartCommand`.
+Action: none. To keep models across restarts on Coder, mount a volume at that path (see NOTES).
 
 ## [0.1.0] - 2026-12-01
 

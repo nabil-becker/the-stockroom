@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | proposed |
+| **Status** | accepted |
 | **Date** | 2026-12-04 |
 | **Deciders** | the Operator |
 
@@ -39,7 +39,8 @@ user's `HOME`), with `sudo -n` when the parent is root's, and reports the backin
   at the next start anyway. When both have content nothing changes and one line says to merge them
   by hand; there is no rule that knows which copy wins.
 - `DCF_PERSIST_FALLBACK=0` turns it off. go-task uses it: its folder holds a Taskfile generated
-  into the image on purpose.
+  into the image on purpose. open-model-agent uses it too: its models are large and re-pullable,
+  so they stay ephemeral rather than fill the home volume.
 - Never fatal; without root or passwordless sudo the problem is reported and the state stays in
   the image.
 
@@ -72,8 +73,7 @@ state off the volume where the engine does mount it. Lost.
 ## Consequences
 
 - On Coder the state of every Feature lives in the home volume: it survives restarts and rebuilds
-  while that volume lives, and fills it (open-model-agent's models too; its notes say how to opt
-  out).
+  while that volume lives, and takes space in it (open-model-agent opts out, so models do not).
 - A new backing, `home`, appears in the setup scripts' first line.
 - Every Feature installs its copy as `/usr/local/bin/dcf-persist` and the last one wins, so the
   Features that carry it are released together.
