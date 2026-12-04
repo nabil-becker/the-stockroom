@@ -170,6 +170,10 @@ Only this YAML subset is read: comments, plain and quoted values, block entries 
 | `cloud-folder` | `remote` (a folder under the cloud folder); `required` | the cloud folder's own set-up (cloud-folder Feature 1.4.0 or later installs the source) |
 | `db` | `driver` (`sqlite`, `postgres`); `path` or `host`, `port`, `database`, `user`, `sslmode`; one of `table`, `query`; `required` | `auth.secret`, a `dcf-secret` name, the postgres password; sqlite: the file's own permissions |
 
+Every source also takes `format` (2.3.0): `layer` (the default, `*.layer` files) or `skills`
+(Agent Skills folders, see [A source of Agent Skills](#a-source-of-agent-skills-format-skills-230)).
+
+
 ### The `http` source
 
 `registry-source-http` reads one `.layer` file of at most 1 MiB, saved in the layer copy under the
@@ -326,6 +330,46 @@ no rclone credentials of its own and writes nothing into the folder. The version
 of names, sizes and times, as for `path`. When the cloud folder is not set up (the Feature's
 status says why) or the folder is absent, the source exits 1 with one line and `resolve` uses the
 last good copy.
+
+### A source of Agent Skills: `format: skills` (2.3.0)
+
+With `format: skills` a source's copy is read as a folder of
+[Agent Skills](https://agentskills.io/specification), not `*.layer` files
+([ADR-0097](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0097-a-source-may-be-a-folder-of-agent-skills-checked-against-the-specification-and-its-skills-keep-their-own-names.md)),
+so a published skill repository is used as it is, with no `.layer` file written for it.
+
+- **Which folders.** When the copy root holds a `SKILL.md`, the root is one skill, named after the
+  last segment of the source's `path` (or a cloud folder's `remote`); a root skill of a source
+  without `path` has no folder name and is skipped and said. Otherwise each direct subfolder that
+  holds a `SKILL.md` is one skill. Everything inside a skill's folder, a nested `SKILL.md` too,
+  is that skill's files. `*.layer` files in the copy are not read.
+- **Checked against the specification.** The `SKILL.md` front matter `name` is 1-64 characters of
+  `a-z`, `0-9` and `-`, does not start or end with `-`, holds no `--`, and equals the folder name;
+  `description` is 1-1024 characters (characters, not bytes). Plain, quoted and multi-line values
+  and `|` / `>` blocks are read. **A skill that fails is skipped, not fatal**: `resolve` prints
+  `skipped skill <folder>/SKILL.md: <why> (agentskills.io/specification)`, lists it in
+  `meta/problems.tsv` and counts it as unreadable; the source's other skills resolve.
+- **Its own name, never namespaced.** Each skill becomes the generated line
+  `[skills/<name>] files:value = @dir <folder>` of the layer, mounted at the layer's `at`, so it
+  merges with other layers' lines for the same skill like any `files` line (a higher layer's
+  files of the same name replace its), `explain` shows it at `<source>:<folder>/SKILL.md`, and it
+  is handed over as `<name>` with all its files and its `SKILL.md` as published. Because it can
+  then meet the Operator's own skills, `format: skills` is refused in a layer with `namespace`.
+- **Sources.** `git` (with or without `path`), `path`, `cloud-folder` and `http` with `archive`;
+  refused on `db` and on a plain `http` source (one `.layer` file).
+- **Upgrade order.** 2.2.0 and earlier refuse the key (`unknown key 'format'`), so bump the Feature
+  pin before a layer list uses it.
+
+```yaml
+- id: archify
+  at: /
+  sources:
+    - kind: git
+      url: "https://github.com/tt-a1i/archify"
+      commit: 3dccf81688933b5a019b2487c806ccf2c54e840b
+      path: archify               # the folder holding SKILL.md: the skill archify
+      format: skills
+```
 
 ## A layer's content: `.layer` files
 
@@ -955,6 +999,10 @@ every skipped line with its reason, and `resolved N component(s) for <W>`.
   `/registry-remember` are removed in 2.0.0 (`dcf-registry remember` says so and exits 1), and
   `writable` on a layer is ignored with a warning. Edit your layer; a `remembered.layer` left in a
   layer folder is an ordinary layer file.
+- `format: skills` (2.3.0) reads a skill's `name` and `description` only to check them; the
+  skill is copied as published, so a higher layer can add files to it but its `SKILL.md` front
+  matter values (`name:value`, `description:value`) are not written into it (no `body` line).
+  Skills nested deeper than one folder below the source root are not found.
 - A `path` source's version is a fingerprint of names, sizes and
   modification times, so a change that keeps all three is not seen.
 - `*` and `**` are whole segments; there are no value filters.

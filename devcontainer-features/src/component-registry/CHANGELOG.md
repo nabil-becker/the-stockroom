@@ -7,6 +7,25 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.3.0] - 2026-12-03
+
+### Added
+
+- Source key `format: skills` (ADR-0097): the source's copy is a folder of
+  [Agent Skills](https://agentskills.io/specification), not `*.layer` files. The copy root is one
+  skill when it holds a `SKILL.md` (named after the last segment of the source's `path` or
+  `remote`), else each direct subfolder holding a `SKILL.md` is one. Each is checked against the
+  specification (front matter `name` 1-64 characters of `a-z`, `0-9` and `-`, no leading, trailing
+  or double `-`, equal to the folder name; `description` 1-1024 characters); a skill that fails is
+  skipped with a warning naming it and why, and listed in `meta/problems.tsv`, while the others
+  resolve. A skill is delivered under its own name (never namespaced) with all its files and
+  merges with the other layers' lines for it as a `files = @dir` line does. For `git`, `path`,
+  `cloud-folder` and archive `http` sources; refused on `db`, plain `http` and in a layer with
+  `namespace`. `format: layer` is the default and unchanged.
+
+Action: none; existing layer lists work unchanged. A list that uses `format` is refused by 2.2.0
+and earlier (unknown key), so bump the Feature before adding one.
+
 ## [2.2.0] - 2026-11-24
 
 ### Added
