@@ -1,0 +1,19 @@
+# Layer list for the component-registry Feature (ADR-0063, ADR-0097): the skills every agent in
+# this workstation gets. format: skills needs component-registry 2.3.0 or later.
+layers:
+  # The stockroom's own skills (skills/<name>/SKILL.md), offered to other repos as well.
+  - id: stockroom-skills
+    at: /
+    sources:
+      - kind: path
+        path: skills
+        format: skills
+  # archify: architecture diagrams from a codebase; pinned to one commit. Needs Node (the node Feature).
+  - id: archify
+    at: /
+    sources:
+      - kind: git
+        url: "https://github.com/tt-a1i/archify"
+        commit: 3dccf81688933b5a019b2487c806ccf2c54e840b
+        path: archify
+        format: skills
