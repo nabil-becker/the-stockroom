@@ -166,11 +166,8 @@ elif [ -n "$ASSETS" ] && [ -f "$ASSETS/$asset" ]; then
   check_local "$ASSETS/$asset"
   bundle="$ASSETS/$asset"
 elif [ -n "$pin" ]; then
-  # These immutable bundles predate the stockroom. Their recorded digests and location stay valid.
-  case "$BUNDLEVERSION" in
-    0.[3-8].0|0.9.[0-8]) repo=nabil-becker/devcontainer-features ;;
-    *) repo=nabil-becker/the-stockroom ;;
-  esac
+  # Bundles 0.3.0 through 0.9.8 were re-hosted byte for byte from the archived nabil-becker/devcontainer-features.
+  repo=nabil-becker/the-stockroom
   say "downloading the facilitator bundle $BUNDLEVERSION ($arch)..."
   dcf_curl -fsSL -o "$tmp/$asset" "https://github.com/$repo/releases/download/facilitator-bundle-v$BUNDLEVERSION/$asset"
   echo "$pin  $tmp/$asset" | sha256sum -c - >/dev/null \

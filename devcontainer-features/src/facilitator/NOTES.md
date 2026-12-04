@@ -163,8 +163,8 @@ the same bytes on one build host (sorted names, owner 0, times clamped to the so
    Feature tests (git-ignored);
 2. `FACILITATOR_ASSETS=<folder>` holding that file, for offline builds;
 3. the release `facilitator-bundle-v<bundleVersion>`, **when `digests.txt` pins the asset**:
-   downloaded and checked against the pin. Bundles 0.3.0 through 0.9.8 come from
-   `nabil-becker/devcontainer-features`; subsequent releases come from `nabil-becker/the-stockroom`;
+   downloaded from `nabil-becker/the-stockroom` and checked against the pin (bundles 0.3.0 through 0.9.8 are
+   re-hosted there, byte for byte, from the archived `nabil-becker/devcontainer-features`);
 4. otherwise the bundle is **built here from the Feature's own source** by `bundle-build.sh` (a byte-identical
    copy of the script, `task bundle:check`), each upstream piece checked against the script's pins. This is how
    0.3.0 installed, published before its bundle; since 0.3.1 `digests.txt` pins the release
@@ -179,10 +179,10 @@ layer cache of the Feature's step (and `FACILITATOR_ASSETS` for offline builds).
 
 ```sh
 v=0.3.0; tag=facilitator-bundle-v$v
-gh release download $tag --repo nabil-becker/devcontainer-features --pattern 'SHA256SUMS' --pattern "facilitator-$v-linux-amd64.tar.gz"
+gh release download $tag --repo nabil-becker/the-stockroom --pattern 'SHA256SUMS' --pattern "facilitator-$v-linux-amd64.tar.gz"
 sha256sum -c --ignore-missing SHA256SUMS                       # the file against the release's sums
 grep "facilitator-$v-linux-amd64.tar.gz" src/facilitator/digests.txt   # the same digest as the Feature's pin
-gh attestation verify facilitator-$v-linux-amd64.tar.gz --repo nabil-becker/devcontainer-features   # built by release-bundle
+gh attestation verify facilitator-$v-linux-amd64.tar.gz --repo nabil-becker/devcontainer-features   # 0.3.0-0.9.8 were built by its release-bundle
 tar -xzOf facilitator-$v-linux-amd64.tar.gz facilitator/MANIFEST.json   # what is inside, and each piece's SHA-256
 ```
 
