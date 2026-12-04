@@ -10,6 +10,8 @@ check   The definition pins every version: FROM lines with a digest (the worksta
         task env:setup).
 record  Inside the workstation, write down the definition this container was created from. An
         existing record is kept, so only the first run after a (re)build, post-create's, writes.
+        The record lives in the container's own file system (STOCKROOM_STATE_DIR, set by its
+        Dockerfile), which a rebuild replaces; a persisted home would keep a record forever.
 
 Stdlib only: it runs before .venv exists, and on a host's python3 too.
 """
@@ -59,6 +61,10 @@ REQUIRED = {"ghcr.io/devcontainers/features/common-utils": {"upgradePackages": F
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
 FROM = re.compile(r"^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?\s*$", re.M | re.I)
 PINNED = re.compile(r"^[^@\s]+:[^@\s/]+@sha256:[0-9a-f]{64}$")
+# A Feature is referenced by its exact version (name:1.2.3), not a major tag: envbuilder (Coder)
+# ignores devcontainer-lock.json and caches a Feature's install layer by its reference and options,
+# so under name:1 a new release reuses the old layer. The lock still pins the digest.
+EXACT_TAG = re.compile(r"^\d+\.\d+\.\d+$")
 CLI = re.compile(r"@devcontainers/cli@([^\s'\"]+)")
 
 
@@ -114,6 +120,9 @@ def static_errors(root: Path) -> list[str]:
     features = config.get("features", {})
     for ref, options in features.items():
         name = untagged(ref)
+        if not ref.startswith(".") and not EXACT_TAG.match(ref[len(name) + 1:] if ref != name else ""):
+            errors.append(f"{ref}: reference the Feature by its exact version ({name}:X.Y.Z, the lock's "
+                          "version): envbuilder caches a Feature by its reference and ignores the lock")
         if name not in VERSION_OPTIONS:
             errors.append(f"{ref}: unknown to tools/environment/check.py; add it to VERSION_OPTIONS "
                           "with the options that pick its tool versions (() if none)")
@@ -187,6 +196,8 @@ def definition(root: Path) -> dict[str, str]:
 
 
 def state_file() -> Path:
+    if os.environ.get("STOCKROOM_STATE_DIR"):
+        return Path(os.environ["STOCKROOM_STATE_DIR"]) / "environment.json"
     base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
     return Path(base) / "stockroom" / "environment.json"
 

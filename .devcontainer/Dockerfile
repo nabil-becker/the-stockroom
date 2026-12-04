@@ -12,3 +12,7 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # Marks the stockroom workstation: task env:setup and env:check compare this container with the
 # definition it was created from only here.
 ENV STOCKROOM_WORKSTATION=1
+# Where post-create records the definition this container was created from: the container's own
+# file system, which a rebuild replaces (a persisted home, as on Coder, would keep it forever).
+ENV STOCKROOM_STATE_DIR=/var/lib/stockroom
+RUN install -d -m 1777 /var/lib/stockroom
