@@ -36,7 +36,7 @@ GitHub CLI (https://cli.github.com) as a member of this collection's ecosystem: 
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [agentic-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/agentic-devhost.md), [windows-workstation-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/windows-workstation-devhost.md), [secrets-with-openbao](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/secrets-with-openbao.md)
+Used in: [agentic-devhost](../../docs/reference-architectures/agentic-devhost.md), [windows-workstation-devhost](../../docs/reference-architectures/windows-workstation-devhost.md), [secrets-with-openbao](../../docs/reference-architectures/secrets-with-openbao.md)
 
 ## Augment, don't duplicate
 

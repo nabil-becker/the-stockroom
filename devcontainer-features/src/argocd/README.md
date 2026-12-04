@@ -34,7 +34,7 @@ Installs the Argo CD CLI (https://argo-cd.readthedocs.io) as a release binary at
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [kubernetes-toolbox](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/kubernetes-toolbox.md)
+Used in: [kubernetes-toolbox](../../docs/reference-architectures/kubernetes-toolbox.md)
 
 ## What it installs
 

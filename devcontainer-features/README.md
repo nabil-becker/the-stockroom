@@ -413,7 +413,7 @@ goes ahead with the line `no shutdown check defined; stopping`. A configured
 ### Contributing from a consuming repo
 
 A repo that needs something its devcontainer does not provide asks here
-first: an [issue](https://github.com/nabil-becker/devcontainer-features/issues)
+first: an [issue](https://github.com/nabil-becker/the-stockroom/issues)
 for a missing Feature, option, task or host script, then a pull request
 following [CONTRIBUTING.md](CONTRIBUTING.md). A local workaround in the
 consuming repo is a stopgap that names the upstream issue it waits on, and
@@ -470,8 +470,8 @@ in `devcontainers/devcontainers.github.io` adding:
 ```yaml
 - name: Dev Container Features by nabil-becker
   maintainer: nabil-becker
-  contact: https://github.com/nabil-becker/devcontainer-features/issues
-  repository: https://github.com/nabil-becker/devcontainer-features
+  contact: https://github.com/nabil-becker/the-stockroom/issues
+  repository: https://github.com/nabil-becker/the-stockroom
   ociReference: ghcr.io/nabil-becker/devcontainer-features
 ```
 

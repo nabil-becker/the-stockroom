@@ -1,7 +1,8 @@
 version: '3'
 
 # devcontainer:* tasks come from {{BOOTSTRAP_DIR}}/devcontainer.yml, vendored by
-# bootstrap.ps1 / bootstrap.sh from github.com/nabil-becker/devcontainer-features.
+# bootstrap.ps1 / bootstrap.sh from github.com/nabil-becker/the-stockroom
+# (devcontainer-features/).
 # That folder is git-ignored (so it is not committed): on a fresh clone run the
 # bootstrap one-liner first (see the README, "Bootstrap a repo"); until then the
 # include below is skipped (optional: true) and only the other tasks exist.

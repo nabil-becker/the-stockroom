@@ -40,7 +40,7 @@ Deprecated (2.2.0): use the claude-code Feature with participants: true, which i
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [agentic-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/agentic-devhost.md)
+Used in: [agentic-devhost](../../docs/reference-architectures/agentic-devhost.md)
 
 ## Deprecated in 2.2.0: use claude-code `participants: true`
 
@@ -450,7 +450,7 @@ example no who-you-are path), a CLI whose adapter has no `skills` verb (`takes n
 skills`), a hand-over that fails. Without `dcf-registry` nothing is run or said. Each path keeps
 its own resolved view (component-registry 1.8.0), and a CLI whose adapter keeps an agent's own skills
 apart (Claude Code from claude-code 1.14.0: an added directory per agent) gives two agents with
-different `registry-path`s each their own skills ([ADR-0074](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0074-each-agent-reads-the-skills-its-registry-path-resolves-through-an-added-directory-and-the-personal-folder-keeps-what-every-agent-shares.md)).
+different `registry-path`s each their own skills ([ADR-0074](../../docs/adr/0074-each-agent-reads-the-skills-its-registry-path-resolves-through-an-added-directory-and-the-personal-folder-keeps-what-every-agent-shares.md)).
 
 ## The adapter contract
 
@@ -659,7 +659,7 @@ claude-code 1.8.0, whose adapter reads the list sturdily and gives the reason an
 again after Claude Code retitles its session (with 1.7.0 a retitled resident looked stopped and was started a second
 time; `/rename <agent name>` in that session was the workaround and is no longer needed). It replaces claude-code's `claude-host`, `claude-fleet` and `claude-host-pin` and
 the `SESSIONS` / `HOST_SESSION` settings, which claude-code 2.0 removes; the migration is in
-[docs/migrations/agents.md](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/migrations/agents.md).
+[docs/migrations/agents.md](../../docs/migrations/agents.md).
 
 ## Changes
 

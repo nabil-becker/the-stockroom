@@ -3,8 +3,8 @@
   "version": "1.0.5",
   "name": "kustomize",
   "description": "Installs kustomize (https://kustomize.io), the Kubernetes manifest customization tool, as a release binary at /usr/local/bin/kustomize, verified against the release's checksums.txt. Standalone - does not require kubectl.",
-  "documentationURL": "https://github.com/nabil-becker/devcontainer-features/tree/main/src/kustomize",
-  "licenseURL": "https://github.com/nabil-becker/devcontainer-features/blob/main/LICENSE",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/kustomize",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
   "options": {
     "installTaskfile": {
       "type": "boolean",

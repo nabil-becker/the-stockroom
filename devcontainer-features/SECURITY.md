@@ -7,7 +7,7 @@ references them. Please report problems privately.
 ## Reporting a vulnerability
 
 Use GitHub's private vulnerability reporting for this repository:
-<https://github.com/nabil-becker/devcontainer-features/security/advisories/new>
+<https://github.com/nabil-becker/the-stockroom/security/advisories/new>
 
 Please do not open public issues for security problems. You can expect an
 acknowledgement within 5 working days and a fix or mitigation plan within 30

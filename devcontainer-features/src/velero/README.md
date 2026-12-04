@@ -33,7 +33,7 @@ Installs the Velero CLI (https://velero.io), for Kubernetes backup and restore, 
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [kubernetes-toolbox](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/kubernetes-toolbox.md)
+Used in: [kubernetes-toolbox](../../docs/reference-architectures/kubernetes-toolbox.md)
 
 ## What it installs
 
