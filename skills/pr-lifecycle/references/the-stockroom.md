@@ -21,7 +21,7 @@ Applies only in `nabil-becker/the-stockroom`; other repos ignore this file.
 ## Auth
 
 - If `gh`/`git` auth fails, check the links `/var/lib/devcontainer-features/{gh,git}`;
-  `.devcontainer/feature-state.sh` re-creates them.
+  `dcf-persist /var/lib/devcontainer-features/gh /var/lib/devcontainer-features/git` re-creates them.
 
 ## After merge
 
