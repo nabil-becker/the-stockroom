@@ -77,8 +77,11 @@ For the volume to be there under Envbuilder, the **Coder template** mounts one n
 folder of the home volume) at `/var/lib/devcontainer-features/open-model-agent`, the same pattern as
 every state-owning Feature of this collection (one volume per Feature); the Feature's hooks then
 link opencode's state into it and put the models in it. The remote user must own it; `dcf-persist`
-hands it over at start when it can. Without that mount the same paths are used inside the container
-filesystem and are lost on rebuild. A feature's `containerEnv` cannot be changed by an option
+hands it over at start when it can. Without that mount, when the home folder is on a volume,
+`dcf-persist` links the path into `~/.local/state/devcontainer-features/open-model-agent`
+(ADR-0098), so the models fill the home volume: with a small one, mount a volume or set
+`DCF_PERSIST_FALLBACK=0`. Otherwise the same paths are used inside the container filesystem and are
+lost on rebuild. A feature's `containerEnv` cannot be changed by an option
 (metadata is static); a repo's own `containerEnv` (`OPEN_MODEL_AGENT_HOME`, `OLLAMA_MODELS`) wins.
 
 ## Options

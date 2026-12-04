@@ -248,6 +248,19 @@ list, and 0.2's map). The vendored sign-packet library moves with this Feature's
 
 ## Changes
 
+### [0.5.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/packet-relay` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/packet-relay` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/packet-relay` to the repo's `postStartCommand`.
+
 ### [0.4.0] - 2026-11-19
 
 #### Changed
@@ -284,12 +297,6 @@ list, and 0.2's map). The vendored sign-packet library moves with this Feature's
   hold a principal with an instance (`relay@<GUID>`); 0.2's map (`upto`) is still read. A 0.2 party
   reads a 0.3 acknowledgement as nothing taken, so upgrade every party: until then nothing is removed.
   The 0.2.1 entry below was wrong: parties with an `@` could send but never be acknowledged.
-
-### [0.2.1] - 2026-11-06
-
-#### Changed
-
-- a party may be a principal with its manor (`aof@manor`), as sign-packet 0.3.0 reads them.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/packet-relay/CHANGELOG.md).
 

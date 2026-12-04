@@ -1039,7 +1039,8 @@ version` output). A failed checksum stops the build with `sha256sum`'s
 `FAILED` line. The post-create log has the hook's lines: `openbao: /var/lib/devcontainer-features/openbao
 (volume, writable)`, `openbao: mode client ...`, `openbao: token helper in effect`,
 the version, `BAO_ADDR`, and whether a login is saved. `volume` in the first line is what keeps the
-login across rebuilds; `image` means the mount is missing.
+login across rebuilds; `home` means no mount (Envbuilder) and the folder links into
+`~/.local/state/devcontainer-features/openbao` (ADR-0098); `image` means the mount is missing.
 
 ## Composition
 

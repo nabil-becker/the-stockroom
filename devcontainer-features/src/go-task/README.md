@@ -134,6 +134,14 @@ generator always exits 0, so a bad alias never blocks startup; the valid ones ar
 
 ## Changes
 
+### [1.2.3] - 2026-12-04
+
+#### Changed
+
+- The vendored `dcf-persist` carries the home fallback (ADR-0098); `go-task-setup` opts out (`DCF_PERSIST_FALLBACK=0`): the aliases Taskfile stays generated in the image.
+
+Action: none.
+
 ### [1.2.2] - 2026-11-03
 
 #### Changed
@@ -145,12 +153,6 @@ generator always exits 0, so a bad alias never blocks startup; the valid ones ar
 #### Added
 
 - This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
-
-### [1.2.0] - 2026-10-29
-
-#### Added
-
-- Opt-in `taskAliases` option: give your team's words their own short task names without wiring includes by hand in each repository. Off by default; with it off the generated `features.yml` is byte-identical, so nothing changes unless you set `"taskAliases": true`. Turned on, it installs a private, sha256-verified `yq` at `/usr/local/share/go-task/yq` (never on PATH). `task go-task:aliases` regenerates the aliases and exits non-zero on a bad one; an alias that shadows a task, task alias or include alias is refused. ([#98](https://github.com/nabil-becker/devcontainer-features/pull/98))
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/go-task/CHANGELOG.md).
 

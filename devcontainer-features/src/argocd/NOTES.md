@@ -61,9 +61,10 @@ folder, so the session survives rebuilds. Its `postCreateCommand` hook
 folder to the remote user through `dcf-persist` and reports, in the
 post-create log:
 
-- `argocd: <dir> (<volume|bind|image>, <writable|NOT writable by user>)`: what backs the
-  folder and whether it is writable. `image` means nothing is mounted and the
-  session is lost at the next rebuild.
+- `argocd: <dir> (<volume|bind|home|image>, <writable|NOT writable by user>)`: what backs the
+  folder and whether it is writable. `home` means nothing is mounted (Envbuilder)
+  and the folder links into `~/.local/state/devcontainer-features` (ADR-0098);
+  `image` means the session is lost at the next rebuild.
 - `argocd-setup: login present (current context: <name>)` when `config`
   holds a non-empty `contexts` list, else `argocd-setup: no login yet (run:
   argocd login <server>; ...)`. The file is only scanned; no token is printed

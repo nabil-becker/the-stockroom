@@ -8,6 +8,19 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 1.4.4 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [1.5.0] - 2026-12-04
+
+### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/git` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/git` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/git` to the repo's `postStartCommand`.
+
 ## [1.4.6] - 2026-11-03
 
 ### Changed

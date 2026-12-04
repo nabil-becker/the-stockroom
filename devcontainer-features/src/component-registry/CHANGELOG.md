@@ -7,6 +7,19 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.4.0] - 2026-12-04
+
+### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/component-registry` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/component-registry` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/component-registry` to the repo's `postStartCommand`.
+
 ## [2.3.0] - 2026-12-03
 
 ### Added

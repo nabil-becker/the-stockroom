@@ -201,6 +201,19 @@ needs a newer library says so (register-engine needs 0.5.1 or later).
 
 ## Changes
 
+### [0.7.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/sign-packet` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/sign-packet` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/sign-packet` to the repo's `postStartCommand`.
+
 ### [0.6.0] - 2026-11-19
 
 #### Changed
@@ -229,18 +242,6 @@ needs a newer library says so (register-engine needs 0.5.1 or later).
 - a body nested too deeply (within the size limit) is refused (`bad-format`) instead of
   crashing the reader: one such file in a store stopped every read of its domain (register-engine
   0.2.0's security review, F3).
-
-### [0.5.0] - 2026-11-11
-
-#### Changed
-
-- format version 3 is known (AOF ADR 0028; the operator's rulings of 2026-11-11 on the register
-  v3 design): version 2's fields, signed in its own namespace (`aof-register-v3`). It is opt-in:
-  `parse`, `check_fields`, `sign`, `collect` and `read` take versions 1 and 2 unless the caller passes
-  `versions=(1, 2, 3)`, so every layer written before it (agentic-register, register-engine 0.1,
-  packet-relay) refuses v3 (`bad-version`) unchanged. A key's chain never crosses into or out of
-  version 3. A packet refused for its version is named by its id, so what follows it is refused,
-  not held. Reviewed (class S).
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/sign-packet/CHANGELOG.md).
 

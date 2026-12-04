@@ -17,7 +17,8 @@ state="${GO_TASK_STATE:-/var/lib/devcontainer-features/go-task}"
 
 persist="$(command -v dcf-persist 2>/dev/null || true)"
 [ -n "$persist" ] || persist="$(dirname "$0")/dcf-persist.sh"
-if [ -f "$persist" ]; then bash "$persist" --label go-task "$state"; else mkdir -p "$state" 2>/dev/null || true; fi
+# The aliases Taskfile is generated into the image on purpose: no home fallback (ADR-0098).
+if [ -f "$persist" ]; then DCF_PERSIST_FALLBACK=0 bash "$persist" --label go-task "$state"; else mkdir -p "$state" 2>/dev/null || true; fi
 
 if [ -d "$state" ]; then
   chmod 0700 "$state" 2>/dev/null || echo "go-task: could not restrict $state to its owner" >&2

@@ -1,6 +1,6 @@
 {
   "id": "packet-relay",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "name": "packet-relay (sign-packet packets between parties through a shared folder)",
   "description": "A file transport on sign-packet's packets (AOF ADR 0024; moved from the AOF repository, with its own copy of sign-packet's library): parties exchange signed packets through a folder each of them mounts (a host folder mounted into several dev containers, a cloud folder synced to several machines), with delivery that is reliable, ordered per sender and exactly once. Each party writes only its own subfolder, each file once; receivers acknowledge with signed packets; a sender removes a packet only after every party has taken it, and writes a lost one again; a gap lost for good is skipped only on an operator's word. Installs the packet-relay command and its Taskfile; keeps each party's state in a named volume.",
   "documentationURL": "https://github.com/nabil-becker/devcontainer-features/tree/main/src/packet-relay",

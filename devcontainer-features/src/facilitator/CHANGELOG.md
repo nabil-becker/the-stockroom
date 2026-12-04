@@ -6,6 +6,19 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.10.0] - 2026-12-04
+
+### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/facilitator` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/facilitator` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/facilitator` to the repo's `postStartCommand`.
+
 ## [0.9.8] - 2026-12-02
 
 **An agent can open a conversation for its person: the approved start (ADR 0096).** An agent's `say` with no message

@@ -10,6 +10,19 @@ The entries before the move to this collection are the AOF repository's own "Cha
 written there, dated by the commit that first carried each version; "AOF ADR nnnn" names a record
 of that repository.
 
+## [0.5.0] - 2026-12-04
+
+### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/packet-relay` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/packet-relay` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/packet-relay` to the repo's `postStartCommand`.
+
 ## [0.4.0] - 2026-11-19
 
 ### Changed

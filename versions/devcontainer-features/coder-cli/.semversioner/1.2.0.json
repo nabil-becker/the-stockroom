@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Home fallback for the state folder (ADR 0098): where no mount backs /var/lib/devcontainer-features/<id> (Envbuilder/Coder ignores Feature mounts), dcf-persist links it to ~/.local/state/devcontainer-features/<id> (XDG_STATE_HOME honoured, mode 700) and reports the backing as home. A mount is never touched; DCF_PERSIST_FALLBACK=0 turns it off.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-04T15:03:39+00:00",
+  "version": "1.2.0"
+}

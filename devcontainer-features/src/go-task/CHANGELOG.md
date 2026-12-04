@@ -8,6 +8,14 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 1.2.0 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [1.2.3] - 2026-12-04
+
+### Changed
+
+- The vendored `dcf-persist` carries the home fallback (ADR-0098); `go-task-setup` opts out (`DCF_PERSIST_FALLBACK=0`): the aliases Taskfile stays generated in the image.
+
+Action: none.
+
 ## [1.2.2] - 2026-11-03
 
 ### Changed

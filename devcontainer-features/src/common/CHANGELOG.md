@@ -8,6 +8,23 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 1.0.2 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [1.1.0] - 2026-12-04
+
+### Added
+
+- `dcf-persist` home fallback (ADR-0098): a Feature's state folder under
+  `/var/lib/devcontainer-features` that no mount backs (Envbuilder, so Coder, ignores Feature
+  `mounts`) becomes a link to `${XDG_STATE_HOME:-~/.local/state}/devcontainer-features/<name>`
+  (mode 700, made with `sudo -n` when needed), reported as a new backing, `home`. Only when the
+  home folder is on a volume; a mount, an existing link and any other path are never touched. A
+  folder of the image with content is moved into an empty home folder; when both have content
+  nothing changes and it is reported. `DCF_PERSIST_FALLBACK=0` turns it off. Never fatal.
+
+Action: none with the devcontainer CLI (the mounts apply). Under Envbuilder, which runs no
+Feature hook, call `dcf-persist /var/lib/devcontainer-features/<id>...` from the repo's
+`postStartCommand` (see the notes). Every Feature installs its copy as `/usr/local/bin/dcf-persist`
+and the last one wins, so bump them together.
+
 ## [1.0.5] - 2026-11-24
 
 ### Added

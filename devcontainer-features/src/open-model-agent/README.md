@@ -104,8 +104,11 @@ For the volume to be there under Envbuilder, the **Coder template** mounts one n
 folder of the home volume) at `/var/lib/devcontainer-features/open-model-agent`, the same pattern as
 every state-owning Feature of this collection (one volume per Feature); the Feature's hooks then
 link opencode's state into it and put the models in it. The remote user must own it; `dcf-persist`
-hands it over at start when it can. Without that mount the same paths are used inside the container
-filesystem and are lost on rebuild. A feature's `containerEnv` cannot be changed by an option
+hands it over at start when it can. Without that mount, when the home folder is on a volume,
+`dcf-persist` links the path into `~/.local/state/devcontainer-features/open-model-agent`
+(ADR-0098), so the models fill the home volume: with a small one, mount a volume or set
+`DCF_PERSIST_FALLBACK=0`. Otherwise the same paths are used inside the container filesystem and are
+lost on rebuild. A feature's `containerEnv` cannot be changed by an option
 (metadata is static); a repo's own `containerEnv` (`OPEN_MODEL_AGENT_HOME`, `OLLAMA_MODELS`) wins.
 
 ## Options
@@ -236,6 +239,19 @@ No published Dev Container Feature for an open-model terminal agent is known to 
 there is nothing to compare for the agent (Ollama has community Features too; not compared here); `claude-code` and `copilot` serve vendor-hosted models.
 
 ## Changes
+
+### [0.2.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/open-model-agent` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/open-model-agent` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. The model store moves with it, so it fills the home volume: with a small one, mount a volume or set `DCF_PERSIST_FALLBACK=0`. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/open-model-agent` to the repo's `postStartCommand`.
 
 ### [0.1.0] - 2026-12-01
 
