@@ -84,6 +84,12 @@ The stockroom offers Agent Skills under `skills/<name>/`, versioned as the artif
 `format: skills` (`kind: path, path: skills` here; a `git` source with `path: skills/pr-lifecycle`
 elsewhere).
 
+`archify-artifact` turns an idea or a JSON spec into an archify diagram page that reuses a viewer
+reviewed once per archify version. With the claude-artifacts tools it publishes a private Claude
+artifact; elsewhere (Copilot CLI) it leaves the page in a local folder. It pins the same archify
+commit as the `archify` layer above: bump both together and review the viewer again. Its script
+tests run with `task skills:test` (one file: `node --test skills/<name>/scripts/<file>.test.mjs`).
+
 Component-registry 2.2.0 and earlier refuse `format` and resolve nothing. So the order is: release
 component-registry 2.3.0, bump the workstation's pin and refresh `devcontainer-lock.json`, then
 add the layer.

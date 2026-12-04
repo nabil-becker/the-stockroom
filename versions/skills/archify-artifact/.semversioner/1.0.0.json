@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "First release: idea or JSON spec to an archify diagram page with a once-reviewed shared viewer; published as a private Claude artifact, or left in a local folder by agents without the artifact tools.",
+      "type": "major"
+    }
+  ],
+  "created_at": "2026-12-04T16:29:30+00:00",
+  "version": "1.0.0"
+}

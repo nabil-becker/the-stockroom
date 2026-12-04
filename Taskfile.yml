@@ -12,6 +12,9 @@ dotenv: ['.env', '.devcontainer/.env']
 includes:
   env: ./tools/environment/Taskfile.yml
   version: ./tools/versioning/Taskfile.yml
+  skills:
+    taskfile: ./skills/Taskfile.yml
+    dir: ./skills
   devcontainer-features:
     taskfile: ./devcontainer-features/Taskfile.yml
     dir: ./devcontainer-features
