@@ -9,8 +9,10 @@
 #                                               read-only: who said each line, at which version;
 #                                               --uses lists what refers to <path>
 #   dcf-registry version                        the Feature version and the layer list in use
-#   dcf-registry layer-list                     print the layer list's path; exit 0 when it is
-#                                               there, 1 when not (the agents start hook asks)
+#                                               (every file read, lowest first)
+#   dcf-registry layer-list                     print the layer list's files, one per line; exit 0
+#                                               when there is one, 1 when not (the registryFile's
+#                                               path printed; the agents start hook asks)
 #   dcf-registry handover <cli> [<name> <folder>] [--as <path>] [--skills-mode split|shared|off]
 #                                               hand the view resolved for that path (default: the
 #                                               who-you-are setting's) to that CLI's adapter
@@ -38,7 +40,12 @@
 # the task variable, the root .env, .devcontainer/.env or the environment (NFR-6); never in a
 # committed file. The layer list is .devcontainer/registry.yml (the Feature option registryFile)
 # unless COMPONENT_REGISTRY_FILE names another path relative to the repository root (the nearest
-# folder at or above here holding .devcontainer), found in the same order.
+# folder at or above here holding .devcontainer), found in the same order. 2.5.0 (ADR-0099): then
+# every *.yml and *.yaml file of registry.d beside it (.devcontainer/registry.d/, in byte order of
+# their names; a personal one is *.local.yml, git-ignored), then those of each folder in
+# COMPONENT_REGISTRY_DIRS (colon-separated, found in the same order): their layers are appended,
+# so a later file's layers are higher. A registryFile that is a folder is the whole list (its
+# files in that order; no registry.d). A layer id is unique across all of them.
 #
 #   layers:                       # lowest first
 #     - id: corp-base             # unique; letters, digits, - and _
@@ -190,7 +197,42 @@ resolve_settings() {
   else RF="$def" RF_SOURCE='the default (COMPONENT_REGISTRY_FILE is not set)'
   fi
   case "$RF" in /*) RF_ABS="$RF" ;; *) RF_ABS="$ROOT/$RF" ;; esac
+  # 2.5.0 (ADR-0099): the drop-in folder beside a layer list file; none when registryFile is a folder
+  RD_ABS='' RD_SHOW=''
+  if [ ! -d "$RF_ABS" ]; then RD_ABS="$(dirname "$RF_ABS")/registry.d" RD_SHOW="$(dirname "$RF")/registry.d"; fi
+  s="$(setting COMPONENT_REGISTRY_DIRS)"
+  RX="${s%%$'\t'*}" RX_SOURCE="${s#*$'\t'}"
 }
+
+# dir_files <folder> <shown as>: its *.yml and *.yaml files (no dotfiles, no subfolders), in byte
+# order, appended to LF_ABS and LF_SHOW
+dir_files() {
+  local f
+  [ -d "$1" ] || return 0
+  while IFS= read -r f; do
+    [ -n "$f" ] && LF_ABS+=("${1%/}/$f") LF_SHOW+=("${2%/}/$f")
+  done < <(find -L "$1" -mindepth 1 -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) ! -name '.*' -printf '%f\n' | LC_ALL=C sort)
+}
+
+# list_files (2.5.0, ADR-0099): every file of the layer list, lowest first, into LF_ABS (absolute)
+# and LF_SHOW (as configured): the registryFile (or every file of it when it is a folder), then
+# registry.d beside it, then each folder of COMPONENT_REGISTRY_DIRS (colon-separated; relative to
+# the repository root). RX_DIRS holds those folders as "absolute<TAB>shown" lines.
+list_files() {
+  local d
+  LF_ABS=() LF_SHOW=() RX_DIRS=''
+  if [ -d "$RF_ABS" ]; then dir_files "$RF_ABS" "$RF"
+  else
+    [ -f "$RF_ABS" ] && LF_ABS+=("$RF_ABS") LF_SHOW+=("$RF")
+    dir_files "$RD_ABS" "$RD_SHOW"
+  fi
+  local IFS=:
+  for d in $RX; do
+    [ -n "$d" ] || continue
+    case "$d" in /*) RX_DIRS+="$d"$'\t'"$d"$'\n'; dir_files "$d" "$d" ;; *) RX_DIRS+="$ROOT/$d"$'\t'"$d"$'\n'; dir_files "$ROOT/$d" "$d" ;; esac
+  done
+}
+list_names() { local IFS=,; printf '%s' "${LF_SHOW[*]}" | sed 's/,/, /g'; }
 
 # valid_path <path>: absolute, segments of letters, digits, . _ -, no wildcards
 valid_path() { [[ "$1" =~ ^(/[A-Za-z0-9._-]+)+$ ]] || [ "$1" = / ]; }
@@ -359,6 +401,7 @@ BEGIN { n = 0; ctx = "top"; LI = -1; sawlayers = 0 }
   line = $0; sub(/\r$/, "", line)
   t = line; sub(/^ +/, "", t)
   if (t == "" || substr(t, 1, 1) == "#") next
+  content = 1
   if (substr(t, 1, 1) == "\t") fail("a tab in the indentation; indent with spaces")
   i = ind(line)
   dash = (t == "-" || substr(t, 1, 2) == "- ")
@@ -409,7 +452,7 @@ BEGIN { n = 0; ctx = "top"; LI = -1; sawlayers = 0 }
 }
 END {
   if (failed) exit 2
-  if (!sawlayers) { printf "E\t0\tno layers: list in the file\n"; exit 2 }
+  if (!sawlayers && !(emptyok && !content)) { printf "E\t0\tno layers: list in the file\n"; exit 2 }
 }
 AWK
 
@@ -420,37 +463,49 @@ AWK
 NS_RE='^[a-z0-9]+(-[a-z0-9]+)*$'
 NS_RESERVED="$BASE_ID anthropic-skills"
 
-# load_list: parse and check RF_ABS into NL and the arrays L_ID, L_AT, L_REQ, L_LINE, L_NSRC, L_NS and,
+# load_list: parse and check every file of the layer list (list_files), lowest first, into NL and the
+# arrays L_ID, L_AT, L_REQ, L_LINE, L_FILE (2.5.0: the file the layer came from), L_NSRC, L_NS and,
 # keyed "<n>.<m>", S_KIND, S_REQ, S_LINE, S_ARGS (key=value lines handed to the source).
 load_list() {
-  local out rc rec a b c d errs=0 i j at k v
-  [ -f "$RF_ABS" ] || die 2 "no layer list at $RF_ABS (from $RF_SOURCE); write one (see the component-registry Feature notes) or set COMPONENT_REGISTRY_FILE to its path relative to $ROOT."
-  out="$(awk "$LIST_PARSER" "$RF_ABS")"; rc=$?
-  NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=() S_FMT=()
-  while IFS=$'\t' read -r rec a b c d _; do
-    case "$rec" in
-      Y) NL="$a"; L_LINE[a]="$b" L_NSRC[a]=0 L_REQ[a]=false ;;
-      K) case "$b" in id) L_ID[a]="$c" ;; at) L_AT[a]="$c" ;; required) L_REQ[a]="$c" ;; writable) L_WR[a]="$c" ;; heading) L_HD[a]="$c" ;; namespace) L_NS[a]="$c" L_NSL[a]="$d" ;; esac ;;
-      S) L_NSRC[a]="$b"; S_LINE["$a.$b"]="$c" S_REQ["$a.$b"]=false S_ARGS["$a.$b"]='' ;;
-      A) L_AL[a]+="$b=$c " L_ALL[a]="$d" ;;
-      P) case "$c" in
-           kind) S_KIND["$a.$b"]="$d" ;;
-           required) S_REQ["$a.$b"]="$d" ;;
-           # 2.3.0 (ADR-0097): how the copy is read, never handed to the source
-           format) S_FMT["$a.$b"]="$d" ;;
-           *) S_ARGS["$a.$b"]+="$c=$d"$'\n' ;;
-         esac ;;
-      E) die 2 "$RF:$a: $b" ;;
-    esac
-  done <<< "$out"
-  [ "$rc" -eq 0 ] || die 2 "$RF: could not be read"
+  local out rc rec a b c d errs=0 i j at k v f off show eok
+  list_files
+  if [ "${#LF_ABS[@]}" -eq 0 ]; then
+    [ -d "$RF_ABS" ] && die 2 "no layer list in the folder $RF_ABS (from $RF_SOURCE): it holds no *.yml or *.yaml file; write one (see the component-registry Feature notes)."
+    die 2 "no layer list at $RF_ABS (from $RF_SOURCE) and no *.yml or *.yaml file in $RD_ABS; write one (see the component-registry Feature notes) or set COMPONENT_REGISTRY_FILE to its path relative to $ROOT."
+  fi
+  NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_FILE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=() S_FMT=()
+  for ((f = 0; f < ${#LF_ABS[@]}; f++)); do
+    show="${LF_SHOW[f]}" off="$NL" eok=1
+    # the registryFile itself keeps its rule (a layers: list); a drop-in may be empty
+    [ "${LF_ABS[f]}" = "$RF_ABS" ] && eok=0
+    out="$(awk -v emptyok="$eok" "$LIST_PARSER" "${LF_ABS[f]}")"; rc=$?
+    while IFS=$'\t' read -r rec a b c d _; do
+      [ -n "$rec" ] || continue
+      [ "$rec" = E ] || a=$((a + off))
+      case "$rec" in
+        Y) NL="$a"; L_LINE[a]="$b" L_FILE[a]="$show" L_NSRC[a]=0 L_REQ[a]=false ;;
+        K) case "$b" in id) L_ID[a]="$c" ;; at) L_AT[a]="$c" ;; required) L_REQ[a]="$c" ;; writable) L_WR[a]="$c" ;; heading) L_HD[a]="$c" ;; namespace) L_NS[a]="$c" L_NSL[a]="$d" ;; esac ;;
+        S) L_NSRC[a]="$b"; S_LINE["$a.$b"]="$c" S_REQ["$a.$b"]=false S_ARGS["$a.$b"]='' ;;
+        A) L_AL[a]+="$b=$c " L_ALL[a]="$d" ;;
+        P) case "$c" in
+             kind) S_KIND["$a.$b"]="$d" ;;
+             required) S_REQ["$a.$b"]="$d" ;;
+             # 2.3.0 (ADR-0097): how the copy is read, never handed to the source
+             format) S_FMT["$a.$b"]="$d" ;;
+             *) S_ARGS["$a.$b"]+="$c=$d"$'\n' ;;
+           esac ;;
+        E) die 2 "$show:$a: $b" ;;
+      esac
+    done <<< "$out"
+    [ "$rc" -eq 0 ] || die 2 "$show: could not be read"
+  done
   for ((i = 1; i <= NL; i++)); do
-    at="$RF:${L_LINE[i]}: layer $i"
+    at="${L_FILE[i]}:${L_LINE[i]}: layer $i"
     if [ -z "${L_ID[i]:-}" ]; then warn "$at has no id"; errs=$((errs + 1))
     elif ! [[ "${L_ID[i]}" =~ ^[A-Za-z0-9_-]+$ ]]; then warn "$at: id '${L_ID[i]}' may hold only letters, digits, - and _"; errs=$((errs + 1))
     fi
     for ((j = 1; j < i; j++)); do
-      [ -n "${L_ID[i]:-}" ] && [ "${L_ID[i]}" = "${L_ID[j]:-}" ] && { warn "$at: id '${L_ID[i]}' is already used by layer $j"; errs=$((errs + 1)); }
+      [ -n "${L_ID[i]:-}" ] && [ "${L_ID[i]}" = "${L_ID[j]:-}" ] && { warn "$at: id '${L_ID[i]}' is already used by layer $j (${L_FILE[j]}:${L_LINE[j]})"; errs=$((errs + 1)); }
     done
     [ "${L_ID[i]:-}" = "$BASE_ID" ] && { warn "$at: id '$BASE_ID' is reserved for the Feature's built-in base layer (its utility skills); pick another"; errs=$((errs + 1)); }
     if [ -z "${L_AT[i]:-}" ]; then warn "$at has no at (the path the layer is mounted at, like /Corp)"; errs=$((errs + 1))
@@ -464,9 +519,9 @@ load_list() {
     if [ -n "${L_NS[i]+x}" ]; then
       v="${L_NS[i]}"
       if ! [[ "$v" =~ $NS_RE ]] || [ "${#v}" -gt 40 ]; then
-        warn "$RF:${L_NSL[i]}: layer ${L_ID[i]:-$i}: namespace '$v' may hold only lower-case letters and digits, in words joined by one - (like acme or acme-tools), at most 40 characters"; errs=$((errs + 1))
+        warn "${L_FILE[i]}:${L_NSL[i]}: layer ${L_ID[i]:-$i}: namespace '$v' may hold only lower-case letters and digits, in words joined by one - (like acme or acme-tools), at most 40 characters"; errs=$((errs + 1))
       elif [[ " $NS_RESERVED " == *" $v "* ]]; then
-        warn "$RF:${L_NSL[i]}: layer ${L_ID[i]:-$i}: namespace '$v' is reserved; pick another"; errs=$((errs + 1))
+        warn "${L_FILE[i]}:${L_NSL[i]}: layer ${L_ID[i]:-$i}: namespace '$v' is reserved; pick another"; errs=$((errs + 1))
       fi
     fi
     # aliases (1.7.0): <alias>: <namespace>, both namespace names, one hop, never the layer's own
@@ -475,21 +530,21 @@ load_list() {
       an="${al%%=*}" at2="${al#*=}"
       for v in "$an" "$at2"; do
         if ! [[ "$v" =~ $NS_RE ]] || [ "${#v}" -gt 40 ]; then
-          warn "$RF:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2': '$v' is not a namespace name (lower-case letters and digits in words joined by one -, at most 40)"; errs=$((errs + 1)); continue 2
+          warn "${L_FILE[i]}:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2': '$v' is not a namespace name (lower-case letters and digits in words joined by one -, at most 40)"; errs=$((errs + 1)); continue 2
         fi
       done
-      if [[ " $NS_RESERVED " == *" $at2 "* ]]; then warn "$RF:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2': namespace '$at2' is reserved"; errs=$((errs + 1)); continue; fi
-      if [ "$an" = "$at2" ]; then warn "$RF:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2' names itself"; errs=$((errs + 1)); continue; fi
+      if [[ " $NS_RESERVED " == *" $at2 "* ]]; then warn "${L_FILE[i]}:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2': namespace '$at2' is reserved"; errs=$((errs + 1)); continue; fi
+      if [ "$an" = "$at2" ]; then warn "${L_FILE[i]}:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2' names itself"; errs=$((errs + 1)); continue; fi
       if [ -n "${L_NS[i]:-}" ] && { [ "$an" = "${L_NS[i]}" ] || [ "$at2" = "${L_NS[i]}" ]; }; then
-        warn "$RF:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2' involves the layer's own namespace ${L_NS[i]}; a name without a prefix already means it"; errs=$((errs + 1)); continue
+        warn "${L_FILE[i]}:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2' involves the layer's own namespace ${L_NS[i]}; a name without a prefix already means it"; errs=$((errs + 1)); continue
       fi
       if [[ " ${L_AL[i]} " == *" $at2="* ]]; then
-        warn "$RF:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2' leads to another alias ($at2); an alias is one hop, name the namespace itself"; errs=$((errs + 1)); continue
+        warn "${L_FILE[i]}:${L_ALL[i]}: layer ${L_ID[i]:-$i}: alias '$an: $at2' leads to another alias ($at2); an alias is one hop, name the namespace itself"; errs=$((errs + 1)); continue
       fi
     done
     [ "${L_NSRC[i]}" -gt 0 ] || { warn "$at has no sources"; errs=$((errs + 1)); }
     for ((j = 1; j <= L_NSRC[i]; j++)); do
-      k="$i.$j"; at="$RF:${S_LINE[$k]}: layer ${L_ID[i]:-$i} source $j"
+      k="$i.$j"; at="${L_FILE[i]}:${S_LINE[$k]}: layer ${L_ID[i]:-$i} source $j"
       case "${S_REQ[$k]}" in true | false) ;; *) warn "$at: required is true or false"; errs=$((errs + 1)) ;; esac
       [ "${L_REQ[i]}" = true ] && S_REQ[$k]=true
       v="${S_KIND[$k]:-}"
@@ -546,7 +601,7 @@ load_list() {
       S_PIN[$k]="kind=${S_KIND[$k]}"$'\x1f'"$(printf '%s' "${S_ARGS[$k]}" | LC_ALL=C sort | tr '\n' '\037')"
     done
   done
-  [ "$errs" -eq 0 ] || die 2 "$RF: $errs problem(s) above; nothing was resolved"
+  [ "$errs" -eq 0 ] || die 2 "$(list_names): $errs problem(s) above; nothing was resolved"
 }
 
 # -------------------------------------------------------------------- fetch ----
@@ -1579,19 +1634,19 @@ cmd_resolve() {
   trap 'rm -rf "$TMP"' EXIT
   mkdir -p "$STATE_DIR/copies" "$STATE_DIR/views"
 
-  say "resolving for $WHOAMI (from $WHOAMI_SOURCE), layers in $RF"
+  say "resolving for $WHOAMI (from $WHOAMI_SOURCE), layers in $(list_names)"
   stamp="$(date -u +%Y%m%dT%H%M%SZ).$$"
   stage="$STATE_DIR/views/$stamp"
   mkdir -p "$stage/meta" "$stage/skills"
   : > "$TMP/manifest"
-  printf 'rank\tlayer\tat\tsource\tkind\tversion\tstate\tfetched\tnote\tnamespace\taliases\n' > "$stage/layers.tsv"
+  printf 'rank\tlayer\tat\tsource\tkind\tversion\tstate\tfetched\tnote\tnamespace\taliases\tlist\n' > "$stage/layers.tsv"
   # The built-in base layer first (rank 0): the utility skills, read where the Feature installed
   # them, never fetched.
   TSRC=()
   if [ -d "$BASE_DIR" ]; then
     v="$(cat "$SHARE_DIR/version" 2>/dev/null || echo unknown)"
     TSRC+=("0"$'\t'"$BASE_ID"$'\t'"/"$'\t'"1"$'\t'"$v"$'\t'"$BASE_DIR"$'\t'"-")
-    printf '0\t%s\t/\t1\tbuiltin\t%s\tbuiltin\t-\tthe Feature'"'"'s utility skills, %s\t-\t-\n' "$BASE_ID" "$v" "$BASE_DIR" >> "$stage/layers.tsv"
+    printf '0\t%s\t/\t1\tbuiltin\t%s\tbuiltin\t-\tthe Feature'"'"'s utility skills, %s\t-\t-\t-\n' "$BASE_ID" "$v" "$BASE_DIR" >> "$stage/layers.tsv"
     while IFS= read -r f; do
       [ -n "$f" ] && printf '0\t%s\t/\t1\t%s\t%s\t%s\t-\n' "$BASE_ID" "$v" "$BASE_DIR" "$f" >> "$TMP/manifest"
     done < <(cd "$BASE_DIR" && find . -maxdepth 1 -type f -name '*.layer' | sed 's|^\./||' | LC_ALL=C sort)
@@ -1614,7 +1669,7 @@ cmd_resolve() {
           fi ;;
       esac
       v="${L_AL[n]:-}"; v="${v% }"
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$id" "${L_AT[n]}" "$m" "$kind" "${SRC_VER:--}" "$SRC_STATE" "${SRC_AT:--}" "${SRC_NOTE:--}" "${L_NS[n]:--}" "${v:--}" | tr -d '\r' >> "$stage/layers.tsv"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$id" "${L_AT[n]}" "$m" "$kind" "${SRC_VER:--}" "$SRC_STATE" "${SRC_AT:--}" "${SRC_NOTE:--}" "${L_NS[n]:--}" "${v:--}" "${L_FILE[n]}:${L_LINE[n]}" | tr -d '\r' >> "$stage/layers.tsv"
       [ "$SRC_STATE" = missing ] && continue
       TSRC+=("$n"$'\t'"$id"$'\t'"${L_AT[n]}"$'\t'"$m"$'\t'"$SRC_VER"$'\t'"$dir"$'\t'"${L_NS[n]:--}")
       if [ "${S_FMT[$k]:-layer}" = skills ]; then skills_rows "$n" "$m" "$dir"; continue; fi
@@ -1958,7 +2013,7 @@ cmd_explain() {
   while IFS= read -r s; do
     id="$(printf '%s' "$s" | awk '{ print $2 }')"
     pline "$(lcolour "$id")" "$s"
-  done < <(awk -F'\t' 'NR > 1 { printf "  %s %s at %s, source %s (%s): %s, %s%s%s%s\n", $1, $2, $3, $4, $5, $7, $6, ($7 == "offline" ? ", the last good copy from " $8 : ""), ($10 != "" && $10 != "-" ? ", namespace " $10 : ""), ($11 != "" && $11 != "-" ? ", aliases " $11 : "") }' "$VIEW/layers.tsv")
+  done < <(awk -F'\t' 'NR > 1 { printf "  %s %s at %s, source %s (%s): %s, %s%s%s%s%s\n", $1, $2, $3, $4, $5, $7, $6, ($7 == "offline" ? ", the last good copy from " $8 : ""), ($10 != "" && $10 != "-" ? ", namespace " $10 : ""), ($11 != "" && $11 != "-" ? ", aliases " $11 : ""), ($12 != "" && $12 != "-" ? ", listed in " $12 : "") }' "$VIEW/layers.tsv")
   while IFS=$'\t' read -r k t s; do
     [ -n "$NP_KEY" ] && [ "$k" != "$NP_KEY" ] && continue
     printf '\n%s:%s = %s%s\n' "$k" "$t" "$s" "$nsl"
@@ -2006,7 +2061,16 @@ cmd_version() {
   local s
   echo "component-registry $(cat "$SHARE_DIR/version" 2>/dev/null || echo unknown)"
   resolve_settings
-  echo "layer list: $RF_ABS (from $RF_SOURCE)$([ -f "$RF_ABS" ] || echo ', not there yet')"
+  if [ -d "$RF_ABS" ]; then echo "layer list: $RF_ABS (from $RF_SOURCE), a folder: its *.yml and *.yaml files"
+  else
+    echo "layer list: $RF_ABS (from $RF_SOURCE)$([ -f "$RF_ABS" ] || echo ', not there yet')"
+    echo "drop-ins: $RD_ABS/*.yml, *.yaml$([ -d "$RD_ABS" ] || echo ' (no such folder)')"
+  fi
+  list_files
+  while IFS=$'\t' read -r s _; do
+    [ -n "$s" ] && echo "more lists: $s/*.yml, *.yaml (from $RX_SOURCE)$([ -d "$s" ] || echo ', no such folder')"
+  done <<< "$RX_DIRS"
+  if [ "${#LF_ABS[@]}" -gt 0 ]; then echo "files read, lowest first:"; printf '  %s\n' "${LF_SHOW[@]}"; else echo "files read: none"; fi
   s="$(setting COMPONENT_REGISTRY_WHOAMI)"
   if [ -n "$s" ]; then echo "who you are: ${s%%$'\t'*} (from ${s#*$'\t'})"; else echo "who you are: not set (COMPONENT_REGISTRY_WHOAMI)"; fi
   if [ -f "$STATE_DIR/view/whoami" ]; then echo "resolved view: for $(cat "$STATE_DIR/view/whoami") at $(cat "$STATE_DIR/view/resolved")"; else echo "resolved view: none yet"; fi
@@ -2019,8 +2083,10 @@ cmd_version() {
 cmd_layer_list() {
   [ $# -eq 0 ] || die 2 "layer-list takes no arguments"
   resolve_settings
-  printf '%s\n' "$RF_ABS"
-  [ -f "$RF_ABS" ]
+  list_files
+  # 2.5.0: every file read, one per line; the registryFile's path when there is none
+  if [ "${#LF_ABS[@]}" -eq 0 ]; then printf '%s\n' "$RF_ABS"; return 1; fi
+  printf '%s\n' "${LF_ABS[@]}"
 }
 
 # handover <cli> [<name> <folder>] [--as <path>] (1.1.0; --as and the record 1.8.0): the consumer

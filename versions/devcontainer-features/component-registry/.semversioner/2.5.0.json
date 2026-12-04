@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "The layer list may be several files (ADR-0099): .devcontainer/registry.d/*.yml and *.yaml drop-ins are read after registry.yml in name order (a later file is higher), registryFile may name a folder, and COMPONENT_REGISTRY_DIRS adds folders outside the repository. Personal drop-ins are *.local.yml, git-ignored. A layer id used twice across files is refused; messages, explain, version and layer-list name each file.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-04T17:25:20+00:00",
+  "version": "2.5.0"
+}

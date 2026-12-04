@@ -7,6 +7,27 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.5.0] - 2026-12-04
+
+### Added
+
+- The layer list may be several files (ADR-0099). After the `registryFile`, every `*.yml` and
+  `*.yaml` file directly in `registry.d/` beside it (`.devcontainer/registry.d/`) is read, in byte
+  order of their names, then those of each folder in `COMPONENT_REGISTRY_DIRS` (new setting,
+  colon-separated). Their layers are appended, so a later file's layers are higher; every merge
+  rule is unchanged. A `registryFile` that is a folder is the whole list; drop-ins without the main
+  file are a list.
+- Personal drop-ins are named `*.local.yml` and git-ignored (`.git/info/exclude`, or a committed
+  `.gitignore` line when the repository's owner agrees); see the notes.
+
+### Changed
+
+- A layer id used twice across files is refused with both files and lines named. Messages about
+  the list name the file a layer came from; `explain` adds `listed in <file>:<line>` to each layer,
+  `version` lists every file read, and `layer-list` prints one file per line.
+
+Action: none. Without a `registry.d` folder or `COMPONENT_REGISTRY_DIRS` nothing changes.
+
 ## [2.4.0] - 2026-12-04
 
 ### Changed
