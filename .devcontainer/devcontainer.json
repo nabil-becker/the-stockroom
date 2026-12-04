@@ -57,7 +57,7 @@
     "ghcr.io/nabil-becker/devcontainer-features/copilot:0.5.2": { "participants": true },
     // The component registry (ADR-0063): resolves .devcontainer/registry.yml into skills/agents
     // that claude-code and copilot (participants: true) hand to every agent at start.
-    "ghcr.io/nabil-becker/devcontainer-features/component-registry:2.4.0": {},
+    "ghcr.io/nabil-becker/devcontainer-features/component-registry:2.6.0": {},
     // An SSH agent at a fixed socket for signing commits; socket/key mode follows the host
     // (DCF_HOST_SSH_AGENT) unless pinned here.
     "ghcr.io/nabil-becker/devcontainer-features/ssh-agent:1.6.0": {},
