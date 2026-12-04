@@ -496,6 +496,66 @@ the hand-over together get at most `COMPONENT_REGISTRY_START_WAIT` seconds there
 hanging fetch and a held lock included); past it the CLI starts with the last good skills already
 in its folder, said in one line. `/registry-refresh` keeps `COMPONENT_REGISTRY_LOCK_WAIT`.
 
+## Text file outputs (2.6.0)
+
+Skills and templates reach a CLI through its adapter; a plain text file, such as a personal
+`AGENTS.md`, reaches it through `outputs:` (ADR-0100): "take file X from the layers and place the
+merged result at path Y". A layer only needs the file in its copy; it may hold no `.layer` file at
+all.
+
+```yaml
+# .devcontainer/registry.yml, or a drop-in such as registry.d/90-me.local.yml
+layers:
+  - id: company
+    at: /Corp
+    sources: [ ... ]
+  - id: personal
+    at: /
+    sources:
+      - { kind: git, url: "https://github.com/me/my-instructions", branch: main }
+outputs:
+  - file: AGENTS.md                              # its path inside each layer copy
+    to: $COPILOT_HOME/copilot-instructions.md    # Copilot CLI's personal instructions
+  - file: AGENTS.md
+    to: $CLAUDE_CONFIG_DIR/rules/registry.md     # a Claude Code user rule, beside your CLAUDE.md
+    layers: [company, personal]                  # optional: only these layers
+    heading: false                               # optional: no "## Layer <id>" lines
+```
+
+- **Merge.** The file is taken from every layer that applies to who you are (its `at` is your path
+  or an ancestor, as for templates), lowest first, each copy under `## Layer <id>` as stacked text
+  values are (none when the output or the layer says `heading: false`), blocks one blank line
+  apart. The built-in base layer never contributes. A namespaced layer contributes only when
+  `layers:` names it; `layers:` filters, the layer order stays.
+- **Text only.** A regular file (a symlink is not read), at most 256 KiB, no NUL byte, valid UTF-8.
+  Anything else is skipped and said; the rest still merge.
+- **Where.** `to` starts with `~/`, `$HOME/`, `$COPILOT_HOME/`, `$CLAUDE_CONFIG_DIR/`,
+  `$XDG_<X>_HOME/` or `$COMPONENT_REGISTRY_OUTPUT_<X>/` (`${NAME}` too), read from the
+  environment; the rest is literal folder and file names of letters, digits, `.`, `_` and `-`
+  that start with neither `.` nor `-`, so no `..` and no hidden folder such as `~/.ssh`. An
+  absolute path, another variable, or one that is unset skips the output, said; a second output to
+  the same file is skipped.
+- **Never over your own file.** `outputs.tsv` in the state folder records what the registry wrote
+  (target and sha256). It writes a target that is not there, or one it wrote that nobody changed;
+  a file that already holds the same bytes is taken as its own. A file you wrote, or edited after
+  the registry wrote it, is left and said; delete it to have the registry write it again. When no
+  layer gives the file any more, or the output leaves the list, the file the registry wrote is
+  removed if unchanged, and left (yours now) if edited. Written atomically (a temporary file in the
+  same folder, then a rename), mode 600.
+- **When.** At every `resolve` for your own path: the who-you-are setting (`/` when
+  `COMPONENT_REGISTRY_WHOAMI` is not set). That covers `task component-registry:resolve` and
+  `:refresh`, `/registry-refresh` and each agent's start. A resolve for another path (`--as`, an
+  agent with its own `registry-path`) merges them into its view but writes nothing, so an agent
+  never changes your home files.
+- **Why.** `dcf-registry explain outputs` (`task component-registry:explain -- outputs`) lists each
+  output, its target, what the last resolve did and why, and each layer copy holding the file
+  (`used`, `skipped` and why, `not-applying`, `namespaced`, `not-listed`, `empty`).
+
+Claude Code reads user rules from `~/.claude/rules/*.md` (here `$CLAUDE_CONFIG_DIR/rules/`) in
+every project, so a registry-written rule sits beside your own `CLAUDE.md` without touching it.
+Copilot CLI reads `$COPILOT_HOME/copilot-instructions.md`; if you already keep one there, the
+registry leaves it and says so: move your text into a layer, or point `to:` elsewhere.
+
 ## A view per agent path (1.8.0)
 
 Agents with different `registry-path`s in one container each get the skills their path resolves
@@ -1081,4 +1141,4 @@ its result to the CLI's own skills folder (1.1.0), so the two do not compete.
 Pin the major in the Feature reference (`component-registry:2`); a rebuild picks up the newest
 2.x (from 1.x: see the CHANGELOG's 2.0.0 actions). The layer copies and the view are rebuilt by the next `resolve`, so an upgrade needs nothing
 else (1.11.0: a rebuild installs `minijinja-cli`; a view resolved before 1.11.0 holds no templates
-and is handed over as it is until the next `resolve`, which every agent start runs); the `.layer` grammar and the layer list keys only grow within 2.x.
+and is handed over as it is until the next `resolve`, which every agent start runs); the `.layer` grammar and the layer list keys only grow within 2.x. 2.6.0 adds the top-level `outputs:` key: an older 2.x refuses a list file that has it, so put outputs in a `registry.d` drop-in (which 2.4.0 and older do not read) while a container may still run one.

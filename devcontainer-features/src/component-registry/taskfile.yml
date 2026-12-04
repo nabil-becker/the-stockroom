@@ -13,13 +13,13 @@ tasks:
 
   resolve:
     dir: '{{.USER_WORKING_DIR}}'
-    desc: 'Fetch each layer of the layer list (.devcontainer/registry.yml, or COMPONENT_REGISTRY_FILE, then the drop-ins in registry.d/ beside it and the folders in COMPONENT_REGISTRY_DIRS; an unchanged layer is skipped, an unreachable one uses its last good copy and says so), merge them by value type for who you are (COMPONENT_REGISTRY_WHOAMI, or -- --as <path>), and swap the resolved view in; skipped lines are reported. Fails only for a required layer never fetched or no who-you-are path. Idempotent.'
+    desc: 'Fetch each layer of the layer list (.devcontainer/registry.yml, or COMPONENT_REGISTRY_FILE, then the drop-ins in registry.d/ beside it and the folders in COMPONENT_REGISTRY_DIRS; an unchanged layer is skipped, an unreachable one uses its last good copy and says so), merge them by value type for who you are (COMPONENT_REGISTRY_WHOAMI, or -- --as <path>), and swap the resolved view in; skipped lines are reported. From 2.6.0 (ADR-0100) the outputs: of the list (text files such as AGENTS.md merged from the layers) are written into the home too, never over a file the registry did not write; explain -- outputs says what happened. Fails only for a required layer never fetched or no who-you-are path. Idempotent.'
     cmds:
       - '{{if .COMPONENT_REGISTRY_FILE}}COMPONENT_REGISTRY_FILE_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_FILE}} {{end}}{{if .COMPONENT_REGISTRY_DIRS}}COMPONENT_REGISTRY_DIRS_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_DIRS}} {{end}}{{if .COMPONENT_REGISTRY_WHOAMI}}COMPONENT_REGISTRY_WHOAMI_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_WHOAMI}} {{end}}dcf-registry resolve {{.CLI_ARGS}}'
 
   explain:
     dir: '{{.USER_WORKING_DIR}}'
-    desc: 'Read-only: task component-registry:explain -- skills/<name>[:key] shows every line of the resolved component with the layer it came from and the version that layer was read at, the lines skipped and why, and refs that point at nothing; -- <path> --uses lists what refers to the path; -- <path> --color auto|always|never paints each line by its layer.'
+    desc: 'Read-only: task component-registry:explain -- skills/<name>[:key] shows every line of the resolved component with the layer it came from and the version that layer was read at, the lines skipped and why, and refs that point at nothing; -- <path> --uses lists what refers to the path; -- <path> --color auto|always|never paints each line by its layer. -- outputs lists each text file output (2.6.0), its target, its layers and why it was or was not written.'
     cmds:
       - 'dcf-registry explain {{.CLI_ARGS}}'
 

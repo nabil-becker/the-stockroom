@@ -35,6 +35,8 @@
 #                                               templates from the view into a new folder: what a
 #                                               hand-over to its CLI gets; explain templates/<vendor>
 #                                               says whose template won
+#   dcf-registry explain outputs                (2.6.0, ADR-0100) each text file output, its
+#                                               target, what the last resolve did and why
 #
 # Who you are is a path (/Corp/MyDepartment/team/me): --as, else COMPONENT_REGISTRY_WHOAMI from
 # the task variable, the root .env, .devcontainer/.env or the environment (NFR-6); never in a
@@ -70,6 +72,11 @@
 #         - { kind: path, path: .registry-mine }   # repo-relative or absolute folder
 #         - { kind: db, driver: postgres, host: db.example.invalid, database: registry, user: reader, table: registry_rows, auth: { secret: registry/db } }   # 1.5.0
 #         - { kind: db, driver: sqlite, path: registry.db, query: "SELECT section, key, type, data, locked FROM rows" }
+#
+#   outputs:                      # 2.6.0 (ADR-0100), optional; a drop-in may hold only this
+#     - file: AGENTS.md           # in each layer copy; merged from the layers that apply
+#       to: $COPILOT_HOME/copilot-instructions.md   # ~/ or $HOME, $COPILOT_HOME, ... (see "Outputs")
+#       layers: [company, personal]                 # optional filter; heading: false optional
 #
 # Only that subset of YAML is read (comments, plain and quoted scalars, block entries, one-line
 # { } maps); unknown keys are refused with file:line. The parser is awk (NFR-7).
@@ -257,6 +264,8 @@ resolve_whoami() { # $1: the --as value, may be empty
 #   P <n> <m> <key> <value> <line>    kind, url, branch, tag, commit, path, remote, required,
 #                                     driver, host, port, database, user, sslmode, table, query, allow-insecure, auth.type, auth.secret, auth.user, auth.header
 #   A <n> <alias> <namespace> <line> an alias of layer n (1.7.0)
+#   O <o> <line>                      output o starts (2.6.0, ADR-0100)
+#   U <o> <key> <value> <line>        file, to, layers (space-separated ids), heading
 #   E <line> <message>                an error (the last line)
 # Written for mawk as well as gawk: no gensub, no regex intervals.
 read -r -d '' LIST_PARSER <<'AWK'
@@ -296,6 +305,13 @@ function setkey(where, k, v,   id) {
     if ((n, k) in seen) fail("'" k "' appears twice in one layer")
     seen[n, k] = 1
     printf "K\t%d\t%s\t%s\t%d\n", n, k, v, NR
+    return
+  }
+  if (where == "output") {
+    if (k !~ /^(file|to|layers|heading)$/) fail("unknown key '" k "' in an output (file, to, layers, heading)")
+    if (("out", o, k) in seen) fail("'" k "' appears twice in one output")
+    seen["out", o, k] = 1
+    printf "U\t%d\t%s\t%s\t%d\n", o, k, v, NR
     return
   }
   if (where == "aliases") {
@@ -368,6 +384,19 @@ function keyline(t, where,   k, v) {
     if (substr(v, 1, 1) == "{") { flowmap(v, "aliases"); after(FR); return }
     fail("aliases must be a one-line map: aliases: { acme: acme-public }")
   }
+  # 2.6.0: an output's layers is a one-line list of layer ids, [a, b], or one id
+  if (where == "output" && k == "layers") {
+    v = plain(v)
+    if (substr(v, 1, 1) == "[") {
+      if (v !~ /\]$/) fail("layers must be a one-line list: layers: [company, personal]")
+      v = substr(v, 2, length(v) - 2); gsub(/[ \t]/, "", v)
+      if (v == "") fail("layers: [] names no layer; leave the key out for every layer")
+      if (v !~ /^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$/) fail("layers holds layer ids (letters, digits, - and _), comma-separated: layers: [company, personal]")
+      gsub(/,/, " ", v)
+    } else if (v !~ /^[A-Za-z0-9_-]+$/) fail("layers is a one-line list of layer ids: layers: [company, personal]")
+    setkey(where, k, v)
+    return
+  }
   if (where == "source" && k == "auth") {
     if ((n, m, "auth") in seen) fail("'auth' appears twice in one source")
     seen[n, m, "auth"] = 1
@@ -396,7 +425,16 @@ function newsource(t, i,   rest) {
   if (substr(rest, 1, 1) == "{") { flowmap(rest, "source"); after(FR); SK = -2; return }
   keyline(rest, "source")
 }
-BEGIN { n = 0; ctx = "top"; LI = -1; sawlayers = 0 }
+function newoutput(t, i,   rest) {
+  o++; ctx = "output"; OK = -1
+  printf "O\t%d\t%d\n", o, NR
+  rest = substr(t, 2)
+  if (rest ~ /^ *(#.*)?$/) return
+  OK = i + 1 + ind(rest); sub(/^ +/, "", rest)
+  if (substr(rest, 1, 1) == "{") fail("write an output as key: value lines, not { }")
+  keyline(rest, "output")
+}
+BEGIN { n = 0; o = 0; ctx = "top"; LI = -1; OI = -1; sawlayers = 0; sawoutputs = 0 }
 {
   line = $0; sub(/\r$/, "", line)
   t = line; sub(/^ +/, "", t)
@@ -415,8 +453,17 @@ BEGIN { n = 0; ctx = "top"; LI = -1; sawlayers = 0 }
       if (v ~ /^\[[ ]*\]$/) { ctx = "none"; next }
       fail("layers must be a list of entries, one '- id: ...' each")
     }
-    if (t ~ /^[A-Za-z0-9_-]+:/) { k = t; sub(/:.*/, "", k); fail("unknown top-level key '" k "' (the file holds layers: only)") }
-    fail("expected layers: at the top level")
+    # 2.6.0 (ADR-0100): text files merged from the layers and written into the home
+    if (t ~ /^outputs:/) {
+      if (sawoutputs) fail("'outputs' appears twice")
+      sawoutputs = 1
+      v = plain(substr(t, 9)); sub(/^[ \t]+/, "", v)
+      if (v == "") { ctx = "outputs"; next }
+      if (v ~ /^\[[ ]*\]$/) { ctx = "none"; next }
+      fail("outputs must be a list of entries, one '- file: ...' each")
+    }
+    if (t ~ /^[A-Za-z0-9_-]+:/) { k = t; sub(/:.*/, "", k); fail("unknown top-level key '" k "' (the file holds layers: and outputs: only)") }
+    fail("expected layers: or outputs: at the top level")
   }
   if (ctx == "authwait") {
     if (!dash && i > SK) { AK = i; ctx = "auth" }
@@ -448,11 +495,21 @@ BEGIN { n = 0; ctx = "top"; LI = -1; sawlayers = 0 }
     if (dash) { LI = i; newlayer(t, i); next }
     fail("expected a list item, - id: ...")
   }
+  if (ctx == "output") {
+    if (OK == -1 && !dash && i > OI) OK = i
+    if (!dash && i == OK) { keyline(t, "output"); next }
+    if (dash && i == OI) { newoutput(t, i); next }
+    fail("unexpected indentation")
+  }
+  if (ctx == "outputs") {
+    if (dash) { OI = i; newoutput(t, i); next }
+    fail("expected a list item, - file: ...")
+  }
   fail("unexpected indentation")
 }
 END {
   if (failed) exit 2
-  if (!sawlayers && !(emptyok && !content)) { printf "E\t0\tno layers: list in the file\n"; exit 2 }
+  if (!sawlayers && !sawoutputs && !(emptyok && !content)) { printf "E\t0\tno layers: list in the file\n"; exit 2 }
 }
 AWK
 
@@ -465,28 +522,33 @@ NS_RESERVED="$BASE_ID anthropic-skills"
 
 # load_list: parse and check every file of the layer list (list_files), lowest first, into NL and the
 # arrays L_ID, L_AT, L_REQ, L_LINE, L_FILE (2.5.0: the file the layer came from), L_NSRC, L_NS and,
-# keyed "<n>.<m>", S_KIND, S_REQ, S_LINE, S_ARGS (key=value lines handed to the source).
+# keyed "<n>.<m>", S_KIND, S_REQ, S_LINE, S_ARGS (key=value lines handed to the source); 2.6.0
+# (ADR-0100) the outputs into NO and O_FILE, O_TO, O_LAYERS, O_HD, O_LINE, O_LFILE (checked when
+# they are written, never fatal).
 load_list() {
-  local out rc rec a b c d errs=0 i j at k v f off show eok
+  local out rc rec a b c d errs=0 i j at k v f off ooff show eok
   list_files
   if [ "${#LF_ABS[@]}" -eq 0 ]; then
     [ -d "$RF_ABS" ] && die 2 "no layer list in the folder $RF_ABS (from $RF_SOURCE): it holds no *.yml or *.yaml file; write one (see the component-registry Feature notes)."
     die 2 "no layer list at $RF_ABS (from $RF_SOURCE) and no *.yml or *.yaml file in $RD_ABS; write one (see the component-registry Feature notes) or set COMPONENT_REGISTRY_FILE to its path relative to $ROOT."
   fi
+  NO=0; O_FILE=() O_TO=() O_LAYERS=() O_HD=() O_LINE=() O_LFILE=()
   NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_FILE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=() S_FMT=()
   for ((f = 0; f < ${#LF_ABS[@]}; f++)); do
-    show="${LF_SHOW[f]}" off="$NL" eok=1
+    show="${LF_SHOW[f]}" off="$NL" ooff="$NO" eok=1
     # the registryFile itself keeps its rule (a layers: list); a drop-in may be empty
     [ "${LF_ABS[f]}" = "$RF_ABS" ] && eok=0
     out="$(awk -v emptyok="$eok" "$LIST_PARSER" "${LF_ABS[f]}")"; rc=$?
     while IFS=$'\t' read -r rec a b c d _; do
       [ -n "$rec" ] || continue
-      [ "$rec" = E ] || a=$((a + off))
+      case "$rec" in E) ;; O | U) a=$((a + ooff)) ;; *) a=$((a + off)) ;; esac
       case "$rec" in
         Y) NL="$a"; L_LINE[a]="$b" L_FILE[a]="$show" L_NSRC[a]=0 L_REQ[a]=false ;;
         K) case "$b" in id) L_ID[a]="$c" ;; at) L_AT[a]="$c" ;; required) L_REQ[a]="$c" ;; writable) L_WR[a]="$c" ;; heading) L_HD[a]="$c" ;; namespace) L_NS[a]="$c" L_NSL[a]="$d" ;; esac ;;
         S) L_NSRC[a]="$b"; S_LINE["$a.$b"]="$c" S_REQ["$a.$b"]=false S_ARGS["$a.$b"]='' ;;
         A) L_AL[a]+="$b=$c " L_ALL[a]="$d" ;;
+        O) NO="$a"; O_LINE[a]="$b" O_LFILE[a]="$show" O_FILE[a]='' O_TO[a]='' O_LAYERS[a]='' O_HD[a]=true ;;
+        U) case "$b" in file) O_FILE[a]="$c" ;; to) O_TO[a]="$c" ;; layers) O_LAYERS[a]="$c" ;; heading) O_HD[a]="$c" ;; esac ;;
         P) case "$c" in
              kind) S_KIND["$a.$b"]="$d" ;;
              required) S_REQ["$a.$b"]="$d" ;;
@@ -1608,6 +1670,248 @@ skills_rows() {
   [ "$cnt" -gt 0 ] || [ "${#cands[@]}" -gt 0 ] || warn "layer $id source $m (format: skills): no folder with a SKILL.md in the copy"
 }
 
+# ------------------------------------------------------------------ outputs ----
+# Outputs (2.6.0, ADR-0100): plain text files merged from the layers and written into the person's
+# home, such as a personal AGENTS.md for Copilot CLI and Claude Code. The layer list says
+#   outputs:
+#     - file: AGENTS.md                              the file's path inside each layer copy
+#       to: $COPILOT_HOME/copilot-instructions.md    where the merged file is written
+#       layers: [company, personal]                  optional: only these layers (layer order stays)
+#       heading: false                               optional: no "## Layer <id>" line per layer
+# The file is taken from every copy of a layer that applies to the who-you-are path (its at is the
+# path or an ancestor, as for templates), lowest layer first, each under "## Layer <id>" as stacked
+# text values are (none when the layer or the output says heading: false). The built-in base layer
+# never takes part, and a namespaced layer only when layers names it. A file is text or skipped and
+# reported: a regular file (no symlink), at most 256 KiB, no NUL byte, valid UTF-8.
+# to starts with ~/ or $NAME/ (${NAME}/) for HOME, COPILOT_HOME, CLAUDE_CONFIG_DIR, XDG_*_HOME or
+# COMPONENT_REGISTRY_OUTPUT_<X> from the environment; the rest is literal segments of letters,
+# digits, . _ -, none starting with . or - (no .., no hidden folder such as ~/.ssh). Anything else,
+# or the variable unset, skips the output, said.
+# Ownership: outputs.tsv in the state folder records each file written (target, sha256, spec,
+# time). The registry writes a target that is not there, or that it wrote and nobody changed since
+# (the sha256 still matches); a file of the same bytes is adopted. Anything else is the person's
+# own and is left, said. A file the registry wrote that no layer (or no output) gives any more is
+# removed when unchanged, and left (and no longer the registry's) when edited. Written atomically
+# (a temporary file in the same folder, then a rename), owner-only. Only a resolve for the
+# who-you-are setting's path (/ when COMPONENT_REGISTRY_WHOAMI is not set) writes them, so an agent
+# with its own registry-path never changes the person's home files.
+OUT_MAX=262144
+out_root_ok() {
+  case "$1" in
+    HOME | COPILOT_HOME | CLAUDE_CONFIG_DIR) return 0 ;;
+    *) [[ "$1" =~ ^XDG_[A-Z]+_HOME$ || "$1" =~ ^COMPONENT_REGISTRY_OUTPUT_[A-Z0-9_]+$ ]] ;;
+  esac
+}
+# out_target <to>: OT, the absolute target, or OT_WHY, why it is refused
+out_target() {
+  local to="$1" name rest root seg
+  local -a segs
+  OT='' OT_WHY=''
+  if [[ "$to" =~ ^\$\{([A-Za-z_][A-Za-z0-9_]*)\}/(.*)$ || "$to" =~ ^\$([A-Za-z_][A-Za-z0-9_]*)/(.*)$ ]]; then
+    name="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[2]}"
+  elif [[ "$to" == \~/* ]]; then name=HOME rest="${to#\~/}"
+  else
+    OT_WHY="to '$to' must start with ~/ or \$NAME/ (HOME, COPILOT_HOME, CLAUDE_CONFIG_DIR, XDG_*_HOME, COMPONENT_REGISTRY_OUTPUT_*)"; return 1
+  fi
+  out_root_ok "$name" || { OT_WHY="to '$to': \$$name is not a root an output may use (HOME, COPILOT_HOME, CLAUDE_CONFIG_DIR, XDG_*_HOME, COMPONENT_REGISTRY_OUTPUT_*)"; return 1; }
+  root="${!name:-}"
+  [ -n "$root" ] || { OT_WHY="to '$to': \$$name is not set"; return 1; }
+  root="${root%/}"
+  if [[ "$root" != /?* || "$root/" == */../* || "$root/" == */./* ]]; then OT_WHY="to '$to': \$$name ('${!name}') is not an absolute folder"; return 1; fi
+  [ -n "$rest" ] || { OT_WHY="to '$to' names no file below \$$name"; return 1; }
+  IFS=/ read -r -a segs <<< "$rest"
+  [[ "$rest" != */ && "$rest" != *//* ]] || { OT_WHY="to '$to' has an empty segment"; return 1; }
+  for seg in "${segs[@]}"; do
+    [[ "$seg" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { OT_WHY="to '$to': '$seg' is refused (below the root, segments of letters, digits, . _ - that start with neither . nor -: no .., no hidden folder such as ~/.ssh)"; return 1; }
+  done
+  OT="$root/$rest"
+}
+# out_text_why <file>: OTW, why the file is not a text file the registry takes, else ""
+out_text_why() {
+  local f="$1" size
+  OTW=''
+  if [ -L "$f" ]; then OTW="a symlink is not read; put the file itself in the layer"; return; fi
+  [ -f "$f" ] || { OTW="not a regular file"; return; }
+  [ -r "$f" ] || { OTW="not readable"; return; }
+  size="$(wc -c < "$f")"
+  [ "$size" -le "$OUT_MAX" ] || { OTW="larger than 256 KiB ($size bytes)"; return; }
+  [ "$(LC_ALL=C tr -d '\000' < "$f" | wc -c)" -eq "$size" ] || { OTW="holds a NUL byte: not a text file"; return; }
+  if command -v iconv >/dev/null 2>&1; then
+    iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || OTW="not valid UTF-8: not a text file"
+  elif LC_ALL=C.UTF-8 grep -qaxv '.*' "$f" 2>/dev/null; then OTW="not valid UTF-8: not a text file"
+  fi
+}
+out_sha() { sha256sum < "$1" | cut -c1-64; }
+
+# resolve_outputs <stage>: each output's merged text into <stage>/outputs/<k> (none when no layer
+# gives the file) and its target and state into OS_*; every layer copy holding the file into
+# <stage>/meta/output-layers.tsv. Sets OUT_SKIPPED.
+resolve_outputs() {
+  local stage="$1" k rec rank id at m ver dir ns f blk lastlay body st why x
+  OUT_SKIPPED=0
+  OS_TARGET=() OS_STATE=() OS_WHY=() OS_FROM=() OS_NOTE=()
+  [ "$NO" -gt 0 ] || return 0
+  mkdir -p "$stage/outputs"
+  printf 'output\tlayer\tsource\trank\tat\tversion\tstate\twhy\n' > "$stage/meta/output-layers.tsv"
+  declare -A seen_to=()
+  for ((k = 1; k <= NO; k++)); do
+    OS_TARGET[k]='-' OS_STATE[k]=pending OS_WHY[k]='-' OS_FROM[k]='' OS_NOTE[k]=''
+    local at_line="${O_LFILE[k]}:${O_LINE[k]}"
+    if [ -z "${O_FILE[k]}" ] || [ -z "${O_TO[k]}" ]; then
+      OS_STATE[k]=skipped OS_WHY[k]="an output needs file and to"
+    elif [[ "${O_FILE[k]}" == /* || "/${O_FILE[k]}/" == */../* || "/${O_FILE[k]}/" == */./* || "${O_FILE[k]}" == */ || "${O_FILE[k]}" == *//* ]] || ! [[ "${O_FILE[k]}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+      OS_STATE[k]=skipped OS_WHY[k]="file '${O_FILE[k]}' is not a relative path inside a layer copy (letters, digits, . _ - and /; no . or .. segment)"
+    elif [ "${O_HD[k]}" != true ] && [ "${O_HD[k]}" != false ]; then
+      OS_STATE[k]=skipped OS_WHY[k]="heading is true or false"
+    elif ! out_target "${O_TO[k]}"; then
+      OS_STATE[k]=skipped OS_WHY[k]="$OT_WHY"
+    elif [ -n "${seen_to[$OT]:-}" ]; then
+      OS_TARGET[k]="$OT" OS_STATE[k]=skipped OS_WHY[k]="$OT is already written by output ${seen_to[$OT]}; one file has one output"
+    else
+      OS_TARGET[k]="$OT"; seen_to[$OT]="$k (${O_FILE[k]}, $at_line)"
+    fi
+    if [ "${OS_STATE[k]}" = skipped ]; then
+      OUT_SKIPPED=$((OUT_SKIPPED + 1)); warn "skipped output $at_line (${O_FILE[k]:--} -> ${O_TO[k]:--}): ${OS_WHY[k]}"; continue
+    fi
+    for x in ${O_LAYERS[k]}; do
+      local known=0
+      for ((m = 1; m <= NL; m++)); do [ "${L_ID[m]}" = "$x" ] && known=1; done
+      [ "$known" = 1 ] || { OS_NOTE[k]+="layers names $x, no layer of the list; "; warn "output $at_line: layers names $x, which is no layer of the list"; }
+    done
+    body='' lastlay=''
+    for rec in "${TSRC[@]+"${TSRC[@]}"}"; do
+      IFS=$'\t' read -r rank id at m ver dir ns <<< "$rec"
+      [ "$rank" != 0 ] || continue
+      f="$dir/${O_FILE[k]}"
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      st=used why='-'
+      if [ -n "${O_LAYERS[k]}" ]; then
+        [[ " ${O_LAYERS[k]} " == *" $id "* ]] || { st=not-listed why="the output's layers does not name it"; }
+      elif [ "$ns" != - ]; then st=namespaced why="a namespaced layer ($ns) gives an output only when its layers names the layer"
+      fi
+      if [ "$st" = used ] && ! tpl_applies "$at"; then st=not-applying why="the layer is at $at, not $WHOAMI or an ancestor of it"; fi
+      if [ "$st" = used ]; then
+        out_text_why "$f"
+        if [ -n "$OTW" ]; then
+          st=skipped why="$OTW"; OUT_SKIPPED=$((OUT_SKIPPED + 1))
+          warn "output ${O_FILE[k]}: skipped the file of layer $id source $m: $OTW"
+        else
+          blk="$(cat "$f")"
+          if [ -z "$blk" ]; then st=empty why="the file is empty"
+          else
+            [ -z "$body" ] || body+=$'\n\n'
+            if [ "${O_HD[k]}" = true ] && [ "$id" != "$lastlay" ] && [ "${L_HD[rank]:-true}" != false ]; then body+="## Layer $id"$'\n\n'; fi
+            body+="$blk"; lastlay="$id"
+            [[ " ${OS_FROM[k]} " == *" $id "* ]] || OS_FROM[k]+="${OS_FROM[k]:+ }$id"
+          fi
+        fi
+      fi
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$k" "$id" "$m" "$rank" "$at" "$ver" "$st" "$why" >> "$stage/meta/output-layers.tsv"
+    done
+    if [ -n "$body" ]; then printf '%s\n' "$body" > "$stage/outputs/$k"; fi
+  done
+}
+
+# out_place <k> <stage> <target>: write the merged text of output k to its target when the registry
+# may: OS_STATE and OS_WHY say what happened; OWN (the records) is updated
+out_place() {
+  local k="$1" src="$2/outputs/$1" t="$3" new cur rec
+  rec="${OWN[$t]:-}"
+  if [ ! -f "$src" ]; then
+    if [ ! -e "$t" ] && [ ! -L "$t" ]; then OS_STATE[k]=none OS_WHY[k]="no layer gives ${O_FILE[k]}; nothing to write"; unset 'OWN[$t]'
+    elif [ -n "$rec" ] && [ -f "$t" ] && [ ! -L "$t" ] && [ "$(out_sha "$t")" = "${rec%%$'\t'*}" ]; then
+      if rm -f "$t"; then OS_STATE[k]=removed OS_WHY[k]="no layer gives ${O_FILE[k]} any more; the file the registry wrote was removed"; unset 'OWN[$t]'
+      else OS_STATE[k]=left OS_WHY[k]="could not remove $t"; fi
+    elif [ -n "$rec" ]; then OS_STATE[k]=left OS_WHY[k]="no layer gives ${O_FILE[k]} any more, but the file was edited since the registry wrote it: left, and it is yours now"; unset 'OWN[$t]'
+    else OS_STATE[k]=none OS_WHY[k]="no layer gives ${O_FILE[k]}; $t is not the registry's and is left"
+    fi
+    return 0
+  fi
+  new="$(out_sha "$src")"
+  if [ -L "$t" ] || { [ -e "$t" ] && [ ! -f "$t" ]; }; then
+    OS_STATE[k]=left OS_WHY[k]="$t is not a regular file (a symlink or a folder); never replaced"; return 0
+  fi
+  if [ -e "$t" ]; then
+    cur="$(out_sha "$t")"
+    if [ "$cur" = "$new" ]; then
+      OS_STATE[k]=unchanged OS_WHY[k]="already holds the merged text$([ -n "$rec" ] || echo '; the same bytes, so the registry takes it as its own')"
+      OWN[$t]="$new"$'\t'"${O_FILE[k]} -> ${O_TO[k]}"$'\t'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"; return 0
+    fi
+    if [ -z "$rec" ]; then OS_STATE[k]=left OS_WHY[k]="$t exists and the registry did not write it; a person's own file is never replaced (remove it, or point to: elsewhere)"; return 0; fi
+    if [ "$cur" != "${rec%%$'\t'*}" ]; then OS_STATE[k]=left OS_WHY[k]="$t was edited since the registry wrote it; left as it is (remove it to have the registry write it again)"; return 0; fi
+  fi
+  local d="${t%/*}" tmp
+  tmp="$d/.${t##*/}.dcf-registry.$$"
+  if mkdir -p "$d" && cp "$src" "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$t"; then
+    if [ -n "$rec" ]; then OS_STATE[k]=updated; else OS_STATE[k]=written; fi
+    OS_WHY[k]="from ${OS_FROM[k]}"
+    OWN[$t]="$new"$'\t'"${O_FILE[k]} -> ${O_TO[k]}"$'\t'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  else
+    rm -f "$tmp"; OS_STATE[k]=left OS_WHY[k]="could not write $t"
+  fi
+}
+
+# write_outputs <stage> <writer path>: place every output (only when WHOAMI is the writer path),
+# drop the files of outputs gone, keep outputs.tsv, and write <stage>/meta/outputs.tsv
+write_outputs() {
+  local stage="$1" wp="$2" k t sha spec rest f="$STATE_DIR/outputs.tsv" nw=0 nl=0
+  declare -gA OWN=()
+  declare -A want=() placed=()
+  if [ "$WHOAMI" = "$wp" ]; then
+    if [ -f "$f" ]; then
+      while IFS=$'\t' read -r t sha spec rest; do [ -n "$t" ] && OWN[$t]="$sha"$'\t'"$spec"$'\t'"$rest"; done < "$f"
+    fi
+    for ((k = 1; k <= NO; k++)); do
+      spec="${O_FILE[k]} -> ${O_TO[k]}"
+      if [ "${OS_STATE[k]}" = skipped ]; then want[$spec]="${want[$spec]:-?}"; continue; fi
+      want[$spec]="${OS_TARGET[k]}"; placed[${OS_TARGET[k]}]=1
+      out_place "$k" "$stage" "${OS_TARGET[k]}"
+      case "${OS_STATE[k]}" in
+        written | updated | removed) nw=$((nw + 1)); say "output ${O_FILE[k]}: ${OS_STATE[k]} ${OS_TARGET[k]}${OS_FROM[k]:+ (from ${OS_FROM[k]})}" ;;
+        left) nl=$((nl + 1)); warn "output ${O_FILE[k]}: left ${OS_TARGET[k]}: ${OS_WHY[k]}" ;;
+      esac
+    done
+    # the files of outputs no longer in the list (or now pointing elsewhere)
+    for t in "${!OWN[@]}"; do
+      [ -z "${placed[$t]:-}" ] || continue
+      spec="${OWN[$t]#*$'\t'}"; spec="${spec%%$'\t'*}"
+      [ "${want[$spec]:-}" != '?' ] || continue
+      if [ -f "$t" ] && [ ! -L "$t" ] && [ "$(out_sha "$t")" = "${OWN[$t]%%$'\t'*}" ]; then
+        rm -f "$t" && say "output: removed $t, which the registry wrote and no output writes any more"
+      elif [ -e "$t" ] || [ -L "$t" ]; then
+        warn "output: left $t: no output writes it any more, and it was edited since the registry wrote it; it is yours now"
+      fi
+      unset 'OWN[$t]'
+    done
+    if [ "${#OWN[@]}" -gt 0 ] || [ -f "$f" ]; then
+      for t in "${!OWN[@]}"; do printf '%s\t%s\n' "$t" "${OWN[$t]}"; done | LC_ALL=C sort > "$f.new.$$" && mv -f "$f.new.$$" "$f"
+    fi
+  else
+    for ((k = 1; k <= NO; k++)); do
+      [ "${OS_STATE[k]}" = skipped ] || OS_STATE[k]=not-written OS_WHY[k]="outputs are written by a resolve for $wp (${OUT_WP_SRC}); this one is for $WHOAMI"
+    done
+  fi
+  [ "$NO" -gt 0 ] || return 0
+  printf '%s\t%s\n' "$wp" "$OUT_WP_SRC" > "$stage/meta/outputs-writer"
+  printf 'output\tfile\tto\ttarget\theading\tlayers\tlisted\tstate\twhy\tfrom\n' > "$stage/meta/outputs.tsv"
+  for ((k = 1; k <= NO; k++)); do
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$k" "${O_FILE[k]:--}" "${O_TO[k]:--}" "${OS_TARGET[k]}" "${O_HD[k]}" "${O_LAYERS[k]:--}" \
+      "${O_LFILE[k]}:${O_LINE[k]}" "${OS_STATE[k]}" "${OS_NOTE[k]}${OS_WHY[k]}" "${OS_FROM[k]:--}" >> "$stage/meta/outputs.tsv"
+  done
+  say "outputs: $NO in the list, $nw file(s) written or removed, $nl left as they were, $OUT_SKIPPED skipped (dcf-registry explain outputs says why)"
+}
+
+# out_writer_path: OUT_WP, the path whose resolve writes the outputs (the who-you-are setting, else
+# /), and OUT_WP_SRC, where it comes from
+out_writer_path() {
+  local s
+  s="$(setting COMPONENT_REGISTRY_WHOAMI)"
+  if [ -n "$s" ]; then OUT_WP="${s%%$'\t'*}" OUT_WP_SRC="COMPONENT_REGISTRY_WHOAMI from ${s#*$'\t'}"
+  else OUT_WP=/ OUT_WP_SRC="COMPONENT_REGISTRY_WHOAMI is not set"
+  fi
+  OUT_WP="${OUT_WP%/}"; [ -n "$OUT_WP" ] || OUT_WP=/
+}
+
 # --------------------------------------------------------------------- verbs ----
 cmd_resolve() {
   local as='' n m k kind dir v rc failed=0 stamp stage keep id f line c layer loc key why st out
@@ -1752,6 +2056,11 @@ cmd_resolve() {
   # 1.11.0 (ADR-0077): the template components, kept in the view with their provenance
   resolve_templates "$stage"
   nskip=$((nskip + TPL_SKIPPED))
+  # 2.6.0 (ADR-0100): the text file outputs, merged and (for the person's own path) written
+  resolve_outputs "$stage"
+  nskip=$((nskip + OUT_SKIPPED))
+  out_writer_path
+  write_outputs "$stage" "$OUT_WP"
 
   # Swap in: `view` is a symlink replaced in one rename, so a reader sees the old or the new.
   ln -s "views/$stamp" "$STATE_DIR/view.new.$$"
@@ -1913,6 +2222,28 @@ explain_templates() {
   return 0
 }
 
+# explain_outputs <who> (2.6.0, ADR-0100): read-only. Each output of the list: its file and target,
+# what the last resolve did with it and why, and every layer copy holding the file.
+explain_outputs() {
+  local who="$1" k f to t hd ly lf st why from ok o lay src rk at vr lst lwhy s wp='' wsrc=''
+  [ ! -f "$VIEW/meta/outputs-writer" ] || IFS=$'\t' read -r wp wsrc < "$VIEW/meta/outputs-writer"
+  printf 'Outputs (ADR-0100), resolved for %s at %s%s.\n' "$who" "$(cat "$VIEW/resolved")" "${wp:+; written by a resolve for $wp ($wsrc)}"
+  if [ ! -f "$VIEW/meta/outputs.tsv" ]; then echo "  none (the layer list has no outputs:, or the view was resolved before component-registry 2.6.0)"; return 0; fi
+  while IFS=$'\t' read -r k f to t hd ly lf st why from; do
+    printf '%s -> %s\n  target: %s  (%s%s%s)\n  %s: %s\n' "$f" "$to" "$t" "$lf" "$([ "$hd" = false ] && echo ', heading: false')" "$([ "$ly" != - ] && echo ", layers: $ly")" "$st" "$why"
+    [ "$from" = - ] || [[ "$why" == *"from $from" ]] || printf '  from: %s\n' "$from"
+    ok=0
+    while IFS=$'\t' read -r o lay src rk at vr lst lwhy; do
+      [ "$o" = "$k" ] || continue
+      ok=1
+      printf -v s '    %-13s %s@%s source %s (at %s)%s' "$lst" "$lay" "$vr" "$src" "$at" "$([ "$lwhy" != - ] && echo "  ($lwhy)")"
+      pline "$([ "$lst" != used ] && [ "$EX_COLOUR" -eq 1 ] && echo '2;9')" "$s"
+    done < <(tail -n +2 "$VIEW/meta/output-layers.tsv" 2>/dev/null)
+    [ "$ok" = 1 ] || echo "    no layer copy holds $f"
+  done < <(tail -n +2 "$VIEW/meta/outputs.tsv")
+  return 0
+}
+
 # render <vendor> <folder> [--as <path>] (1.11.0, ADR-0077): what a hand-over to that vendor's CLI
 # would get, rendered into a new folder, read-only for the view; to preview a template.
 cmd_render() {
@@ -1974,6 +2305,7 @@ cmd_explain() {
     fi
   fi
   case "${path#/}" in templates | templates/*) explain_templates "$path" "$who"; return $? ;; esac
+  case "${path#/}" in outputs | outputs/) explain_outputs "$who"; return $? ;; esac
   normalise "$path"
   [ -n "$NP_COMP" ] || die 2 "'$path' names no component (a path with a ${KINDS// /, } segment, like skills/diagrams)"
   if [ "$uses" -eq 1 ]; then
