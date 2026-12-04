@@ -8,9 +8,10 @@ metadata:
 # archify artifact
 
 An archify page is about 940 KB, but about 880 KB of it is the same in every diagram: the viewer
-script, stylesheet, fonts, licence notice, translations and a short theme script. This skill
-splits those shared parts out once per archify version, reviews them once, and gives each new
-page a small part of its own that loads them.
+script, stylesheet, fonts, licence notice and a short theme script. This skill splits those
+shared parts out once per archify version, reviews them once, and gives each new page a small
+part of its own that loads them. For an explainer it also patches archify's script, so each
+diagram's interactive window works inside an artifact.
 
 Never host the result yourself: no GitHub Pages, gists, or own site.
 
@@ -37,11 +38,12 @@ Never host the result yourself: no GitHub Pages, gists, or own site.
 
 `node <this skill>/scripts/archify-artifact.mjs <command>`. Commands: `install`, `paths`,
 `build`, `split`, `wrap`, `scan`, `record`, `check`, `assemble`. Each prints JSON; run it with
-no command for usage. Needs Node 18 or later, `git`, and `fold`/`cmp` for `wrap`.
+no command for usage. `split` applies `scripts/patch-explainer.mjs`. Needs Node 18 or later,
+`git`, and `fold`/`cmp` for `wrap`.
 
 ## Rules
 
 - Never publish a file that the Claude publishing it has not read in full.
 - Never put secrets, personal data or client names into a page.
-- The pinned archify version and its `REVIEWED.md` live in one folder. A new version means a new
-  folder and a new review.
+- The pinned archify version, its `REVIEWED.md` and the explainer.js patch live in one folder.
+  A new version means a new folder, a new review and the patch applied again.

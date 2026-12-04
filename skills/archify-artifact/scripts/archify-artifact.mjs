@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { nodeCheck, patchExplainer } from './patch-explainer.mjs';
 
 // Keep in step with the archify layer in the stockroom's .devcontainer/registry.yml.
 export const ARCHIFY = Object.freeze({
@@ -23,11 +24,15 @@ export const ARCHIFY = Object.freeze({
 const JSON_IDS = Object.freeze({ notices: 'archify-software-notices', i18n: 'archify-i18n-data' });
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..800&display=swap';
 const REVIEWED = 'REVIEWED.md';
+const PATCH = 'explainer-js.patch';
 const WRAP = 1000;
+// A bare <style> under this size that is not one of the known blocks stays inline, hashed.
+const SMALL_STYLE = 16 * 1024;
 
 export const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 const bytes = (text) => Buffer.byteLength(text, 'utf8');
 const summary = (text) => ({ bytes: bytes(text), sha256: sha256(text) });
+const short = (text) => sha256(text).slice(0, 12);
 
 function fail(message) {
   const error = new Error(message);
@@ -35,22 +40,29 @@ function fail(message) {
   throw error;
 }
 
-// Reviewed blocks and the files they are split into. theme.js is reviewed but never published: the
-// theme script stays inline in every page. Fonts are dropped, so they have a hash and no file.
+// Reviewed blocks and their files. Blocks: theme (inline theme script), fonts (dropped), css and
+// js (the viewer), notices, style:<hash> (a small inline style), explainer-style:<hash> (an
+// explainer stylesheet) and explainer-js (archify's explainer script; its file is the patched
+// one). theme.js, style-*.css and the patch are reviewed but never published.
 const numbered = (names, stem, ext) => names
   .filter((n) => new RegExp(`^${stem}-\\d+\\.${ext}$`).test(n))
   .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
-const FILES = {
-  theme: () => ['theme.js'],
-  js: () => ['viewer-1.js', 'viewer-2.js'],
-  css: (names) => numbered(names, 'viewer', 'css'),
-  notices: () => ['notices.json'],
-  i18n: () => ['i18n.json'],
-  'explainer-css': (names) => numbered(names, 'explainer', 'css'),
-  'explainer-js': () => ['explainer.js'],
-};
-const UNPUBLISHED = new Set(['theme.js']);
-export const filesFor = (block, names) => (FILES[block] ? FILES[block](names) : []);
+const unpublished = (f) => f === 'theme.js' || f === PATCH || /^style-[0-9a-f]+\.css$/.test(f);
+
+// The files of a block among names; hashOf(name) resolves explainer-style blocks by content.
+export function filesFor(block, names, hashOf = () => null) {
+  if (block === 'theme') return ['theme.js'];
+  if (block === 'css') return numbered(names, 'viewer', 'css');
+  if (block === 'js') return ['viewer-1.js', 'viewer-2.js'];
+  if (block === 'notices') return ['notices.json'];
+  if (block === 'explainer-js') return ['explainer.js'];
+  if (block.startsWith('style:')) return [`style-${block.slice(6)}.css`];
+  if (block.startsWith('explainer-style:')) {
+    return numbered(names, 'explainer', 'css').filter((n) => hashOf(n)?.startsWith(block.slice(16))).slice(0, 1);
+  }
+  return [];
+}
+const viewerFiles = (names) => [...filesFor('css', names), ...filesFor('js', names)];
 
 // <script> and <style> elements in document order, read as the HTML parser does: the content ends
 // at the first matching close tag.
@@ -109,8 +121,13 @@ function elementFrom(html, start, tag, name) {
 
 export const pageKind = (html) => (/<html\b[^>]*\bdata-archify-artifact="explainer"/.test(html) ? 'explainer' : 'diagram');
 
+function smallStyle(e, where) {
+  if (bytes(e.content) >= SMALL_STYLE) fail(`${where}: an unknown <style> of ${bytes(e.content)} bytes at offset ${e.start}`);
+  return { ...e, name: `style:${short(e.content)}` };
+}
+
 // The fixed blocks of an archify diagram page: theme script, fonts, viewer CSS, the two JSON
-// blocks, the viewer script and the feedback footer (optional). Offsets index into html.
+// blocks, small inline styles, the viewer script and the feedback footer (optional).
 export function findBlocks(html) {
   const generator = html.match(/<meta name="generator" content="archify ([^"]+)">/);
   if (!generator) fail('not an archify diagram page: no <meta name="generator" content="archify ...">');
@@ -118,27 +135,26 @@ export function findBlocks(html) {
   const fonts = byId(els, 'archify-fonts', 'fonts');
   const theme = els.find((e) => e.tag === 'script' && e.attrs === '');
   if (!theme || theme.start > fonts.start) fail('theme: no bare <script> before the fonts block');
-  const css = els.find((e) => e.tag === 'style' && e.attrs === '' && e.start > fonts.end);
-  if (!css) fail('css: no <style> after the fonts block');
+  const bare = els.filter((e) => e.tag === 'style' && e.attrs === '' && e.start > fonts.end);
+  if (!bare.length) fail('css: no <style> after the fonts block');
   const js = lastScript(html, els);
-  if (js.start < css.end) fail('js: the viewer script comes before the stylesheet');
+  if (js.start < bare[0].end) fail('js: the viewer script comes before the stylesheet');
   const at = uniqueOutside(html.slice(0, js.start), els, '<footer class="page-feedback', 'footer');
   return {
     kind: 'diagram', version: generator[1],
-    theme: { ...theme, name: 'theme' }, fonts, css: { ...css, name: 'css' },
+    theme: { ...theme, name: 'theme' }, fonts, css: { ...bare[0], name: 'css' },
+    styles: bare.slice(1).map((e) => smallStyle(e, 'diagram page')),
     notices: byId(els, JSON_IDS.notices, 'notices'), i18n: byId(els, JSON_IDS.i18n, 'i18n'), js,
     footer: at < 0 ? null : elementFrom(html, at, 'footer', 'footer'),
   };
 }
 
-// An explainer page: its own stylesheet and script, the notices, the colophon parts that carry the
-// archify author's email or ask for a star, and each diagram page stored gzipped in the prepared JSON.
+// An explainer page: its stylesheets, its script, the notices, the colophon parts that carry the
+// archify author's email or ask for a star, and each diagram page stored gzipped in the prepared
+// JSON. A <style> scoped to one of its diagrams (.preview-<id>) is page content and stays inline.
 export function findExplainer(html) {
   if (pageKind(html) !== 'explainer') fail('not an archify explainer page');
   const els = rawElements(html);
-  const headEnd = html.indexOf('</head>');
-  const css = els.find((e) => e.tag === 'style' && e.attrs === '' && e.start < headEnd);
-  if (!css) fail('explainer-css: no <style> in <head>');
   const js = lastScript(html, els);
   const prepared = byId(els, 'archify-explainer-prepared', 'prepared');
   const find = (needle, tag, name) => {
@@ -159,9 +175,19 @@ export function findExplainer(html) {
     const start = prepared.contentStart + raw[i].index;
     return { id, start, end: start + raw[i][0].length, html: child, blocks: findBlocks(child) };
   });
+  const scoped = (e) => Object.keys(diagrams).some((id) => e.content.includes(`.preview-${id}`));
+  const sheets = [];
+  const styles = [];
+  const previews = [];
+  for (const e of els.filter((x) => x.tag === 'style' && x.attrs === '')) {
+    if (scoped(e)) previews.push(e);
+    else if (bytes(e.content) < SMALL_STYLE) styles.push(smallStyle(e, 'explainer'));
+    else sheets.push({ ...e, name: `explainer-style:${short(e.content)}` });
+  }
+  if (!sheets.length) fail('explainer-style: no explainer stylesheet');
   return {
     kind: 'explainer', version: children[0]?.blocks.version ?? null,
-    css: { ...css, name: 'explainer-css' }, js: { ...js, name: 'explainer-js' },
+    sheets, styles, previews, js: { ...js, name: 'explainer-js' },
     notices: byId(els, JSON_IDS.notices, 'notices'), prepared, children,
     star: find('<span class="colophon-star-wrap">', 'span', 'star prompt'),
     feedback: find('<div class="colophon-feedback">', 'div', 'feedback menu'),
@@ -244,85 +270,92 @@ function checkJson(block) {
   }
 }
 
-function splitDiagram(b) {
-  checkJson(b.notices);
-  checkJson(b.i18n);
-  const files = { 'theme.js': b.theme.content };
-  splitScript(b.js.content).forEach((t, i) => (files[`viewer-${i + 1}.js`] = t));
-  splitStylesheet(b.css.content).forEach((t, i) => (files[`viewer-${i + 1}.css`] = t));
-  files['notices.json'] = b.notices.content;
-  files['i18n.json'] = b.i18n.content;
-  const blocks = {};
-  for (const name of ['theme', 'fonts', 'css', 'notices', 'i18n', 'js']) blocks[name] = summary(b[name].content);
-  return { files, blocks };
+function noCloseTags(files) {
+  for (const [name, text] of Object.entries(files)) {
+    if (/^viewer-\d+\.(?:css|js)$/.test(name) && /<\/(?:script|style)/i.test(text)) fail(`${name}: contains </script or </style, so it cannot be put inline`);
+  }
 }
 
-// File name -> content for every shared part of one page, plus the hash of each block. An
-// explainer's diagram pages are unzipped; the first one supplies the viewer parts.
-export function splitPage(html) {
+function splitDiagram(b, out) {
+  checkJson(b.notices);
+  checkJson(b.i18n);
+  const add = (block, entries) => {
+    out.blocks[block] = summary(b[block]?.content ?? entries.map(([, t]) => t).join(''));
+    out.fileOf[block] = entries.map(([f]) => f);
+    for (const [f, t] of entries) out.files[f] = t;
+  };
+  add('theme', [['theme.js', b.theme.content]]);
+  out.blocks.fonts = summary(b.fonts.content);
+  out.fileOf.fonts = [];
+  add('css', splitStylesheet(b.css.content).map((t, i) => [`viewer-${i + 1}.css`, t]));
+  add('js', splitScript(b.js.content).map((t, i) => [`viewer-${i + 1}.js`, t]));
+  add('notices', [['notices.json', b.notices.content]]);
+  for (const s of b.styles) {
+    out.blocks[s.name] = summary(s.content);
+    out.fileOf[s.name] = [`style-${s.name.slice(6)}.css`];
+    out.files[out.fileOf[s.name][0]] = s.content;
+  }
+  noCloseTags(out.files);
+}
+
+// File name -> content for every shared part of one page, the hash of each block and the files of
+// each block. An explainer's diagram pages are unzipped; each brings its viewer parts and styles.
+// existing maps explainer-<n>.css files already on disk to their hash, so a stylesheet keeps its name.
+export function splitPage(html, { existing = {} } = {}) {
+  const out = { files: {}, blocks: {}, fileOf: {}, patch: null };
   if (pageKind(html) === 'diagram') {
     const b = findBlocks(html);
-    return { kind: 'diagram', version: b.version, ...splitDiagram(b) };
+    splitDiagram(b, out);
+    return { kind: 'diagram', version: b.version, ...out };
   }
   const e = findExplainer(html);
-  const out = e.children.length ? splitDiagram(e.children[0].blocks) : { files: {}, blocks: {} };
+  for (const c of e.children) {
+    const one = { files: {}, blocks: {}, fileOf: {} };
+    splitDiagram(c.blocks, one);
+    for (const [block, entry] of Object.entries(one.blocks)) {
+      if (out.blocks[block] && out.blocks[block].sha256 !== entry.sha256) fail(`${block}: the diagrams of this explainer carry different ${block} blocks`);
+    }
+    Object.assign(out.files, one.files);
+    Object.assign(out.blocks, one.blocks);
+    Object.assign(out.fileOf, one.fileOf);
+  }
   checkJson(e.notices);
   if (out.blocks.notices && out.blocks.notices.sha256 !== sha256(e.notices.content)) fail('notices: the explainer and its diagram carry different notices');
+  out.blocks.notices ||= summary(e.notices.content);
+  out.fileOf.notices ||= ['notices.json'];
+  out.files['notices.json'] ||= e.notices.content;
+  for (const s of e.styles) {
+    out.blocks[s.name] = summary(s.content);
+    out.fileOf[s.name] = [`style-${s.name.slice(6)}.css`];
+    out.files[out.fileOf[s.name][0]] = s.content;
+  }
+  let next = Math.max(0, ...Object.keys(existing).map((n) => Number(n.match(/\d+/)[0])));
+  for (const s of e.sheets) {
+    const sha = sha256(s.content);
+    const name = Object.keys(existing).find((n) => existing[n] === sha) ?? `explainer-${++next}.css`;
+    existing = { ...existing, [name]: sha };
+    out.blocks[s.name] = summary(s.content);
+    out.fileOf[s.name] = [name];
+    out.files[name] = s.content;
+  }
   if (!parses(e.js.content)) fail('explainer-js: does not compile');
-  splitStylesheet(e.css.content, 2).forEach((t, i) => (out.files[`explainer-${i + 1}.css`] = t));
-  out.files['explainer.js'] = e.js.content;
-  out.blocks['explainer-css'] = summary(e.css.content);
+  const patched = patchExplainer(e.js.content, viewerFiles(Object.keys(out.files)));
   out.blocks['explainer-js'] = summary(e.js.content);
+  out.fileOf['explainer-js'] = ['explainer.js'];
+  out.files['explainer.js'] = patched.code;
+  out.patch = patched.diff;
   return { kind: 'explainer', version: e.version, ...out };
 }
 
 const link = (f) => `<link rel="stylesheet" href="${f}">`;
 const scriptSrc = (f) => `<script src="${f}"></script>`;
-// JSON inside <script type="application/json">, escaped the way archify writes it.
-export const jsonForScript = (value) => JSON.stringify(value)
-  .replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+// A diagram page as a JSON string inside <script type="application/json">: </ is written <\/ and
+// <!-- as \u003c!--, so the text can neither close the element nor switch the parser's state.
+export const jsonHtml = (html) => JSON.stringify(html).replaceAll('</', '<\\/').replaceAll('<!--', '\\u003c!--');
 
-const loaderScript = `<script>
-    // archify-artifact loader: the reviewed viewer files sit next to this page. Add the two JSON
-    // blocks with their original ids, then run viewer-1.js and, once it has loaded, viewer-2.js.
-    (function () {
-      var here = document.currentScript;
-      function fail(what) {
-        var p = document.createElement('p');
-        p.setAttribute('role', 'alert');
-        p.textContent = 'The diagram viewer could not load (' + what + ').';
-        here.parentNode.insertBefore(p, here);
-      }
-      function data(file, id) {
-        return fetch(file).then(function (response) {
-          if (!response.ok) throw new Error(file);
-          return response.text();
-        }).then(function (text) {
-          var node = document.createElement('script');
-          node.type = 'application/json';
-          node.id = id;
-          node.textContent = text;
-          here.parentNode.insertBefore(node, here);
-        });
-      }
-      function load(src, next) {
-        var node = document.createElement('script');
-        node.src = src;
-        node.onload = next || null;
-        node.onerror = function () { fail(src); };
-        here.parentNode.insertBefore(node, here);
-      }
-      Promise.all([
-        data('notices.json', '${JSON_IDS.notices}'),
-        data('i18n.json', '${JSON_IDS.i18n}')
-      ]).then(function () {
-        load('viewer-1.js', function () { load('viewer-2.js'); });
-      }).catch(function (error) { fail(error.message); });
-    })();
-  </script>`;
-
-const credit = '<footer class="archify-artifact-credit no-print" style="margin:16px;text-align:center;font:12px system-ui,sans-serif;opacity:.7">'
-  + 'Made with <a href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer">Archify</a>, Apache-2.0.</footer>';
+const credit = (notices) => '<footer class="archify-artifact-credit no-print" style="margin:16px;text-align:center;font:12px system-ui,sans-serif;opacity:.7">'
+  + 'Made with <a href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer">Archify</a>, Apache-2.0'
+  + `${notices ? ' (<a href="notices.json" target="_blank" rel="noopener">notices</a>)' : ''}.</footer>`;
 
 function applyEdits(html, edits) {
   const sorted = [...edits].sort((x, y) => y[0].start - x[0].start);
@@ -334,17 +367,16 @@ function applyEdits(html, edits) {
   return out;
 }
 
-function noEmail(out) {
+export function noEmail(out) {
   const email = out.match(/mailto:|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/);
   if (email) fail(`assembled page still contains an email address or mailto: link near "${out.slice(email.index - 40, email.index + 40)}"`);
   return out;
 }
 
-// A diagram page with its shared parts replaced: fonts from Google Fonts, the CSS as links, the
-// viewer as two scripts, and the feedback footer (it carries the archify author's email) replaced
-// by a credit. With inlineJson the two JSON blocks stay and the viewer loads by plain <script src>;
-// otherwise a loader fetches notices.json and i18n.json first.
-export function assemblePage(html, { cssFiles, inlineJson = false }) {
+// A diagram page with its shared parts replaced: fonts from Google Fonts, the viewer CSS as links
+// and the viewer as two plain scripts, in order. The theme script, small styles and both JSON
+// blocks stay inline. The feedback footer (it carries the archify author's email) becomes a credit.
+export function assemblePage(html, { cssFiles }) {
   const b = typeof html === 'string' ? findBlocks(html) : html;
   const source = typeof html === 'string' ? html : html.source;
   const edits = [
@@ -353,48 +385,54 @@ export function assemblePage(html, { cssFiles, inlineJson = false }) {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="${FONT_CSS}">`],
     [b.css, cssFiles.map(link).join('\n  ')],
-    [b.js, inlineJson ? `${scriptSrc('viewer-1.js')}\n  ${scriptSrc('viewer-2.js')}` : loaderScript],
+    [b.js, `${scriptSrc('viewer-1.js')}\n  ${scriptSrc('viewer-2.js')}`],
   ];
-  if (!inlineJson) edits.push([b.notices, ''], [b.i18n, '']);
-  if (b.footer) edits.push([b.footer, credit]);
-  else edits.push([{ start: b.js.start, end: b.js.start }, `${credit}\n  `]);
+  if (b.footer) edits.push([b.footer, credit(false)]);
+  else edits.push([{ start: b.js.start, end: b.js.start }, `${credit(false)}\n  `]);
   return noEmail(applyEdits(source, edits));
 }
 
-// An explainer with its own CSS and script as files, the star prompt and feedback menu removed, a
-// credit added, and each gzipped diagram page replaced by the plain, stripped page.
-export function assembleExplainer(html, { cssFiles, explainerCssFiles }) {
+// An explainer with its stylesheets and patched script as files, the notices as notices.json, the
+// star prompt and feedback menu removed, a credit added, and each gzipped diagram page replaced by
+// the plain, stripped page. sheetFiles maps each explainer-style block to its file.
+export function assembleExplainer(html, { cssFiles, sheetFiles }) {
   const e = findExplainer(html);
   const stripped = {};
   const edits = [
-    [e.css, explainerCssFiles.map(link).join('\n')],
+    ...e.sheets.map((s) => [s, link(sheetFiles[s.name] ?? fail(`${s.name}: no reviewed file`))]),
+    [e.notices, ''],
     [e.js, scriptSrc('explainer.js')],
   ];
   for (const part of [e.star, e.feedback]) if (part) edits.push([part, '']);
   if (e.feedbackClass) edits.push([e.feedbackClass, 'class="colophon"']);
   const at = e.footerClose ?? e.js.start;
-  edits.push([{ start: at, end: at }, credit]);
+  edits.push([{ start: at, end: at }, credit(true)]);
   for (const c of e.children) {
-    stripped[c.id] = assemblePage({ ...c.blocks, source: c.html }, { cssFiles, inlineJson: true });
-    edits.push([c, `"html":${jsonForScript(stripped[c.id])}`]);
+    stripped[c.id] = assemblePage({ ...c.blocks, source: c.html }, { cssFiles });
+    edits.push([c, `"html":${jsonHtml(stripped[c.id])}`]);
   }
   const out = noEmail(applyEdits(html, edits));
-  verifyRelink(e, out, stripped);
+  verifyRelink(e, out, stripped, cssFiles);
   return out;
 }
 
-// The assembled prepared JSON must equal the original with only htmlGzip swapped for html, in place.
-export function verifyRelink(e, out, stripped) {
+// The assembled prepared JSON must equal the original with only htmlGzip swapped for html, in
+// place, and every diagram page must load exactly the viewer files the patched script puts inline.
+export function verifyRelink(e, out, stripped, cssFiles) {
   const original = JSON.parse(e.prepared.content);
-  const after = JSON.parse(rawElements(out).find((x) => x.id === 'archify-explainer-prepared').content);
+  const element = rawElements(out).find((x) => x.id === 'archify-explainer-prepared');
+  if (/<\/|<!--/.test(element.content)) fail('relink: the prepared JSON holds </ or <!--');
+  const after = JSON.parse(element.content);
   const diagrams = original.preparedDiagrams?.diagrams || {};
   for (const [id, html] of Object.entries(stripped)) {
     diagrams[id] = Object.fromEntries(Object.entries(diagrams[id]).map(([k, v]) => (k === 'htmlGzip' ? ['html', html] : [k, v])));
   }
   if (JSON.stringify(after) !== JSON.stringify(original)) fail('relink: the assembled prepared JSON differs from the original beyond the swapped diagram pages');
-  for (const html of Object.values(stripped)) {
+  for (const [id, html] of Object.entries(stripped)) {
     const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    if (srcs.join() !== 'viewer-1.js,viewer-2.js') fail('relink: a diagram page does not load viewer-1.js then viewer-2.js');
+    const sheets = [...html.matchAll(/<link rel="stylesheet" href="(viewer-[^"]+)">/g)].map((m) => m[1]);
+    if (srcs.join() !== 'viewer-1.js,viewer-2.js') fail(`relink: ${id} does not load viewer-1.js then viewer-2.js`);
+    if (sheets.join() !== cssFiles.join()) fail(`relink: ${id} does not link ${cssFiles.join(', ')}`);
   }
   return true;
 }
@@ -405,11 +443,11 @@ export function formatReviewed({ version, commit, reviews, files, blocks }) {
 
 - archify: ${version}
 - commit: ${commit}
-- result: pass. Every file read in full; none has network calls, dynamic code, document.write,
-  injected scripts or remote iframes, cookies, outside navigation, decoded-and-run code, or
-  (CSS) @import or remote url().
+- result: pass. Every file read in full; none has network calls (other than the patched
+  explainer.js fetching the viewer files), dynamic code, document.write, injected scripts or
+  remote iframes, cookies, outside navigation, decoded-and-run code, or (CSS) @import or remote url().
 
-A new archify version means a new folder and a new review.
+A new archify version means a new folder, a new review and the patch applied again.
 
 ## Reviews
 
@@ -417,7 +455,9 @@ ${reviews.map((r) => `- ${r}`).join('\n')}
 
 ## Files
 
-theme.js is the inline theme script; it is reviewed here and stays inline in every page.
+theme.js (the theme script) and style-*.css (small styles) are reviewed here and stay inline in
+every page. explainer.js is archify's explainer script with ${PATCH} applied; block:explainer-js
+is archify's original.
 
 | file | bytes | sha256 |
 |---|---:|---|
@@ -449,69 +489,83 @@ export function parseReviewed(text) {
 }
 
 const readIf = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
-
-// Do the files in dir rejoin to this block? Returns a problem or null.
-function rejoinProblem(dir, block, expected) {
+const dirState = (dir) => {
   const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const files = filesFor(block, names);
-  if (!files.length || files.some((f) => !names.includes(f))) return `${block}: files missing in ${dir}`;
+  const cache = {};
+  const hashOf = (n) => (cache[n] ??= names.includes(n) ? sha256(fs.readFileSync(path.join(dir, n), 'utf8')) : null);
+  return { names, hashOf };
+};
+
+// Do the files in dir rejoin to this block? explainer.js must be the patch of the block. Returns a
+// problem or null.
+function rejoinProblem(dir, need) {
+  if (need.block === 'fonts') return null;
+  const { names, hashOf } = dirState(dir);
+  const files = filesFor(need.block, names, hashOf);
+  if (!files.length || files.some((f) => !names.includes(f))) return `${need.block}: files missing in ${dir}`;
   const joined = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
-  return sha256(joined) === expected.sha256 ? null : `${block}: ${files.join(' + ')} do not rejoin to this page's block`;
+  if (need.block === 'explainer-js') {
+    return joined === patchExplainer(need.content, viewerFiles(names)).code ? null : 'explainer-js: explainer.js is not the patch of this page\'s script';
+  }
+  return sha256(joined) === need.sha256 ? null : `${need.block}: ${files.join(' + ')} do not rejoin to this page's block`;
 }
 
-// The blocks a page reuses from the reviewed folder, with the hash each must have. JSON blocks
-// count only when they are stripped (loader mode); inline JSON is read with the page.
-export function requiredBlocks(html, { inlineJson = false } = {}) {
-  const fromDiagram = (b, where, inline) => {
-    const names = ['theme', 'fonts', 'css', 'js', ...(inline ? [] : ['notices', 'i18n'])];
-    return names.map((block) => ({ where, block, ...summary(b[block].content) }));
-  };
+const need = (where, e, block = e.name) => ({ where, block, ...summary(e.content), content: e.content });
+
+// The blocks a page reuses from the reviewed folder, with the hash each must have.
+export function requiredBlocks(html) {
+  const fromDiagram = (b, where) => [
+    ...['theme', 'fonts', 'css', 'js', 'notices'].map((n) => need(where, b[n], n)),
+    ...b.styles.map((s) => need(where, s)),
+  ];
   if (pageKind(html) === 'diagram') {
     const b = findBlocks(html);
-    return { kind: 'diagram', version: b.version, blocks: fromDiagram(b, 'page', inlineJson) };
+    return { kind: 'diagram', version: b.version, blocks: fromDiagram(b, 'page') };
   }
   const e = findExplainer(html);
   return {
     kind: 'explainer', version: e.version,
     blocks: [
-      { where: 'page', block: 'explainer-css', ...summary(e.css.content) },
-      { where: 'page', block: 'explainer-js', ...summary(e.js.content) },
-      ...e.children.flatMap((c) => fromDiagram(c.blocks, `diagram:${c.id}`, true)),
+      ...e.sheets.map((s) => need('page', s)),
+      need('page', e.js), need('page', e.notices, 'notices'),
+      ...e.styles.map((s) => need('page', s)),
+      ...e.children.flatMap((c) => fromDiagram(c.blocks, `diagram:${c.id}`)),
     ],
   };
 }
 
 // reviewed: every block the page reuses matches REVIEWED.md and the files on disk. unreviewed: no
 // REVIEWED.md, or it lacks a block this page needs. mismatch: a version, block or file differs.
-export function checkPage(html, dir, opts = {}) {
-  const need = requiredBlocks(html, opts);
+export function checkPage(html, dir) {
+  const required = requiredBlocks(html);
   const reviewed = readIf(path.join(dir, REVIEWED));
   const r = reviewed ? parseReviewed(reviewed) : null;
   const problems = [];
   const missing = new Set();
   const rejoin = new Set();
-  if (r && need.version && r.version !== need.version) problems.push(`version: page is archify ${need.version}, REVIEWED.md is ${r.version}`);
-  for (const n of need.blocks) {
-    const p = n.block === 'fonts' ? null : rejoinProblem(dir, n.block, n);
+  if (r && required.version && r.version !== required.version) problems.push(`version: page is archify ${required.version}, REVIEWED.md is ${r.version}`);
+  for (const n of required.blocks) {
+    const p = rejoinProblem(dir, n);
     if (p) rejoin.add(`${n.where} ${p}`);
     if (!r?.blocks[n.block]) missing.add(n.block);
     else if (r.blocks[n.block].sha256 !== n.sha256) problems.push(`${n.where} block ${n.block}: hash differs from REVIEWED.md`);
   }
   if (r) {
-    for (const block of new Set(need.blocks.map((n) => n.block))) {
-      if (!r.blocks[block]) continue;
-      for (const f of filesFor(block, Object.keys(r.files))) {
-        const text = readIf(path.join(dir, f));
-        if (text === null) problems.push(`${f}: missing`);
-        else if (sha256(text) !== r.files[f].sha256) problems.push(`${f}: hash differs from REVIEWED.md`);
-      }
+    const { names, hashOf } = dirState(dir);
+    const files = new Set(required.blocks.filter((n) => r.blocks[n.block]).flatMap((n) => filesFor(n.block, names, hashOf)));
+    if (required.kind === 'explainer' && r.files[PATCH]) files.add(PATCH);
+    for (const f of files) {
+      if (!r.files[f]) problems.push(`${f}: not in REVIEWED.md`);
+      else if (hashOf(f) === null) problems.push(`${f}: missing`);
+      else if (hashOf(f) !== r.files[f].sha256) problems.push(`${f}: hash differs from REVIEWED.md`);
     }
   }
   const status = problems.length ? 'mismatch' : missing.size ? 'unreviewed' : 'reviewed';
+  const inline = (pred) => [...new Set(required.blocks.filter(pred).map((n) => `${n.block} ${n.sha256}`))];
   return {
-    status, kind: need.kind, version: need.version, missing: [...missing], problems,
+    status, kind: required.kind, version: required.version, missing: [...missing], problems,
     rejoins: !rejoin.size, rejoinProblems: [...rejoin],
-    theme: [...new Set(need.blocks.filter((n) => n.block === 'theme').map((n) => n.sha256))],
+    inline: inline((n) => n.block === 'theme' || n.block.startsWith('style:')),
   };
 }
 
@@ -621,43 +675,53 @@ function fileSummary(dir, names) {
   return out;
 }
 
-function pinned(split) {
-  if (split.version && split.version !== ARCHIFY.version) fail(`page is archify ${split.version}; pinned ${ARCHIFY.version}`);
+function pinned(version) {
+  if (version && version !== ARCHIFY.version) fail(`page is archify ${version}; pinned ${ARCHIFY.version}`);
 }
 
-// Write the files of every block not yet reviewed. Reviewed blocks that match are left alone; a
-// reviewed block that differs stops the split (a JSON block that differs is only skipped: keep it
-// inline with --inline-json).
-function writeSplit(page, dir) {
-  const split = splitPage(fs.readFileSync(page, 'utf8'));
-  pinned(split);
+function reviewedIn(dir) {
   const text = readIf(path.join(dir, REVIEWED));
   const r = text ? parseReviewed(text) : null;
   if (r && r.version !== ARCHIFY.version) fail(`${dir} holds a review of archify ${r.version}; use a folder for ${ARCHIFY.version}`);
+  return r;
+}
+
+// One entry per block of the page, with its content; explainer-js last, as its patch names the
+// viewer files.
+const uniqueBlocks = (html) => [...new Map(requiredBlocks(html).blocks.map((n) => [n.block, n])).values()]
+  .sort((a, b) => (a.block === 'explainer-js') - (b.block === 'explainer-js'));
+
+// Write the files of every block not yet reviewed, check that they rejoin, and patch explainer.js.
+// Reviewed blocks that match are left alone; a reviewed block that differs stops the split.
+function writeSplit(page, dir) {
+  const html = fs.readFileSync(page, 'utf8');
+  const r = reviewedIn(dir);
+  const existing = Object.fromEntries(Object.entries(r?.files ?? {}).filter(([n]) => /^explainer-\d+\.css$/.test(n)).map(([n, v]) => [n, v.sha256]));
+  const split = splitPage(html, { existing });
+  pinned(split.version);
   fs.mkdirSync(dir, { recursive: true });
-  const names = Object.keys(split.files);
   const written = [];
   const kept = [];
-  const skipped = [];
-  for (const [block, entry] of Object.entries(split.blocks)) {
-    const files = filesFor(block, names);
-    if (r?.blocks[block]) {
-      if (r.blocks[block].sha256 === entry.sha256) kept.push(...files);
-      else if (block === 'notices' || block === 'i18n') skipped.push(`${block}: differs from REVIEWED.md (another locale?); keep it inline with --inline-json`);
-      else if (block !== 'fonts') fail(`${block}: differs from REVIEWED.md; this is not the reviewed build: move ${dir} aside and review again`);
+  for (const n of uniqueBlocks(html)) {
+    const files = split.fileOf[n.block];
+    if (r?.blocks[n.block]) {
+      if (r.blocks[n.block].sha256 !== n.sha256) fail(`${n.block}: differs from REVIEWED.md; this is not the reviewed build: move ${dir} aside and review again`);
+      kept.push(...files);
       continue;
     }
-    for (const f of filesFor(block, fs.readdirSync(dir))) fs.rmSync(path.join(dir, f), { force: true });
     for (const f of files) fs.writeFileSync(path.join(dir, f), split.files[f]);
-    if (files.length) {
-      const problem = rejoinProblem(dir, block, entry);
-      if (problem) fail(`rejoin failed: ${problem}`);
+    if (n.block === 'explainer-js') {
+      nodeCheck(path.join(dir, 'explainer.js'));
+      fs.writeFileSync(path.join(dir, PATCH), split.patch);
     }
+    const problem = rejoinProblem(dir, n);
+    if (problem) fail(`rejoin failed: ${problem}`);
     written.push(...files);
   }
   return {
     dir, kind: split.kind, version: split.version, rejoins: true,
-    toReview: fileSummary(dir, written), alreadyReviewed: kept, skipped,
+    toReview: fileSummary(dir, written), alreadyReviewed: kept,
+    patch: written.includes('explainer.js') ? path.join(dir, PATCH) : null,
   };
 }
 
@@ -680,23 +744,25 @@ function wrap(files, outDir) {
 
 function record(dir, page, reviewedBy) {
   if (!page || !reviewedBy) fail('usage: record <built-page.html> --reviewed-by "<who read which file>" [--viewer <dir>]');
-  const split = splitPage(fs.readFileSync(page, 'utf8'));
-  pinned(split);
-  const text = readIf(path.join(dir, REVIEWED));
-  const prior = text ? parseReviewed(text) : { files: {}, blocks: {}, reviews: [] };
+  const html = fs.readFileSync(page, 'utf8');
+  pinned(requiredBlocks(html).version);
+  const prior = reviewedIn(dir) ?? { files: {}, blocks: {}, reviews: [] };
   const blocks = { ...prior.blocks };
   const names = [];
-  for (const [block, entry] of Object.entries(split.blocks)) {
-    if (prior.blocks[block]) {
-      if (prior.blocks[block].sha256 !== entry.sha256 && !['notices', 'i18n', 'fonts'].includes(block)) fail(`${block}: differs from REVIEWED.md`);
+  const { names: onDisk, hashOf } = dirState(dir);
+  for (const n of uniqueBlocks(html)) {
+    if (prior.blocks[n.block]) {
+      if (prior.blocks[n.block].sha256 !== n.sha256) fail(`${n.block}: differs from REVIEWED.md`);
       continue;
     }
-    if (block !== 'fonts') {
-      const problem = rejoinProblem(dir, block, entry);
-      if (problem) fail(`the files in ${dir} do not match this page: ${problem}`);
-      names.push(...filesFor(block, fs.readdirSync(dir)));
+    const problem = rejoinProblem(dir, n);
+    if (problem) fail(`the files in ${dir} do not match this page: ${problem}`);
+    names.push(...filesFor(n.block, onDisk, hashOf));
+    if (n.block === 'explainer-js') {
+      if (!onDisk.includes(PATCH)) fail(`${PATCH} is missing; run split again`);
+      names.push(PATCH);
     }
-    blocks[block] = entry;
+    blocks[n.block] = { bytes: n.bytes, sha256: n.sha256 };
   }
   if (!names.length) return { reviewed: path.join(dir, REVIEWED), note: 'every block of this page was already recorded' };
   const files = { ...prior.files, ...Object.fromEntries(Object.entries(fileSummary(dir, names)).map(([n, v]) => [n, { bytes: v.bytes, sha256: v.sha256 }])) };
@@ -705,29 +771,32 @@ function record(dir, page, reviewedBy) {
   return { reviewed: path.join(dir, REVIEWED), recorded: names };
 }
 
-function assemble(dir, page, outDir, { name, allowUnreviewed, inlineJson }) {
-  if (!page || !outDir) fail('usage: assemble <built-page.html> <out-dir> [--name page.html] [--inline-json] [--allow-unreviewed] [--viewer <dir>]');
+function assemble(dir, page, outDir, { name, allowUnreviewed }) {
+  if (!page || !outDir) fail('usage: assemble <built-page.html> <out-dir> [--name page.html] [--allow-unreviewed] [--viewer <dir>]');
   const html = fs.readFileSync(page, 'utf8');
-  const kind = pageKind(html);
-  const inline = kind === 'explainer' || inlineJson;
-  const check = checkPage(html, dir, { inlineJson: inline });
+  const check = checkPage(html, dir);
   if (check.status !== 'reviewed' && !(allowUnreviewed && check.status === 'unreviewed' && check.rejoins)) {
     fail(`shared parts ${check.status}: ${[...check.problems, ...check.rejoinProblems].join('; ') || `not reviewed: ${check.missing.join(', ')}`}; review first (or split, then --allow-unreviewed for a local-only page)`);
   }
-  const names = fs.readdirSync(dir);
-  const blocks = [...new Set(requiredBlocks(html, { inlineJson: inline }).blocks.map((n) => n.block))];
-  const publish = blocks.flatMap((b) => filesFor(b, names)).filter((f) => !UNPUBLISHED.has(f));
+  const { names, hashOf } = dirState(dir);
   const cssFiles = filesFor('css', names);
-  const out = kind === 'explainer'
-    ? assembleExplainer(html, { cssFiles, explainerCssFiles: filesFor('explainer-css', names) })
-    : assemblePage(html, { cssFiles, inlineJson: inline });
+  let out;
+  let publish = [...cssFiles, ...filesFor('js', names)];
+  if (check.kind === 'explainer') {
+    const sheetFiles = Object.fromEntries(findExplainer(html).sheets.map((s) => [s.name, filesFor(s.name, names, hashOf)[0]]));
+    out = assembleExplainer(html, { cssFiles, sheetFiles });
+    publish = [...Object.values(sheetFiles), 'explainer.js', ...publish, 'notices.json'];
+  } else {
+    out = assemblePage(html, { cssFiles });
+  }
+  publish = [...new Set(publish)].filter((f) => !unpublished(f));
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, name), out);
   for (const f of publish) fs.copyFileSync(path.join(dir, f), path.join(outDir, f));
   return {
-    status: check.status, kind, problems: check.problems, outDir, page: name,
+    status: check.status, kind: check.kind, problems: check.problems, outDir, page: name,
     pageBytes: bytes(out), pageLines: out.split('\n').length, sharedFiles: publish,
-    brief: { themeSha256: check.theme, reviewedFiles: check.status === 'reviewed' ? publish : [] },
+    brief: { inline: check.inline, reviewedFiles: check.status === 'reviewed' ? publish : [] },
   };
 }
 
@@ -736,13 +805,14 @@ const USAGE = `usage: archify-artifact.mjs <command> [args] [--home <dir>] [--vi
   paths                                       print the tools folder, CLI, viewer folder, review state
   build <type|explainer> <input> <out.html> [--via-temp]
                                               finalize --quality showcase --no-update-notice --json
-  split <built-page.html>                     write the shared files not yet reviewed; check the rejoin
+  split <built-page.html>                     write the shared files not yet reviewed, check the
+                                              rejoin, patch explainer.js (see patch-explainer.mjs)
   wrap <file>... [--out <dir>]                fold -w ${WRAP} copies for reading, confirmed with cmp
   scan                                        grep pre-scan of the shared files (not a review)
   record <built-page.html> --reviewed-by <text>
                                               add the reviewed files to REVIEWED.md
-  check <page.html> [--inline-json]           reviewed | unreviewed | mismatch for this page
-  assemble <built-page.html> <out-dir> [--name page.html] [--inline-json] [--allow-unreviewed]
+  check <page.html>                           reviewed | unreviewed | mismatch for this page
+  assemble <built-page.html> <out-dir> [--name page.html] [--allow-unreviewed]
                                               write the small page and copy the shared files it loads`;
 
 function main(argv) {
@@ -750,7 +820,7 @@ function main(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (['--via-temp', '--allow-unreviewed', '--inline-json'].includes(a)) opts[a.slice(2)] = true;
+    if (['--via-temp', '--allow-unreviewed'].includes(a)) opts[a.slice(2)] = true;
     else if (['--home', '--viewer', '--name', '--reviewed-by', '--out'].includes(a)) opts[a.slice(2)] = argv[++i];
     else positional.push(a);
   }
@@ -770,8 +840,8 @@ function main(argv) {
       break;
     }
     case 'record': result = record(dir, args[0], opts['reviewed-by']); break;
-    case 'check': if (!args[0]) fail('usage: check <page.html>'); result = checkPage(fs.readFileSync(args[0], 'utf8'), dir, { inlineJson: opts['inline-json'] }); break;
-    case 'assemble': result = assemble(dir, args[0], args[1], { name: opts.name || path.basename(args[0] || ''), allowUnreviewed: opts['allow-unreviewed'], inlineJson: opts['inline-json'] }); break;
+    case 'check': if (!args[0]) fail('usage: check <page.html>'); result = checkPage(fs.readFileSync(args[0], 'utf8'), dir); break;
+    case 'assemble': result = assemble(dir, args[0], args[1], { name: opts.name || path.basename(args[0] || ''), allowUnreviewed: opts['allow-unreviewed'] }); break;
     default: process.stderr.write(`${USAGE}\n`); return command ? 2 : 0;
   }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

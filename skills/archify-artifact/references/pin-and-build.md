@@ -21,7 +21,7 @@ One folder per archify version, outside any repository:
 ${XDG_DATA_HOME:-~/.local/share}/archify-artifact/3.3.4/
   SOURCE.txt     repository, version, tag, commit, fetch date
   archify/       the pinned checkout; CLI at archify/archify/bin/archify.mjs
-  viewer/        the shared parts (viewer, explainer, theme.js, JSON) and REVIEWED.md
+  viewer/        the shared parts, the explainer.js patch and REVIEWED.md
 ```
 
 `ARCHIFY_ARTIFACT_HOME` replaces the `.../archify-artifact` part. `node scripts/archify-artifact.mjs
@@ -44,7 +44,9 @@ above. Needs `git` and Node 18 or later.
    - a **diagram**: a JSON spec, following `SKILL.md` and `references/authoring-defaults.md`
      (pick the type with its type router);
    - a **page** (a write-up with its diagrams): a `candidate.archify.md` draft, following also
-     `references/explainer-authoring.md`. Prefer this for anything with prose.
+     `references/explainer-authoring.md`. Prefer this for anything with prose. Its diagrams are
+     compact pipe-row blocks (`@architecture`, `@workflow`, `@sequence`, `@diagram <type>
+     source=<file>.json` and others); a page holds up to four native diagrams.
 2. Run:
 
    ```sh
