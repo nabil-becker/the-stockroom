@@ -76,7 +76,7 @@
   "onCreateCommand": ["bash", ".devcontainer/facilitator-state.sh", "prepare"],
   "postCreateCommand": ["bash", "-c", "task env:setup && bash .devcontainer/facilitator-state.sh setup && bash .devcontainer/facilitator-spoke.sh seed 0-stockroom stella"],
   // A Primary spoke: register stella (idempotent) once the Feature's infra is up.
-  "postStartCommand": ["bash", ".devcontainer/facilitator-spoke.sh", "start", "stella"],
+  "postStartCommand": ["bash", "-c", "bash .devcontainer/feature-state.sh || true; bash .devcontainer/facilitator-spoke.sh start stella"],
   // The host, as the launcher (task devcontainer:up) found it: it sets these in its
   // own environment before it runs the devcontainer CLI, and ${localEnv} passes them
   // on. Features read them (unset = an unknown host, they use defaults); nothing in
