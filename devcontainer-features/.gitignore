@@ -33,3 +33,6 @@ testResults.xml
 
 # Git worktrees Claude Code creates for subagents
 /.claude/worktrees/
+
+# Personal component-registry layer lists (ADR-0099): never committed
+.devcontainer/registry.d/*.local.yml

@@ -4,3 +4,6 @@
 /.devcontainer/mesh.yml
 /.venv/
 __pycache__/
+
+# Personal component-registry layer lists (ADR-0099): never committed
+.devcontainer/registry.d/*.local.yml

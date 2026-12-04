@@ -1,7 +1,7 @@
 
 # Component registry (component-registry)
 
-A registry for agentic components, shaped like the Windows Registry (ADR-0063). Layers from any number of sources (a git branch, tag or commit; one .layer file over http(s) with bearer, header or basic log-in, the secret through dcf-secret and never over plain http without allow-insecure; a folder or mounted file share; a folder in the cloud folder, from the cloud-folder Feature; the rows of a SQLite or PostgreSQL table or query, rendered into a .layer file, the password through dcf-secret into the client's environment only) are fetched into local layer copies (version first, so an unchanged layer is skipped; offline, the last good copy is used and said) and merged by value type into one resolved view for who you are (COMPONENT_REGISTRY_WHOAMI, a path such as /Corp/MyDepartment/team/me): value replaces, list combines (!item takes out), text stacks in layer order (under a heading per layer, or none with the layer key heading: false), a skill's name and description values go into its SKILL.md front matter, ref points at another path; the higher layer wins, the more specific scope inside a layer, a locked key beats both, and a permission key comes from a component's lowest layer only. dcf-registry resolve and dcf-registry explain <path> [--uses] [--color auto|always|never] (task component-registry:resolve, :explain); release 1 resolves skills, and dcf-registry handover gives them to a CLI's adapter (agent-adapter-<cli> skills; Claude Code: its personal skills folder, live in running sessions), which the participant component (claude-code participants: true) does at every agent's start; a view is kept per who-you-are path, so agents with different paths each get their own skills (split, shared or off per agent), and /registry-refresh refreshes the calling agent. From 1.6.0 it also resolves agent definitions (agents/<name>: model and skills only, which replace the agents list's; the registry never sets an agent's identity, lease, folder, args or permissions), which the participant component reads at each agent's start. From 1.7.0 a layer can carry namespace: <name> (a public or community source): its components become <name>:<component>, merge only with layers of the same namespace and never reach the Operator's own; a namespaced skill is handed over as <name>--<skill>. From 1.11.0 (ADR-0077) each vendor's files are rendered from Jinja templates by minijinja-cli (one pinned static binary, checked against its sha256 at build) at every hand-over: templates are components (templates/<vendor>/<file>.j2 in a layer) that a higher layer replaces whole, changes one block of with extends, or adds to, under the same layer precedence, locks and namespaces; the built-in base layer ships Claude Code's and (2.1.0) Copilot CLI's SKILL.md template, which reproduces the resolved skill byte for byte; dcf-registry render previews and explain templates/<vendor> says whose template won. From 2.3.0 (ADR-0097) a source with format: skills is a folder of Agent Skills (each SKILL.md checked against the specification, a bad one skipped with a warning), delivered under their own names. A built-in base layer ships the utility skills /registry-refresh, /registry-explain and /registry-remember (appends to the layer marked writable: true). The layer list is .devcontainer/registry.yml (option registryFile, COMPONENT_REGISTRY_FILE). Layer copies and the resolved view live owner-only in a named volume at COMPONENT_REGISTRY_STATE_DIR=/var/lib/devcontainer-features/component-registry, made usable by component-registry-setup at start. Bash, awk and sed, and minijinja-cli, the one download at build.
+A registry for agentic components, shaped like the Windows Registry (ADR-0063). Layers from any number of sources (a git branch, tag or commit; one .layer file over http(s) with bearer, header or basic log-in, the secret through dcf-secret and never over plain http without allow-insecure; a folder or mounted file share; a folder in the cloud folder, from the cloud-folder Feature; the rows of a SQLite or PostgreSQL table or query, rendered into a .layer file, the password through dcf-secret into the client's environment only) are fetched into local layer copies (version first, so an unchanged layer is skipped; offline, the last good copy is used and said) and merged by value type into one resolved view for who you are (COMPONENT_REGISTRY_WHOAMI, a path such as /Corp/MyDepartment/team/me): value replaces, list combines (!item takes out), text stacks in layer order (under a heading per layer, or none with the layer key heading: false), a skill's name and description values go into its SKILL.md front matter, ref points at another path; the higher layer wins, the more specific scope inside a layer, a locked key beats both, and a permission key comes from a component's lowest layer only. dcf-registry resolve and dcf-registry explain <path> [--uses] [--color auto|always|never] (task component-registry:resolve, :explain); release 1 resolves skills, and dcf-registry handover gives them to a CLI's adapter (agent-adapter-<cli> skills; Claude Code: its personal skills folder, live in running sessions), which the participant component (claude-code participants: true) does at every agent's start; a view is kept per who-you-are path, so agents with different paths each get their own skills (split, shared or off per agent), and /registry-refresh refreshes the calling agent. From 1.6.0 it also resolves agent definitions (agents/<name>: model and skills only, which replace the agents list's; the registry never sets an agent's identity, lease, folder, args or permissions), which the participant component reads at each agent's start. From 1.7.0 a layer can carry namespace: <name> (a public or community source): its components become <name>:<component>, merge only with layers of the same namespace and never reach the Operator's own; a namespaced skill is handed over as <name>--<skill>. From 1.11.0 (ADR-0077) each vendor's files are rendered from Jinja templates by minijinja-cli (one pinned static binary, checked against its sha256 at build) at every hand-over: templates are components (templates/<vendor>/<file>.j2 in a layer) that a higher layer replaces whole, changes one block of with extends, or adds to, under the same layer precedence, locks and namespaces; the built-in base layer ships Claude Code's and (2.1.0) Copilot CLI's SKILL.md template, which reproduces the resolved skill byte for byte; dcf-registry render previews and explain templates/<vendor> says whose template won. From 2.3.0 (ADR-0097) a source with format: skills is a folder of Agent Skills (each SKILL.md checked against the specification, a bad one skipped with a warning), delivered under their own names. A built-in base layer ships the utility skills /registry-refresh, /registry-explain and /registry-remember (appends to the layer marked writable: true). The layer list is .devcontainer/registry.yml (option registryFile, COMPONENT_REGISTRY_FILE) and, from 2.5.0 (ADR-0099), the drop-ins in .devcontainer/registry.d/ and the folders in COMPONENT_REGISTRY_DIRS, so personal layers stay out of a committed file. Layer copies and the resolved view live owner-only in a named volume at COMPONENT_REGISTRY_STATE_DIR=/var/lib/devcontainer-features/component-registry, made usable by component-registry-setup at start. Bash, awk and sed, and minijinja-cli, the one download at build.
 
 ## Example Usage
 
@@ -15,7 +15,7 @@ A registry for agentic components, shaped like the Windows Registry (ADR-0063). 
 
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
-| registryFile | The layer list, relative to the repository root (or absolute): which layers, at which paths, from which sources. Shared and committed; it never says who you are. COMPONENT_REGISTRY_FILE in .env or the environment overrides it without a rebuild. | string | .devcontainer/registry.yml |
+| registryFile | The layer list, relative to the repository root (or absolute): which layers, at which paths, from which sources. Shared and committed; it never says who you are. From 2.5.0 the *.yml and *.yaml files in registry.d/ beside it are read after it, in name order (a later file is higher; personal ones *.local.yml, git-ignored), and a folder is the whole list; COMPONENT_REGISTRY_DIRS adds folders outside the repository. COMPONENT_REGISTRY_FILE in .env or the environment overrides it without a rebuild. | string | .devcontainer/registry.yml |
 | installTaskfile | Also install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under the <id>: namespace of a root Taskfile that includes /usr/local/share/go-task/features.yml (see the go-task Feature). | boolean | true |
 
 ## How it fits
@@ -50,7 +50,8 @@ A registry for agentic components, shaped like the Windows Registry (ADR-0063). 
 
 | Data | Where it lives | Storage tier |
 | --- | --- | --- |
-| Layer list (which layers, at which paths, from which sources) | `.devcontainer/registry.yml` in the repository (option `registryFile`) | 1 git |
+| Layer list (which layers, at which paths, from which sources) | `.devcontainer/registry.yml` and `.devcontainer/registry.d/*.yml` in the repository (option `registryFile`) | 1 git |
+| Personal layer lists (2.5.0, ADR-0099) | `.devcontainer/registry.d/*.local.yml` (git-ignored), or a folder in `COMPONENT_REGISTRY_DIRS` | none in the repository (per person, like `.env`); 3 personal folder when `COMPONENT_REGISTRY_DIRS` names one |
 | Who-you-are path (`COMPONENT_REGISTRY_WHOAMI`) | `.env` (git-ignored) or the launcher, per person | none (a setting, set again) |
 | A layer's `.layer` files and skill files | its source: a git repository, a folder, a file share | the owner's choice |
 | A layer's vendor templates (1.11.0, `templates/<vendor>/<file>.j2`) | its source, beside its `.layer` files | the owner's choice |
@@ -125,7 +126,7 @@ which this Feature does not install (the base image, or the `git` Feature); a `d
 
 | Option | Default | What it does, when to change it |
 | --- | --- | --- |
-| `registryFile` | `.devcontainer/registry.yml` | The layer list, relative to the repository root (or absolute). Change it when the repository keeps its configuration elsewhere. `COMPONENT_REGISTRY_FILE` in `.env` or the environment overrides it without a rebuild. |
+| `registryFile` | `.devcontainer/registry.yml` | The layer list, relative to the repository root (or absolute), plus (2.5.0) the `*.yml` and `*.yaml` drop-ins in `registry.d/` beside it. A folder is the whole list (its files, no `registry.d`). Change it when the repository keeps its configuration elsewhere. `COMPONENT_REGISTRY_FILE` in `.env` or the environment overrides it without a rebuild. |
 | `installTaskfile` | `true` | Register the Feature Taskfile under `component-registry:`. |
 
 Settings are plain variables (NFR-6), each from the task variable, then the root `.env`, then
@@ -134,7 +135,8 @@ Settings are plain variables (NFR-6), each from the task variable, then the root
 | Variable | Default | What it is |
 | --- | --- | --- |
 | `COMPONENT_REGISTRY_WHOAMI` | none: `resolve` refuses and says how to set it | Who you are, a path such as `/Corp/MyDepartment/team/me`. Per person, never in a committed file; `--as <path>` overrides it for one run. |
-| `COMPONENT_REGISTRY_FILE` | the option | The layer list. |
+| `COMPONENT_REGISTRY_FILE` | the option | The layer list: a file (with `registry.d/` beside it) or (2.5.0) a folder. |
+| `COMPONENT_REGISTRY_DIRS` | none | (2.5.0, ADR-0099) More folders of layer lists, colon-separated, absolute or repository-relative, read after the repository's (see [Drop-ins and personal lists](#drop-ins-and-personal-lists-250)). A folder that is not there is skipped. |
 | `COMPONENT_REGISTRY_STATE_DIR` | `/var/lib/devcontainer-features/component-registry` (`containerEnv`) | The state folder. |
 | `COMPONENT_REGISTRY_LOCK_WAIT` | `120` | Seconds a `resolve` waits for another one to finish. |
 | `COMPONENT_REGISTRY_AGENTS` | the current view's names | 1.6.0: agents, comma-separated `name` or `name:cli` items, whose definitions `resolve` makes even when only a pattern names them, the effective model picked for the CLI. The participant component sets it to the listed agents; a person seldom does. Empty clears the names. |
@@ -192,6 +194,51 @@ Only this YAML subset is read: comments, plain and quoted values, block entries 
 
 Every source also takes `format` (2.3.0): `layer` (the default, `*.layer` files) or `skills`
 (Agent Skills folders, see [A source of Agent Skills](#a-source-of-agent-skills-format-skills-230)).
+
+### Drop-ins and personal lists (2.5.0)
+
+The layer list may be several files (ADR-0099). `dcf-registry` reads, lowest first:
+
+1. the `registryFile` (`.devcontainer/registry.yml`), when it is there;
+2. every `*.yml` and `*.yaml` file directly in `registry.d/` beside it
+   (`.devcontainer/registry.d/`), in byte order of their names (`10-team.yml` before
+   `90-me.local.yml`; upper case before lower case); dotfiles and subfolders are not read;
+3. the same files of each folder in `COMPONENT_REGISTRY_DIRS`, in the order given.
+
+Each file has the `layers:` grammar above; their layers are appended, so a later file's layers are
+higher and win, under the same rules (locks, specificity, a permission key from the lowest layer).
+A drop-in may be empty or `layers: []`. A layer id is unique across all the files: a second one is
+refused with both files and lines named (exit 2). When `registryFile` (or `COMPONENT_REGISTRY_FILE`)
+names a folder, its files are the whole list and no `registry.d` is read. Drop-ins alone, without
+the main file, are a list; with no file anywhere, `resolve` says where it looked.
+Every message about the list, `resolve`'s first line and `explain`'s layer lines (`listed in
+<file>:<line>`) name the file a layer came from; `version` and `layer-list` list every file read.
+`resolve` reads the files every time, so a drop-in added or removed takes effect at the next one.
+
+**Personal layers in a repository you do not own.** The committed list is the repository's
+(tier 1); your own layers go in a drop-in that is never committed, like `.env` and
+`COMPONENT_REGISTRY_WHOAMI`:
+
+```yaml
+# .devcontainer/registry.d/90-me.local.yml
+layers:
+  - id: my-stockroom-skills
+    at: /
+    sources:
+      - { kind: git, url: "https://github.com/nabil-becker/the-stockroom", branch: main, path: skills, format: skills }
+```
+
+```sh
+# ignore it in this clone only, nothing committed:
+echo '.devcontainer/registry.d/*.local.yml' >> .git/info/exclude
+```
+
+Name personal drop-ins `*.local.yml`. If the repository's owner agrees, a committed `.gitignore` line
+`.devcontainer/registry.d/*.local.yml` does the same for everyone (the stockroom has it). To keep
+your lists out of every repository, put them in a folder of your own (on a volume or mount the
+container sees) and set `COMPONENT_REGISTRY_DIRS` in the git-ignored `.env` or from the launcher:
+`COMPONENT_REGISTRY_DIRS=/home/vscode/.config/component-registry/registry.d`. A company repository
+with no list of its own then resolves your layers alone.
 
 
 ### The `http` source
@@ -968,8 +1015,8 @@ task component-registry:explain -- skills/architecture-artifacts --color always 
 
 ## Check that it works
 
-`task component-registry:version` prints the version, the layer list and where it came from, who
-you are and the resolved view. `task component-registry:resolve` prints one line per source
+`task component-registry:version` prints the version, the layer list and where it came from, the
+drop-in folders and every file read (2.5.0), who you are and the resolved view. `task component-registry:resolve` prints one line per source
 (`fetched <version>`, `unchanged at <version>`, an unreachable one `using the last good copy`),
 every skipped line with its reason, and `resolved N component(s) for <W>`.
 
@@ -1023,6 +1070,8 @@ every skipped line with its reason, and `resolved N component(s) for <W>`.
   skill is copied as published, so a higher layer can add files to it but its `SKILL.md` front
   matter values (`name:value`, `description:value`) are not written into it (no `body` line).
   Skills nested deeper than one folder below the source root are not found.
+- Layer list files (2.5.0) are read from one folder level, `*.yml` and `*.yaml` only; there is no
+  include key and no way for a drop-in to remove or reorder a committed layer (add a higher one).
 - A `path` source's version is a fingerprint of names, sizes and
   modification times, so a change that keeps all three is not seen.
 - `*` and `**` are whole segments; there are no value filters.
@@ -1056,6 +1105,27 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 ## Changes
 
+### [2.5.0] - 2026-12-04
+
+#### Added
+
+- The layer list may be several files (ADR-0099). After the `registryFile`, every `*.yml` and
+  `*.yaml` file directly in `registry.d/` beside it (`.devcontainer/registry.d/`) is read, in byte
+  order of their names, then those of each folder in `COMPONENT_REGISTRY_DIRS` (new setting,
+  colon-separated). Their layers are appended, so a later file's layers are higher; every merge
+  rule is unchanged. A `registryFile` that is a folder is the whole list; drop-ins without the main
+  file are a list.
+- Personal drop-ins are named `*.local.yml` and git-ignored (`.git/info/exclude`, or a committed
+  `.gitignore` line when the repository's owner agrees); see the notes.
+
+#### Changed
+
+- A layer id used twice across files is refused with both files and lines named. Messages about
+  the list name the file a layer came from; `explain` adds `listed in <file>:<line>` to each layer,
+  `version` lists every file read, and `layer-list` prints one file per line.
+
+Action: none. Without a `registry.d` folder or `COMPONENT_REGISTRY_DIRS` nothing changes.
+
 ### [2.4.0] - 2026-12-04
 
 #### Changed
@@ -1087,26 +1157,6 @@ Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature 
 
 Action: none; existing layer lists work unchanged. A list that uses `format` is refused by 2.2.0
 and earlier (unknown key), so bump the Feature before adding one.
-
-### [2.2.0] - 2026-11-24
-
-#### Added
-
-- `git` source `path: <folder>`: a folder of the repository is the layer (a monorepo). Only that
-  folder is fetched (a blob-less shallow fetch where the server allows it) and its contents are the
-  layer root, so `*.layer` and `@file` siblings work as in a root layer. An absolute path, `..` or a
-  folder missing at the ref is refused with a line naming layer, ref and path. The version stays the
-  commit, so a change elsewhere in the repository is also a new version.
-- `http` source `archive: tar.gz | tgz | zip`, with optional `sha256: <hex>` (the pin and the
-  version; a mismatch is refused and nothing is replaced) and `path: <folder>` (a folder inside the
-  archive). The archive is checked before extraction: absolute or `..` names, links pointing
-  outside (a zip may hold no symlink), device files and a total over 100 MiB are refused. Without
-  `archive` the source reads one `.layer` file exactly as before. Auth is unchanged.
-- `max-size: <n>[K|M|G]` on an `http` source sets the one cap on the download and the extracted total (default 100 MiB for an archive, 1 MiB for a plain file); `COMPONENT_REGISTRY_MAX_ARCHIVE_SIZE` sets the default for archives, the source's key winning. A refusal names the cap and how to raise it.
-- The Feature installs `unzip` (apt) when it is missing; a zip layer without it is refused saying so.
-
-Action: none; existing layer lists work unchanged. Use `path` or `archive` to read a monorepo
-folder or a release asset.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/component-registry/CHANGELOG.md).
 
