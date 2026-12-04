@@ -228,6 +228,15 @@ sign-packet's library reaches the engine in a new register-engine version (`task
 
 ## Changes
 
+### [0.3.1] - 2026-12-04
+
+#### Changed
+
+- The vendored copy of sign-packet's library follows sign-packet 0.7.0 (its version string only;
+  that release carries the `dcf-persist` home fallback, ADR-0098). No change in behaviour.
+
+Action: none.
+
 ### [0.3.0] - 2026-11-19
 
 #### Changed
@@ -265,13 +274,6 @@ sign-packet's library reaches the engine in a new register-engine version (`task
   write are the engine's, never a plug-in's. Reviewed (class S): checkpoints per register for a
   retired anchor, a bind never raises a role, a re-grant brings back no earlier key, the register
   entry first, carried signatures checked once. Needs sign-packet 0.5.1.
-
-### [0.1.1] - 2026-11-11
-
-#### Changed
-
-- a format-v3 entry is refused (`bad-version`) until the engine reads v3 (0.2.0): sign-packet
-  0.5.0 knows version 3, and these rules are v2's.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/register-engine/CHANGELOG.md).
 
