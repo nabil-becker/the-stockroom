@@ -45,10 +45,10 @@
       "resolved": "ghcr.io/nabil-becker/devcontainer-features/cloud-folder@sha256:2ddf1981bb3632f202961e3809ee0ef6414f1a1fa903b8ea947214bb318ee0eb",
       "integrity": "sha256:2ddf1981bb3632f202961e3809ee0ef6414f1a1fa903b8ea947214bb318ee0eb"
     },
-    "ghcr.io/nabil-becker/devcontainer-features/component-registry:2.4.0": {
-      "version": "2.4.0",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/component-registry@sha256:e0a1058712f73497358d6416ba46d71e9e95ea47da8b9f1464bd5d56e0c90f53",
-      "integrity": "sha256:e0a1058712f73497358d6416ba46d71e9e95ea47da8b9f1464bd5d56e0c90f53"
+    "ghcr.io/nabil-becker/devcontainer-features/component-registry:2.6.0": {
+      "version": "2.6.0",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/component-registry@sha256:6782ebb911241c020b98a82c51d8aab51402408d24b04059fb8d28c71914acb0",
+      "integrity": "sha256:6782ebb911241c020b98a82c51d8aab51402408d24b04059fb8d28c71914acb0"
     },
     "ghcr.io/nabil-becker/devcontainer-features/copilot:0.5.2": {
       "version": "0.5.2",
