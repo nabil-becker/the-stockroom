@@ -3,7 +3,7 @@
   "build": { "dockerfile": "Dockerfile" },
   "initializeCommand": ["task", "-d", "${localWorkspaceFolder}", "features:stage"],
   "features": {
-    "ghcr.io/devcontainers/features/powershell:1.5.1": {
+    "ghcr.io/devcontainers/features/powershell:2.0.4": {
       "version": "7.6.7",
       "modules": "Pester==6.2.0,PSScriptAnalyzer==1.25.0"
     },
