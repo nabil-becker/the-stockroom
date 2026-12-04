@@ -1,0 +1,9 @@
+version: '3'
+
+# Agent Skills offered by the stockroom (skills/<name>/SKILL.md).
+# One file: node --test skills/<name>/scripts/<file>.test.mjs (from the repository root).
+tasks:
+  test:
+    desc: Run the skills' script tests (node --test; no network, no archify download).
+    cmds:
+      - node --test */scripts/*.test.mjs

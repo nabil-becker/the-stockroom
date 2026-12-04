@@ -1,0 +1,20 @@
+name: Skills
+# The script tests of the Agent Skills under skills/ (task skills:test). No network, no downloads:
+# the runner's preinstalled Node is enough.
+on:
+  pull_request:
+    paths:
+      - 'skills/**'
+      - '.devcontainer/registry.yml'
+      - '.github/workflows/skills.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node --version && node --test skills/*/scripts/*.test.mjs

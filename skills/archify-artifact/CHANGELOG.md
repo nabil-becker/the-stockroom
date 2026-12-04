@@ -1,0 +1,6 @@
+# Changelog
+
+## [1.0.0] - 2026-12-04
+
+- First release: idea or spec to an archify diagram or one-page explainer that reuses shared parts reviewed once per archify version; published as a private Claude artifact, or left in a local folder by agents without the artifact tools.
+
