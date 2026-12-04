@@ -1056,6 +1056,19 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 ## Changes
 
+### [2.4.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/component-registry` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/component-registry` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/component-registry` to the repo's `postStartCommand`.
+
 ### [2.3.0] - 2026-12-03
 
 #### Added
@@ -1094,20 +1107,6 @@ and earlier (unknown key), so bump the Feature before adding one.
 
 Action: none; existing layer lists work unchanged. Use `path` or `archive` to read a monorepo
 folder or a release asset.
-
-### [2.1.0] - 2026-11-24
-
-#### Added
-
-- The built-in base layer ships `templates/copilot/SKILL.md.j2` (ADR-0077 slice 2.1, backlog
-  `templating-slice-2`): Copilot CLI reads the same `SKILL.md` as Claude Code, so the template is
-  the same, and it reproduces each resolved skill byte for byte. With copilot 0.3.0 (whose adapter
-  gains the `skills` verb), `dcf-registry handover copilot` renders it and hands the result over; a
-  layer overrides it the three ways as for Claude Code. `explain templates/copilot` and
-  `render copilot` show it.
-
-Nothing to do for Claude Code. A Copilot agent gets registry skills from copilot 0.3.0; see that
-Feature's changelog for the default and how to turn it off.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/component-registry/CHANGELOG.md).
 

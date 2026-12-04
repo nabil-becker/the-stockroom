@@ -8,4 +8,4 @@ from .packet import (  # noqa: F401
     check_fields, is_id, is_int, is_key, packet_id, parse, public_key, sign, signature_ok,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"

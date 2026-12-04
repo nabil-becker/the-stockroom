@@ -372,6 +372,14 @@ the line "manage the environment, not the CLI" (NFR-13); `trust` answers exit 3 
 
 ## Changes
 
+### [0.5.2] - 2026-12-04
+
+#### Changed
+
+- The vendored `dcf-persist` carries the home fallback (ADR-0098); `copilot-home` keeps redirecting COPILOT_HOME to `~/.copilot` as before.
+
+Action: none.
+
 ### [0.5.1] - 2026-12-02
 
 #### Changed
@@ -410,17 +418,6 @@ the line "manage the environment, not the CLI" (NFR-13); `trust` answers exit 3 
 - `copilot-setup` run as root (a builder that runs hooks as root) works for the remote user recorded
   at build, leaves nothing root-owned, and runs the rest (the version, `attach`) as that user. The state
   folder is now mode 700 (was: `go-w` on the top level).
-
-### [0.4.1] - 2026-11-30
-
-This change was first numbered 0.4.0; ghcr already serves a 0.4.0 published by `nabil-becker/the-stockroom`, so it is 0.4.1 (ADR 0089).
-
-#### Added
-
-- The participant component 1.5.0 (carried inside this Feature): the list takes `prompt:` and
-  `facilitator: false`, and `agents` passes the facilitator wiring to the adapter in
-  `AGENT_FACILITATOR_*` and `AGENT_PROMPT_FILE`. `agent-adapter-copilot` does not use them yet, so a Copilot
-  agent starts as before. Nothing to do.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/copilot/CHANGELOG.md).
 

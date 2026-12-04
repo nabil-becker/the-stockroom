@@ -128,6 +128,19 @@ Linux/macOS), with `KUBECONFIG` left at its default. Alternatively point
 
 ## Changes
 
+### [1.1.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/kube-state` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/kube-state` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/kube-state` to the repo's `postStartCommand`.
+
 ### [1.0.4] - 2026-11-03
 
 #### Changed
@@ -139,12 +152,6 @@ Linux/macOS), with `KUBECONFIG` left at its default. Alternatively point
 #### Added
 
 - This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
-
-### [1.0.2] - 2026-10-21
-
-#### Fixed
-
-- `task kube-state:...` now runs in the folder you call it from, not in the Taskfile include folder, so it finds your repository. Rebuild to pick it up; nothing to change. ([#48](https://github.com/nabil-becker/devcontainer-features/pull/48))
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/kube-state/CHANGELOG.md).
 

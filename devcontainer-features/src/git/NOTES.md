@@ -225,7 +225,8 @@ never fails post-create - a missing git-dir mount is reported instead):
 
 - creates the folder of `GIT_CONFIG_GLOBAL` (git creates the file, not its
   parent) and hands it to the remote user, through the shared `dcf-persist`
-  helper, which also reports what backs it (`volume`, `bind` or `image`) and
+  helper, which also reports what backs it (`volume`, `bind`, `home` or `image`; `home`: no
+  mount, so the folder links into the home, ADR-0098) and
   whether it is writable;
 - the git dir: records `GIT_DIR`/`GIT_WORK_TREE` from `containerEnv`, or
   maps the workspace's `.git-dirs` pointer (above) and records that, or says

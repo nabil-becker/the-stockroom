@@ -6,6 +6,14 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.5.2] - 2026-12-04
+
+### Changed
+
+- The vendored `dcf-persist` carries the home fallback (ADR-0098); `copilot-home` keeps redirecting COPILOT_HOME to `~/.copilot` as before.
+
+Action: none.
+
 ## [0.5.1] - 2026-12-02
 
 ### Changed

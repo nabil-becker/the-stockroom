@@ -132,6 +132,19 @@ other mounted path; `az-setup` follows the variable.
 
 ## Changes
 
+### [1.2.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/az` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/az` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/az` to the repo's `postStartCommand`.
+
 ### [1.1.3] - 2026-11-03
 
 #### Changed
@@ -143,12 +156,6 @@ other mounted path; `az-setup` follows the variable.
 #### Added
 
 - This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
-
-### [1.1.1] - 2026-10-22
-
-#### Changed
-
-- Maintenance release; nothing changes for you (no option, task or behaviour change). ([#54](https://github.com/nabil-becker/devcontainer-features/pull/54))
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/az/CHANGELOG.md).
 

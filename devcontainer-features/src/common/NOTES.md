@@ -4,7 +4,7 @@
   Features' post-create hooks  --call-->  dcf-persist <dir>
   a repo's own post-create scripts ----->   (hands a volume or bind mount
   every installer  --source-->  dcf-curl.sh   to the remote user, reports
-                                              volume | bind | image)
+                                              volume | bind | home | image)
 ```
 
 | Data | Where it lives | Storage tier |
@@ -28,11 +28,46 @@ of:
 - `volume` - a named volume: survives rebuilds, deleted by a container-engine
   storage reset or a move to another engine;
 - `bind` - a folder from the host disk: survives all of that;
+- `home` - a link into the user's home (below): survives restarts and
+  rebuilds while the home folder's volume lives;
 - `image` - the container filesystem: gone at the next rebuild.
 
 It is never fatal (exit 0 always): a problem is reported and the rest of
 post-create goes on. The same thing as a task:
 `task common:persist DIR=<dir> [LABEL=<name>]`.
+
+## No mount: the state goes to the home (ADR-0098)
+
+Some engines ignore a Feature's `mounts`: Envbuilder, which builds Coder
+workspaces, starts a fresh container at every start, so a Feature's state
+directory there is a folder of the image (or missing) and every login is lost.
+The home folder usually is a volume (Coder's is). So when `dcf-persist` is given
+a Feature's own directory, a direct child of `/var/lib/devcontainer-features`,
+and no mount backs it, it makes that directory a link to
+`${XDG_STATE_HOME:-~/.local/state}/devcontainer-features/<name>` (mode 700,
+in the home of the user who runs it), with `sudo -n` when the parent is
+root's, and reports `home`. The rules:
+
+- only when the home folder is itself not on the container filesystem;
+- a mount (volume or bind) is never touched, nor a link that is already there,
+  nor any directory outside `/var/lib/devcontainer-features`;
+- a folder of the image with content is moved (copied, then removed) into an
+  empty or missing home folder; when both have content nothing changes and
+  one line says how to merge them;
+- `DCF_PERSIST_FALLBACK=0` (in `containerEnv` or `remoteEnv`) turns it off;
+- without root or passwordless sudo it is reported and the state stays in
+  the image.
+
+Envbuilder does not run a Feature's lifecycle hooks either, only the repo's
+own. Under Envbuilder, put the Features' directories in the repo's
+`postStartCommand` (every start is a new container there):
+
+```json
+"postStartCommand": "dcf-persist /var/lib/devcontainer-features/gh /var/lib/devcontainer-features/git /var/lib/devcontainer-features/claude-code"
+```
+
+The devcontainer CLI keeps the container between starts, so the link a
+post-create hook made stays; there the Feature's mounts apply anyway.
 
 ## How Features use it
 

@@ -63,9 +63,10 @@ folder, so the session survives rebuilds. Its `postCreateCommand` hook
 hands the folder to the remote user through `dcf-persist` and reports, in
 the post-create log:
 
-- `coder-cli: <dir> (<volume|bind|image>, <writable|NOT writable by user>)`: what backs the
-  folder and whether it is writable. `image` means nothing is mounted and the
-  session is lost at the next rebuild.
+- `coder-cli: <dir> (<volume|bind|home|image>, <writable|NOT writable by user>)`: what backs the
+  folder and whether it is writable. `home` means nothing is mounted (Envbuilder)
+  and the folder links into `~/.local/state/devcontainer-features` (ADR-0098);
+  `image` means the session is lost at the next rebuild.
 - `coder-cli-setup: login present (server: <url>)` when a non-empty `session`
   file exists, else `coder-cli-setup: no login yet (run: coder login <url>;
   ...)`. The check is the file's presence, not `coder whoami`, so it never

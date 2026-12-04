@@ -10,6 +10,15 @@ The entries before the move to this collection are the AOF repository's own "Cha
 written there, dated by the commit that first carried each version; "AOF ADR nnnn" names a record
 of that repository.
 
+## [0.3.1] - 2026-12-04
+
+### Changed
+
+- The vendored copy of sign-packet's library follows sign-packet 0.7.0 (its version string only;
+  that release carries the `dcf-persist` home fallback, ADR-0098). No change in behaviour.
+
+Action: none.
+
 ## [0.3.0] - 2026-11-19
 
 ### Changed

@@ -104,8 +104,10 @@ For the volume to be there under Envbuilder, the **Coder template** mounts one n
 folder of the home volume) at `/var/lib/devcontainer-features/open-model-agent`, the same pattern as
 every state-owning Feature of this collection (one volume per Feature); the Feature's hooks then
 link opencode's state into it and put the models in it. The remote user must own it; `dcf-persist`
-hands it over at start when it can. Without that mount the same paths are used inside the container
-filesystem and are lost on rebuild. A feature's `containerEnv` cannot be changed by an option
+hands it over at start when it can. Without that mount the same paths are used inside the
+container filesystem and are lost on restart: unlike the other Features, this one opts out of the
+home fallback (`DCF_PERSIST_FALLBACK=0`, ADR-0098), so models (2 GB and up, re-pullable) never fill
+the home volume. A feature's `containerEnv` cannot be changed by an option
 (metadata is static); a repo's own `containerEnv` (`OPEN_MODEL_AGENT_HOME`, `OLLAMA_MODELS`) wins.
 
 ## Options
@@ -236,6 +238,17 @@ No published Dev Container Feature for an open-model terminal agent is known to 
 there is nothing to compare for the agent (Ollama has community Features too; not compared here); `claude-code` and `copilot` serve vendor-hosted models.
 
 ## Changes
+
+### [0.1.1] - 2026-12-04
+
+#### Changed
+
+- The vendored `dcf-persist` gains the home fallback of ADR-0098, but this Feature opts out
+  (`DCF_PERSIST_FALLBACK=0`): where no mount backs `/var/lib/devcontainer-features/open-model-agent`
+  (Envbuilder, so Coder), models and opencode's state stay in the container and are re-pulled
+  after a restart rather than fill the home volume. No change with the devcontainer CLI.
+
+Action: none. To keep models across restarts on Coder, mount a volume at that path (see NOTES).
 
 ### [0.1.0] - 2026-12-01
 

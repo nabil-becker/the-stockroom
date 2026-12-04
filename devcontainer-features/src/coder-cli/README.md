@@ -83,9 +83,10 @@ folder, so the session survives rebuilds. Its `postCreateCommand` hook
 hands the folder to the remote user through `dcf-persist` and reports, in
 the post-create log:
 
-- `coder-cli: <dir> (<volume|bind|image>, <writable|NOT writable by user>)`: what backs the
-  folder and whether it is writable. `image` means nothing is mounted and the
-  session is lost at the next rebuild.
+- `coder-cli: <dir> (<volume|bind|home|image>, <writable|NOT writable by user>)`: what backs the
+  folder and whether it is writable. `home` means nothing is mounted (Envbuilder)
+  and the folder links into `~/.local/state/devcontainer-features` (ADR-0098);
+  `image` means the session is lost at the next rebuild.
 - `coder-cli-setup: login present (server: <url>)` when a non-empty `session`
   file exists, else `coder-cli-setup: no login yet (run: coder login <url>;
   ...)`. The check is the file's presence, not `coder whoami`, so it never
@@ -195,6 +196,19 @@ installing it.
 
 ## Changes
 
+### [1.2.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/coder-cli` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/coder-cli` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/coder-cli` to the repo's `postStartCommand`.
+
 ### [1.1.5] - 2026-11-03
 
 #### Changed
@@ -206,12 +220,6 @@ installing it.
 #### Added
 
 - This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
-
-### [1.1.3] - 2026-10-28
-
-#### Fixed
-
-- Build-time downloads retry on transient network errors, so a flaky connection no longer fails the container build outright. Rebuild the container to pick it up. No change to options or tasks; nothing to do. ([#94](https://github.com/nabil-becker/devcontainer-features/pull/94))
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/coder-cli/CHANGELOG.md).
 

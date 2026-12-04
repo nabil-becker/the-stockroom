@@ -81,9 +81,10 @@ folder, so the session survives rebuilds. Its `postCreateCommand` hook
 folder to the remote user through `dcf-persist` and reports, in the
 post-create log:
 
-- `argocd: <dir> (<volume|bind|image>, <writable|NOT writable by user>)`: what backs the
-  folder and whether it is writable. `image` means nothing is mounted and the
-  session is lost at the next rebuild.
+- `argocd: <dir> (<volume|bind|home|image>, <writable|NOT writable by user>)`: what backs the
+  folder and whether it is writable. `home` means nothing is mounted (Envbuilder)
+  and the folder links into `~/.local/state/devcontainer-features` (ADR-0098);
+  `image` means the session is lost at the next rebuild.
 - `argocd-setup: login present (current context: <name>)` when `config`
   holds a non-empty `contexts` list, else `argocd-setup: no login yet (run:
   argocd login <server>; ...)`. The file is only scanned; no token is printed
@@ -192,6 +193,19 @@ downloads the release binary directly and checks it against the release's
 
 ## Changes
 
+### [1.2.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/argocd` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/argocd` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/argocd` to the repo's `postStartCommand`.
+
 ### [1.1.5] - 2026-11-03
 
 #### Changed
@@ -203,12 +217,6 @@ downloads the release binary directly and checks it against the release's
 #### Added
 
 - This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
-
-### [1.1.3] - 2026-10-28
-
-#### Fixed
-
-- Build-time downloads retry on transient network errors, so a flaky connection no longer fails the container build outright. Rebuild the container to pick it up. No change to options or tasks; nothing to do. ([#94](https://github.com/nabil-becker/devcontainer-features/pull/94))
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/argocd/CHANGELOG.md).
 

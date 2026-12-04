@@ -250,7 +250,8 @@ never fails post-create - a missing git-dir mount is reported instead):
 
 - creates the folder of `GIT_CONFIG_GLOBAL` (git creates the file, not its
   parent) and hands it to the remote user, through the shared `dcf-persist`
-  helper, which also reports what backs it (`volume`, `bind` or `image`) and
+  helper, which also reports what backs it (`volume`, `bind`, `home` or `image`; `home`: no
+  mount, so the folder links into the home, ADR-0098) and
   whether it is writable;
 - the git dir: records `GIT_DIR`/`GIT_WORK_TREE` from `containerEnv`, or
   maps the workspace's `.git-dirs` pointer (above) and records that, or says
@@ -310,6 +311,19 @@ it.
 
 ## Changes
 
+### [1.5.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/git` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/git` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/git` to the repo's `postStartCommand`.
+
 ### [1.4.6] - 2026-11-03
 
 #### Changed
@@ -321,12 +335,6 @@ it.
 #### Added
 
 - This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
-
-### [1.4.4] - 2026-10-28
-
-#### Fixed
-
-- The install no longer fails sporadically: every download error is retried, and a check no longer closes its pipe early under `pipefail`. Rebuild to pick it up; no change to options or tasks. ([#89](https://github.com/nabil-becker/devcontainer-features/pull/89))
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/git/CHANGELOG.md).
 

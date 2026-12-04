@@ -638,6 +638,19 @@ the CLI) contend for `.claude.json.lock`; run one.
 
 ## Changes
 
+### [1.16.0] - 2026-12-04
+
+#### Changed
+
+- Where no mount backs the state folder `/var/lib/devcontainer-features/claude-code` (Envbuilder, so Coder, ignores Feature
+  `mounts`), the vendored `dcf-persist` now links it to
+  `~/.local/state/devcontainer-features/claude-code` (mode 700) when the home folder is on a
+  volume, so logins and settings survive a restart, and reports the backing as `home`
+  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
+
+Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
+`dcf-persist /var/lib/devcontainer-features/claude-code` to the repo's `postStartCommand`.
+
 ### [1.15.4] - 2026-12-02
 
 #### Fixed
@@ -673,29 +686,6 @@ version has no Stop hook until it starts fresh: `agents stop <name>`, `agents re
   unattached session again. To give it its facilitator identity: `agents stop <name>`, then
   `agents reset <name> --purge` (add `--force` when the checkout has untracked files), then `agents up`.
   The message, NOTES and the 1.15.2 entry say so. No action beyond a rebuild.
-
-### [1.15.2] - 2026-12-01
-
-#### Fixed
-
-- **A resident agent now attaches to the facilitator** (backlog `agents-mcp-config-token`). 1.15.1 put
-  `FACILITATOR_HANDLE` and `FACILITATOR_TOKEN` in the environment of the `claude` it ran, but a background
-  session (`claude --bg`) is spawned by Claude Code's background service, which never sees that environment:
-  the facilitator MCP server refused with "no handle" and `facilitator status` showed the agent not attached.
-  `agent-adapter-claude` now gives each registered agent its own MCP config,
-  `$CLAUDE_CONFIG_DIR/agent-adapter-claude/facilitator-mcp/<name>.json` (owner-only), passed with
-  `--mcp-config` to every start, wake and resume: one server named `facilitator` that sets the handle and
-  reads the token from `$FACILITATOR_HOME/tokens/<name>` when it starts. No token is in the file, on a command
-  line or in the session's environment any more; the agent's other MCP servers stay (no
-  `--strict-mcp-config`), and this server wins over a shared `facilitator` entry of any scope.
-- **The adapter no longer makes the shared user-scope entry** (`claude mcp add --scope user facilitator --
-  facilitator mcp`); one it made before is left alone (a person may use it).
-- **A resident's first message** now goes right after `--name`, before the agent's args: after a flag that
-  takes several values (`--add-dir`, which an agent with its own registry skills gets, or `--mcp-config`) it was
-  read as one more value and the resident never began its loop.
-
-**Rebuild** the container to get it. A resident session started under 1.15.1 is woken as it is and stays
-unattached (one line says so); to start it fresh with its identity see 1.15.3 (`agents reset <name>` alone does not).
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/claude-code/CHANGELOG.md).
 
