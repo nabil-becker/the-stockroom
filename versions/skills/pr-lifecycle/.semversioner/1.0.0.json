@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "First release: the generic PR lifecycle checklist and the-stockroom reference.",
+      "type": "major"
+    }
+  ],
+  "created_at": "2026-12-04T04:35:18+00:00",
+  "version": "1.0.0"
+}
