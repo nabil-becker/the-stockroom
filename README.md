@@ -10,8 +10,10 @@ The dev container in `.devcontainer/` is infrastructure as code: every machine b
 environment from what is committed.
 
 - `Dockerfile` pins the base image and the uv and ShellCheck images by tag and digest.
-- `devcontainer.json` gives every Feature option that picks a tool version an exact value;
-  `devcontainer-lock.json` pins each Feature's digest. The lint tools (ShellCheck, yamllint,
+- `devcontainer.json` references every Feature by its exact version (`name:1.2.3`) and gives
+  every option that picks a tool version an exact value; `devcontainer-lock.json` pins each
+  Feature's digest. Coder builds with envbuilder, which ignores the lock and caches a Feature's
+  install by its reference, so a major tag (`name:1`) would keep an old release after a rebuild. The lint tools (ShellCheck, yamllint,
   PowerShell with Pester and PSScriptAnalyzer) match the collection's lint toolchain.
 - `.python-version` and `uv.lock` pin Python (3.14, installed by uv) and the Python tools.
   Post-create runs `task env:setup`, which syncs `.venv` from `uv.lock`; run it again after

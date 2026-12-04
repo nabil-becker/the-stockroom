@@ -7,9 +7,9 @@ from check import record, stale_errors, static_errors
 
 DIGEST = "@sha256:" + "0" * 64
 SHELLCHECK = f"FROM koalaman/shellcheck:v0.11.0{DIGEST} AS shellcheck\n"
-COMMON = "ghcr.io/devcontainers/features/common-utils:2"
-TASK = "ghcr.io/nabil-becker/devcontainer-features/go-task:1"
-YAMLLINT = "ghcr.io/devcontainers-extra/features/yamllint:2"
+COMMON = "ghcr.io/devcontainers/features/common-utils:2.7.2"
+TASK = "ghcr.io/nabil-becker/devcontainer-features/go-task:1.2.2"
+YAMLLINT = "ghcr.io/devcontainers-extra/features/yamllint:2.0.18"
 
 
 class Environment(unittest.TestCase):
@@ -47,12 +47,12 @@ class Environment(unittest.TestCase):
     def test_floating_or_default_versions_and_unknown_features_are_flagged(self):
         self.features[TASK] = {"version": "latest"}
         self.features[COMMON] = {}
-        self.features["ghcr.io/example/features/mystery:1"] = {}
+        self.features["ghcr.io/example/features/mystery:1.0.0"] = {}
         self.write_config()
         errors = "\n".join(static_errors(self.root))
         self.assertIn(f"{TASK}: set version to an exact version (or none), not 'latest'", errors)
         self.assertIn(f"{COMMON}: set upgradePackages to false", errors)
-        self.assertIn("mystery:1: unknown to tools/environment/check.py", errors)
+        self.assertIn("mystery:1.0.0: unknown to tools/environment/check.py", errors)
         del self.features[TASK]["version"]
         self.write_config()
         self.assertIn(f"{TASK}: set version to an exact version (or none), not its default",
@@ -87,6 +87,15 @@ class Environment(unittest.TestCase):
             f"{YAMLLINT}: version is '1.37.0', the collection's lint toolchain pins '1.38.0' "
             "(devcontainer-features/.devcontainer/devcontainer.json): change both together",
         ])
+
+    def test_a_feature_must_be_referenced_by_its_exact_version(self):
+        major = "ghcr.io/nabil-becker/devcontainer-features/go-task:1"
+        self.features = {major if ref == TASK else ref: options for ref, options in self.features.items()}
+        self.features["./features/local"] = {}
+        self.write_config()
+        errors = [e for e in static_errors(self.root) if "reference the Feature" in e]
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith(f"{major}: reference the Feature by its exact version"))
 
     def test_the_record_is_kept_and_only_a_real_change_makes_the_container_stale(self):
         self.assertIn("run task env:setup", stale_errors(self.root, self.state)[0])
