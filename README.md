@@ -77,6 +77,10 @@ layers:
         format: skills
 ```
 
+This repo's own skill, `pr-lifecycle` (`.github/skills/pr-lifecycle/`), joins the same way: add a
+`git` source on this repository with `path: .github/skills/pr-lifecycle` and `format: skills`.
+Copilot CLI also reads it directly from `.github/skills/` in a clone.
+
 Component-registry 2.2.0 and earlier refuse `format` and resolve nothing. So the order is: release
 component-registry 2.3.0, bump the workstation's pin and refresh `devcontainer-lock.json`, then
 add the layer.
