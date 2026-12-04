@@ -66,3 +66,10 @@ class ArtifactVersions(unittest.TestCase):
         record.write_text('{"version":"9.0.0","changes":[]}')
         with self.assertRaisesRegex(ValueError, "matching Semversioner release"):
             self.history("one")
+
+    def test_skill_version_is_read_from_front_matter_metadata(self):
+        folder = self.root / "skills/demo"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text('---\nname: demo\nmetadata:\n  version: "0.0.0"\n---\n')
+        artifact = inventory(self.root)["skills/demo"]
+        self.assertEqual(artifact.version_field()[1][1], "0.0.0")

@@ -37,6 +37,11 @@ def inventory(root: Path) -> dict[str, Artifact]:
     }
     for p in (collection / "components").glob("*/COMPONENT_VERSION"):
         artifacts[f"components/{p.parent.name}"] = Artifact(p, rf"^({SEMVER})$", p.with_name("CHANGELOG.md"))
+    for p in (root / "skills").glob("*/SKILL.md"):
+        # Agent Skills keep a version under the spec's `metadata` map.
+        artifacts[f"skills/{p.parent.name}"] = Artifact(
+            p, rf'^  version: "({SEMVER})"$', p.with_name("CHANGELOG.md")
+        )
     # The two bundle architectures and the node image all use the application version.
     artifacts["bundles/facilitator"] = Artifact(
         collection / "src/facilitator/facilitator/__init__.py", rf'^__version__ = "({SEMVER})"$'

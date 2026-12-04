@@ -77,6 +77,12 @@ layers:
         format: skills
 ```
 
+The stockroom offers Agent Skills under `skills/<name>/`, versioned as the artifact type `skills`
+(`metadata.version` in `SKILL.md`). `pr-lifecycle` is the first: a generic `SKILL.md` plus
+`references/the-stockroom.md` for this repo. Any repo, this one included, takes it with
+`format: skills` (`kind: path, path: skills` here; a `git` source with `path: skills/pr-lifecycle`
+elsewhere).
+
 Component-registry 2.2.0 and earlier refuse `format` and resolve nothing. So the order is: release
 component-registry 2.3.0, bump the workstation's pin and refresh `devcontainer-lock.json`, then
 add the layer.
