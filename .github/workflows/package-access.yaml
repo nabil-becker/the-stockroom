@@ -1,0 +1,37 @@
+name: Package access
+# Checks that this repository's GITHUB_TOKEN may push to every
+# ghcr.io/nabil-becker/devcontainer-features package, without publishing: it opens a blob upload
+# session (which ghcr discards unused) per package. Packages first published from the old
+# devcontainer-features repository need the-stockroom added under "Manage Actions access" (Write).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Try a push session per package
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          denied=0
+          for id in "" $(ls devcontainer-features/src); do
+            repo="$OWNER/devcontainer-features${id:+/$id}"
+            bearer="$(curl -fsS -u "$OWNER:$TOKEN" "https://ghcr.io/token?scope=repository:$repo:push,pull" | jq -r .token)"
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $bearer" \
+              "https://ghcr.io/v2/$repo/blobs/uploads/")"
+            if [ "$code" = 202 ]; then
+              echo "ok      $repo"
+            else
+              echo "::error::no write access to ghcr.io/$repo (HTTP $code): add $GITHUB_REPOSITORY under Manage Actions access"
+              denied=$((denied + 1))
+            fi
+          done
+          echo "$denied package(s) without write access" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$denied" -eq 0 ]
