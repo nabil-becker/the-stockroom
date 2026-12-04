@@ -1,0 +1,18 @@
+# The owner's personal agent instructions (instructions/AGENTS.md), written into each CLI's home by
+# component-registry outputs (2.6.0, ADR-0100). A drop-in, not registry.yml: component-registry
+# 2.4.0 and older refuse the outputs: key there but never read registry.d.
+layers:
+  - id: stockroom-instructions
+    at: /
+    sources:
+      - kind: path
+        path: instructions
+outputs:
+  # Copilot CLI's personal instructions; a file already there that the registry did not write is left.
+  - file: AGENTS.md
+    to: $COPILOT_HOME/copilot-instructions.md
+    heading: false
+  # A Claude Code user rule (~/.claude/rules/*.md), so the owner's own CLAUDE.md is never touched.
+  - file: AGENTS.md
+    to: $CLAUDE_CONFIG_DIR/rules/registry.md
+    heading: false

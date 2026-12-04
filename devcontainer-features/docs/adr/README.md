@@ -148,3 +148,4 @@ numbering and a row below.
 | [0097](0097-a-source-may-be-a-folder-of-agent-skills-checked-against-the-specification-and-its-skills-keep-their-own-names.md) | A source may be a folder of Agent Skills, checked against the specification, and its skills keep their own names | accepted | 2026-12-03 |
 | [0098](0098-a-feature-s-state-folder-falls-back-to-the-home-when-the-engine-gives-it-no-mount.md) | A Feature's state folder falls back to the home when the engine gives it no mount | accepted | 2026-12-04 |
 | [0099](0099-the-layer-list-may-be-several-files-so-personal-layers-stay-out-of-a-committed-file.md) | The layer list may be several files, so personal layers stay out of a committed file | accepted | 2026-12-04 |
+| [0100](0100-the-registry-writes-text-file-outputs-merged-from-its-layers-but-never-over-a-file-it-did-not-write.md) | The registry writes text file outputs merged from its layers, but never over a file it did not write | accepted | 2026-12-04 |

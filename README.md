@@ -95,6 +95,20 @@ Component-registry 2.2.0 and earlier refuse `format` and resolve nothing. So the
 component-registry 2.3.0, bump the workstation's pin and refresh `devcontainer-lock.json`, then
 add the layer.
 
+### Personal agent instructions
+
+`instructions/AGENTS.md` holds the owner's agent instructions. The drop-in
+`.devcontainer/registry.d/10-instructions.yml` adds it as a layer and, through component-registry
+`outputs:` (2.6.0, ADR 0100), writes it to `$COPILOT_HOME/copilot-instructions.md` and to the Claude
+Code user rule `$CLAUDE_CONFIG_DIR/rules/registry.md`. The registry never overwrites a file it did
+not write; `task component-registry:explain -- outputs` says what it did. The 2.4.0 pin ignores
+`registry.d`, so this takes effect once the pin is 2.6.0.
+
+Another repo takes the same file with its own layer and `outputs:` (a `git` source with
+`url: "https://github.com/nabil-becker/the-stockroom"` and `path: instructions`), in its
+`registry.yml`, in a git-ignored `.devcontainer/registry.d/*.local.yml`, or in a folder named by
+`COMPONENT_REGISTRY_DIRS`.
+
 ## Artifact versions
 
 Each independently versioned artifact has a [Semversioner](https://github.com/raulgomis/semversioner)

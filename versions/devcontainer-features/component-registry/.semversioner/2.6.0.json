@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Text file outputs (ADR-0100): outputs: in the layer list merges a file such as AGENTS.md from the applying layers and writes it into the home, never over a file the registry did not write; dcf-registry explain outputs.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-04T17:59:46+00:00",
+  "version": "2.6.0"
+}

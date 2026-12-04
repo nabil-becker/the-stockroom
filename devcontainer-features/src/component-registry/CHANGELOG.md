@@ -7,6 +7,27 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.6.0] - 2026-12-04
+
+### Added
+
+- Text file outputs (ADR-0100). A top-level `outputs:` in the layer list (any of its files; a
+  drop-in may hold only outputs) names a `file` in each layer copy and a target `to`, such as
+  `AGENTS.md` to `$COPILOT_HOME/copilot-instructions.md`. `resolve` merges the file from every
+  applying layer, lowest first, under `## Layer <id>` like stacked text (`heading: false` drops
+  it; `layers: [..]` filters; namespaced layers only when named). A file that is not text (a
+  symlink, a NUL byte, invalid UTF-8, over 256 KiB) is skipped and said.
+- `to` starts with `~/` or `$HOME`, `$COPILOT_HOME`, `$CLAUDE_CONFIG_DIR`, `$XDG_<X>_HOME` or
+  `$COMPONENT_REGISTRY_OUTPUT_<X>`; no `..`, no hidden folder. A bad or unset target skips that
+  output, said, never fatal.
+- The registry writes a target only when it is absent or it wrote it and nobody changed it since
+  (`outputs.tsv` in the state folder); a person's own or edited file is left. An unchanged file
+  no layer gives any more is removed. Only a resolve for your own path writes.
+- `dcf-registry explain outputs` shows each output, its target, state and contributing layers.
+
+Action: none. To use outputs, put them in a `registry.d` drop-in while any container still runs
+2.4.0 or older (they refuse the key in `registry.yml`).
+
 ## [2.5.0] - 2026-12-04
 
 ### Added
