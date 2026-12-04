@@ -32,7 +32,7 @@ Shared helpers used by this collection's Features: dcf-persist (installed, also 
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [windows-workstation-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/windows-workstation-devhost.md)
+Used in: [windows-workstation-devhost](../../docs/reference-architectures/windows-workstation-devhost.md)
 
 ## What `dcf-persist` does
 

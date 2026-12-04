@@ -68,8 +68,8 @@ Used in: none yet
 ## What it is
 
 A registry for agentic components, shaped like the Windows Registry without being it
-([ADR-0063](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0063-agentic-components-live-in-a-registry-of-layers-shaped-like-the-windows-registry-and-merge-by-value-type.md),
-[the proposal](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/proposals/component-registry.md)).
+([ADR-0063](../../docs/adr/0063-agentic-components-live-in-a-registry-of-layers-shaped-like-the-windows-registry-and-merge-by-value-type.md),
+[the proposal](../../docs/proposals/component-registry.md)).
 A skill is written once; an organization, a department, a team and one person each adapt it in
 their own **registry layer**, kept wherever they keep things. Layers are like hives, paths like
 keys, typed `:key` values like registry values, locks like Group Policy; `resolve` builds the merged
@@ -402,7 +402,7 @@ last good copy.
 
 With `format: skills` a source's copy is read as a folder of
 [Agent Skills](https://agentskills.io/specification), not `*.layer` files
-([ADR-0097](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0097-a-source-may-be-a-folder-of-agent-skills-checked-against-the-specification-and-its-skills-keep-their-own-names.md)),
+([ADR-0097](../../docs/adr/0097-a-source-may-be-a-folder-of-agent-skills-checked-against-the-specification-and-its-skills-keep-their-own-names.md)),
 so a published skill repository is used as it is, with no `.layer` file written for it.
 
 - **Which folders.** When the copy root holds a `SKILL.md`, the root is one skill, named after the
@@ -579,7 +579,7 @@ registry leaves it and says so: move your text into a layer, or point `to:` else
 ## A view per agent path (1.8.0)
 
 Agents with different `registry-path`s in one container each get the skills their path resolves
-([ADR-0074](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0074-each-agent-reads-the-skills-its-registry-path-resolves-through-an-added-directory-and-the-personal-folder-keeps-what-every-agent-shares.md),
+([ADR-0074](../../docs/adr/0074-each-agent-reads-the-skills-its-registry-path-resolves-through-an-added-directory-and-the-personal-folder-keeps-what-every-agent-shares.md),
 it amends ADR-0064's "one per container").
 
 ```text
@@ -626,7 +626,7 @@ it amends ADR-0064's "one per container").
 ## Vendor templates (1.11.0)
 
 Each vendor's files are rendered from templates by `minijinja-cli`, and the merge is unchanged
-([ADR-0077](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0077-each-vendors-files-are-rendered-from-templates-by-minijinja-cli-and-the-merge-is-unchanged.md)).
+([ADR-0077](../../docs/adr/0077-each-vendors-files-are-rendered-from-templates-by-minijinja-cli-and-the-merge-is-unchanged.md)).
 The merge (who wins, locks, `explain`) still makes the resolved view; the last step, writing the
 files a CLI reads, is a template: the vendor's file with blanks, filled from the view. The
 collection supplies the base; you replace it, change one block of it, or bring your own. Nobody

@@ -2,7 +2,8 @@
 # The shutdown check of this repository: devcontainer:stop and :rebuild run it
 # inside the container, from the workspace folder, before stopping it (run it
 # yourself with `task shutdown:check` or `task devcontainer:prepshutdown`).
-# Contract: bootstrap/SHUTDOWN.md in github.com/nabil-becker/devcontainer-features.
+# Contract: devcontainer-features/bootstrap/SHUTDOWN.md in
+# github.com/nabil-becker/the-stockroom.
 #
 #   exit 0      safe to stop (anything worth knowing is printed, not refused)
 #   non-zero    refuse the stop; say what to fix above the exit

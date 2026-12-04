@@ -46,7 +46,7 @@ Installs the OpenBao CLI (https://openbao.org), the open-source Vault fork, as a
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [secrets-with-openbao](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/secrets-with-openbao.md)
+Used in: [secrets-with-openbao](../../docs/reference-architectures/secrets-with-openbao.md)
 
 ## What it installs
 

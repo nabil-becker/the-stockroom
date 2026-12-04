@@ -18,7 +18,7 @@
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [windows-workstation-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/windows-workstation-devhost.md), [agentic-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/agentic-devhost.md)
+Used in: [windows-workstation-devhost](../../docs/reference-architectures/windows-workstation-devhost.md), [agentic-devhost](../../docs/reference-architectures/agentic-devhost.md)
 
 ## Participants (`participants`, 1.10.0)
 
@@ -145,7 +145,7 @@ release keeps the three scripts working; each prints one line on stderr saying i
 and that **claude-code 2.0 removes it** (`claude-fleet` says it once, not again for the
 `claude-host` it calls). `task claude-code:host` and `task claude-code:fleet` say so in their
 descriptions. The migration for a consuming repository is in
-[docs/migrations/agents.md](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/migrations/agents.md).
+[docs/migrations/agents.md](../../docs/migrations/agents.md).
 
 ## The agents adapter (`agent-adapter-claude`, 1.7.0)
 
@@ -273,7 +273,7 @@ with Copilot's by `task common:check` (claude-code 1.14.2); only Claude Code's p
 the adapter's own.
 
 Agents with different `registry-path`s in one container each read their own resolved skills, under
-one login and one Claude Code state ([ADR-0074](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/adr/0074-each-agent-reads-the-skills-its-registry-path-resolves-through-an-added-directory-and-the-personal-folder-keeps-what-every-agent-shares.md)).
+one login and one Claude Code state ([ADR-0074](../../docs/adr/0074-each-agent-reads-the-skills-its-registry-path-resolves-through-an-added-directory-and-the-personal-folder-keeps-what-every-agent-shares.md)).
 
 ```text
   dcf-registry handover claude <agent> <folder> --as <its path>

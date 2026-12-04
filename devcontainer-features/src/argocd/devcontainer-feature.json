@@ -3,8 +3,8 @@
   "version": "1.2.0",
   "name": "Argo CD CLI",
   "description": "Installs the Argo CD CLI (https://argo-cd.readthedocs.io) as a release binary at /usr/local/bin/argocd, verified against the release's cli_checksums.txt. Pin version to your Argo CD server version. The login session lives in ARGOCD_CONFIG_DIR at /var/lib/devcontainer-features/argocd, a named volume the Feature mounts so it survives rebuilds; the argocd-setup post-create hook hands the folder to the remote user.",
-  "documentationURL": "https://github.com/nabil-becker/devcontainer-features/tree/main/src/argocd",
-  "licenseURL": "https://github.com/nabil-becker/devcontainer-features/blob/main/LICENSE",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/argocd",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
   "options": {
     "installTaskfile": {
       "type": "boolean",

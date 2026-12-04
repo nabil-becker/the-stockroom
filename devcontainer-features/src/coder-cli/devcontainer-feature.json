@@ -3,8 +3,8 @@
   "version": "1.2.0",
   "name": "Coder CLI",
   "description": "Installs the Coder CLI (https://coder.com) as a release binary at /usr/local/bin/coder, verified against the release's coder_<version>_checksums.txt. Pin version to your coderd server version to avoid 'version mismatch' warnings. The login session lives in CODER_CONFIG_DIR at /var/lib/devcontainer-features/coder-cli, a named volume the Feature mounts so it survives rebuilds; the coder-cli-setup post-create hook hands the folder to the remote user.",
-  "documentationURL": "https://github.com/nabil-becker/devcontainer-features/tree/main/src/coder-cli",
-  "licenseURL": "https://github.com/nabil-becker/devcontainer-features/blob/main/LICENSE",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/coder-cli",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
   "options": {
     "installTaskfile": {
       "type": "boolean",

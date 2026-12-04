@@ -44,7 +44,7 @@ One fixed path in the devcontainer (mountPoint, default /mnt/cloud-folder) for a
 
 Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: [windows-workstation-devhost](https://github.com/nabil-becker/devcontainer-features/blob/main/docs/reference-architectures/windows-workstation-devhost.md)
+Used in: [windows-workstation-devhost](../../docs/reference-architectures/windows-workstation-devhost.md)
 
 ## What it gives you
 
@@ -276,7 +276,7 @@ then SIGTERM; `task cloud-folder:start` starts it again. No container `entrypoin
 
 **The shutdown check.** `cloud-folder-setup shutdown-check [SECONDS]` (task
 `cloud-folder:shutdown-check WAIT=<seconds>`) is for a repository's own `shutdown:check`
-([bootstrap/SHUTDOWN.md](https://github.com/nabil-becker/devcontainer-features/blob/main/bootstrap/SHUTDOWN.md)).
+([bootstrap/SHUTDOWN.md](../../bootstrap/SHUTDOWN.md)).
 In sync mode it exits `1` (refusing the stop) while a sync runs, after waiting up to SECONDS
 (default 60, or `CLOUD_FOLDER_SHUTDOWN_WAIT`) for it to end, and while files in the folder
 changed since the last successful sync started, saying to run `task cloud-folder:sync` first. In
