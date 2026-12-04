@@ -229,20 +229,20 @@ def test_a_pinned_digest_wins_over_the_sums():
         assert r.returncode == 1 and "does not match the one pinned in digests.txt" in r.stderr, r.stderr
 
 
-def test_pinned_bundle_download_uses_its_release_repository():
+def test_pinned_bundle_download_uses_the_stockroom_for_every_version():
     with tempfile.TemporaryDirectory() as t:
         feature = Path(t) / "feature"
         shutil.copytree(_UNPINNED, feature)
         curl = Path(t) / "curl"
         curl.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 22\n')
         curl.chmod(0o755)
-        for version, repo in (("0.9.0", "devcontainer-features"), ("0.10.0", "the-stockroom")):
+        for version in ("0.3.0", "0.9.8", "0.10.0"):
             asset = f"facilitator-{version}-linux-{ARCH}.tar.gz"
             (feature / "digests.txt").write_text(f"{'0' * 64}  {asset}\n")
             env = clean_env(DESTDIR=f"{t}/root", BUNDLEVERSION=version, PATH=f"{t}:{os.environ['PATH']}")
             r = subprocess.run(["bash", str(feature / "install.sh")], env=env, capture_output=True, text=True)
             assert r.returncode == 22, r.stderr
-            assert f"https://github.com/nabil-becker/{repo}/releases/download/facilitator-bundle-v{version}/{asset}" in r.stdout
+            assert f"https://github.com/nabil-becker/the-stockroom/releases/download/facilitator-bundle-v{version}/{asset}" in r.stdout
 
 
 if __name__ == "__main__":

@@ -196,8 +196,8 @@ the same bytes on one build host (sorted names, owner 0, times clamped to the so
    Feature tests (git-ignored);
 2. `FACILITATOR_ASSETS=<folder>` holding that file, for offline builds;
 3. the release `facilitator-bundle-v<bundleVersion>`, **when `digests.txt` pins the asset**:
-   downloaded and checked against the pin. Bundles 0.3.0 through 0.9.8 come from
-   `nabil-becker/devcontainer-features`; subsequent releases come from `nabil-becker/the-stockroom`;
+   downloaded from `nabil-becker/the-stockroom` and checked against the pin (bundles 0.3.0 through 0.9.8 are
+   re-hosted there, byte for byte, from the archived `nabil-becker/devcontainer-features`);
 4. otherwise the bundle is **built here from the Feature's own source** by `bundle-build.sh` (a byte-identical
    copy of the script, `task bundle:check`), each upstream piece checked against the script's pins. This is how
    0.3.0 installed, published before its bundle; since 0.3.1 `digests.txt` pins the release
@@ -1770,6 +1770,10 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 
 ## Changes
 
+### [0.10.1] - 2026-12-04
+
+- Download every pinned bundle, including 0.3.0 through 0.9.8, from nabil-becker/the-stockroom, where they are re-hosted byte for byte from the archived nabil-becker/devcontainer-features.
+
 ### [0.10.0] - 2026-12-04
 
 #### Changed
@@ -1811,17 +1815,6 @@ token is refused inside an agent's job and by a session's approve tool.
   backgrounded receive keeps its loop (a resident stopped after 55 bare `{"message": null}`). Added fields only.
 - `bundleVersion` defaults to `0.9.8`; the node bundle `facilitator-bundle-v0.9.8` is pinned in `digests.txt` once the
   release publishes it. Rebuild (a hub: its image) to take it.
-
-### [0.9.7] - 2026-12-01
-
-**The one-line `expose` entry in NOTES now works.** `build: { policies: [private], approval: none }` was refused by
-`facilitator check` (`bad-yaml: a flow map is {key: value, ...} with plain values`), and a node whose `mesh.yml` has a
-finding runs standalone, so copying the docs cut it off the mesh. A flow map may now hold a flow list of plain values
-(`{ policies: [private, public], approval: none }`) and means the same as the block form. A nested map inside a flow
-map is still refused (use the block form). Rebuild (a hub: its image) to take it; a `mesh.yml` that already works is
-unchanged.
-- `bundleVersion` defaults to `0.9.7`; the node bundle `facilitator-bundle-v0.9.7` is pinned in `digests.txt` once the
-  release publishes it.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/facilitator/CHANGELOG.md).
 
