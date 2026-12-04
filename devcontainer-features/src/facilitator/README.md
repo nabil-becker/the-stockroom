@@ -212,10 +212,10 @@ layer cache of the Feature's step (and `FACILITATOR_ASSETS` for offline builds).
 
 ```sh
 v=0.3.0; tag=facilitator-bundle-v$v
-gh release download $tag --repo nabil-becker/devcontainer-features --pattern 'SHA256SUMS' --pattern "facilitator-$v-linux-amd64.tar.gz"
+gh release download $tag --repo nabil-becker/the-stockroom --pattern 'SHA256SUMS' --pattern "facilitator-$v-linux-amd64.tar.gz"
 sha256sum -c --ignore-missing SHA256SUMS                       # the file against the release's sums
 grep "facilitator-$v-linux-amd64.tar.gz" src/facilitator/digests.txt   # the same digest as the Feature's pin
-gh attestation verify facilitator-$v-linux-amd64.tar.gz --repo nabil-becker/devcontainer-features   # built by release-bundle
+gh attestation verify facilitator-$v-linux-amd64.tar.gz --repo nabil-becker/devcontainer-features   # 0.3.0-0.9.8 were built by its release-bundle
 tar -xzOf facilitator-$v-linux-amd64.tar.gz facilitator/MANIFEST.json   # what is inside, and each piece's SHA-256
 ```
 
