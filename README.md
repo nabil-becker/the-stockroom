@@ -38,9 +38,9 @@ claude-code, component-registry, openbao and sign-packet state folders: without 
 mount it links each to `~/.local/state/devcontainer-features/<id>`; it skips real
 mounts and never fails.
 Copilot's state is not in that list: `copilot-home` (its Feature) links it to `~/.copilot`.
-Before the facilitator spoke starts, post-start runs `task component-registry:refresh` so Copilot and
+After the facilitator spoke starts, post-start runs `task component-registry:refresh` so Copilot and
 Claude Code get the registry's skills and instructions again (Envbuilder runs no Feature
-hook); it is non-fatal and may take minutes on a slow home volume.
+hook); it is non-fatal and runs last because it may take minutes on a slow home volume.
 
 The root workspace is node `0-stockroom`, a spoke of the Primary hub (trust
 domain `cluster.local`), exposing only `stella`. Post-create writes `mesh.yml`
