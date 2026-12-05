@@ -77,7 +77,7 @@
     },
     // facilitator: MCP-based conversations between agents of any vendor in this devcontainer.
     // Its bundleVersion default is a pinned release, fixed by the Feature's locked digest.
-    "ghcr.io/nabil-becker/devcontainer-features/facilitator:0.10.0": {}
+    "ghcr.io/nabil-becker/devcontainer-features/facilitator:0.10.1": {}
   },
   // Syncs .venv (Python from .python-version, packages from uv.lock) and records the definition
   // this container was created from, which `task env:check` compares after a pull.
