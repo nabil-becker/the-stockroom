@@ -89,7 +89,7 @@
   // (copilot is not in the dcf-persist list: its Feature keeps the login there). Then the
   // registry refresh hands the skills and instructions over again (no Feature hook does it here)
   // before the spoke starts; it can take minutes on a slow home volume and never fails the start.
-  "postStartCommand": ["bash", "-c", "dcf-persist /var/lib/devcontainer-features/{gh,git,claude-code,component-registry,openbao,sign-packet} || true; copilot-home || true; task -s component-registry:refresh >/dev/null || true; bash .devcontainer/facilitator-spoke.sh start stella"],
+  "postStartCommand": ["bash", "-c", "dcf-persist /var/lib/devcontainer-features/{gh,git,claude-code,component-registry,openbao,sign-packet} || true; copilot-home || true; bash .devcontainer/facilitator-spoke.sh start stella; task -s component-registry:refresh >/dev/null || true"],
   // The host, as the launcher (task devcontainer:up) found it: it sets these in its
   // own environment before it runs the devcontainer CLI, and ${localEnv} passes them
   // on. Features read them (unset = an unknown host, they use defaults); nothing in
