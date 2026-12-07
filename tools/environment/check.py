@@ -37,7 +37,10 @@ FLOATING = {"", "latest", "stable", "lts", "current", "preview", "prerelease"}
 # exact version (or "none"). A Feature missing here fails the check: add it, with () when no
 # option picks a version (its digest in devcontainer-lock.json then fixes what it installs).
 VERSION_OPTIONS = {
+    # Local Features (.devcontainer/features/*) that stand in for a published one envbuilder can't build.
+    "./features/yamllint": ("version",),
     "ghcr.io/devcontainers/features/common-utils": (),
+    "ghcr.io/devcontainers/features/copilot-cli": ("version",),
     "ghcr.io/devcontainers/features/docker-outside-of-docker": ("version", "mobyBuildxVersion", "dockerDashComposeVersion"),
     "ghcr.io/devcontainers/features/kubectl-helm-minikube": ("version", "helm", "minikube"),
     "ghcr.io/devcontainers/features/node": ("version", "nvmVersion", "npmVersion", "pnpmVersion"),
@@ -155,7 +158,8 @@ def static_errors(root: Path) -> list[str]:
                           "with the same options")
             continue
         mine, mine_options = own[feature_id(ref)]
-        if not ref.startswith(".") and mine != ref:
+        # A local Feature may stand in for the collection's published one (same options).
+        if not ref.startswith(".") and not mine.startswith(".") and mine != ref:
             errors.append(f"{mine}: use {ref}, the reference the collection's lint toolchain uses")
         for option, value in options.items():
             if mine_options.get(option) != value:

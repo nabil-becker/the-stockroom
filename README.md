@@ -14,7 +14,8 @@ environment from what is committed.
   every option that picks a tool version an exact value; `devcontainer-lock.json` pins each
   Feature's digest. Coder builds with envbuilder, which ignores the lock and caches a Feature's
   install by its reference, so a major tag (`name:1`) would keep an old release after a rebuild. The lint tools (ShellCheck, yamllint,
-  PowerShell with Pester and PSScriptAnalyzer) match the collection's lint toolchain.
+  PowerShell with Pester and PSScriptAnalyzer) match the collection's lint toolchain; yamllint comes
+  from a local Feature (`.devcontainer/features/yamllint`), since the published one's pipx fails under envbuilder.
 - `.python-version` and `uv.lock` pin Python (3.14, installed by uv) and the Python tools.
   Post-create runs `task env:setup`, which syncs `.venv` from `uv.lock`; run it again after
   pulling a `uv.lock` change.

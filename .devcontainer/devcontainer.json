@@ -27,7 +27,9 @@
       "version": "7.6.7",
       "modules": "Pester==6.2.0,PSScriptAnalyzer==1.25.0"
     },
-    "ghcr.io/devcontainers-extra/features/yamllint:2.0.18": { "version": "1.38.0" },
+    // A local Feature, not ghcr.io/devcontainers-extra/features/yamllint: that one's pipx fails
+    // under envbuilder (Coder). Same version as the collection's lint toolchain (check.py compares).
+    "./features/yamllint": { "version": "1.38.0" },
     // Helm for the stockroom's charts (lint, package, push to an OCI registry); no cluster tools.
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1.3.2": {
       "version": "none",
@@ -53,7 +55,9 @@
     "ghcr.io/nabil-becker/devcontainer-features/git:1.5.0": {},
     "ghcr.io/nabil-becker/devcontainer-features/gh:1.2.0": { "version": "2.106.0" },
     "ghcr.io/nabil-becker/devcontainer-features/claude-code:1.16.0": { "participants": true, "version": "2.1.326" },
-    // The Feature pins the Copilot CLI itself (its dependsOn copilot-cli version).
+    // The Feature pins the Copilot CLI through its dependsOn on copilot-cli; envbuilder (Coder)
+    // ignores dependsOn, so copilot-cli is listed too, with the same version (keep them equal).
+    "ghcr.io/devcontainers/features/copilot-cli:1.1.4": { "version": "1.0.114" },
     "ghcr.io/nabil-becker/devcontainer-features/copilot:0.5.2": { "participants": true },
     // The component registry (ADR-0063): resolves .devcontainer/registry.yml into skills/agents
     // that claude-code and copilot (participants: true) hand to every agent at start.
