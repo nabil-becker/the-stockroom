@@ -88,6 +88,17 @@ class Environment(unittest.TestCase):
             "(devcontainer-features/.devcontainer/devcontainer.json): change both together",
         ])
 
+    def test_a_local_feature_may_stand_in_for_the_collections_lint_tool(self):
+        del self.features[YAMLLINT]
+        self.features["./features/yamllint"] = {"version": "1.38.0"}
+        self.write_config()
+        self.write(".devcontainer/devcontainer-lock.json", json.dumps({"features": {COMMON: {}, TASK: {}}}))
+        self.assertEqual(static_errors(self.root), [])
+        self.features["./features/yamllint"] = {"version": "1.37.0"}
+        self.write_config()
+        self.assertIn("./features/yamllint: version is '1.37.0', the collection's lint toolchain pins '1.38.0'",
+                      "\n".join(static_errors(self.root)))
+
     def test_a_feature_must_be_referenced_by_its_exact_version(self):
         major = "ghcr.io/nabil-becker/devcontainer-features/go-task:1"
         self.features = {major if ref == TASK else ref: options for ref, options in self.features.items()}

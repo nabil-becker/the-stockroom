@@ -1,0 +1,13 @@
+{
+  "id": "yamllint",
+  "version": "1.0.0",
+  "name": "yamllint",
+  "description": "yamllint at an exact version from PyPI, in its own venv on the distro python3, linked into /usr/local/bin. Stands in for ghcr.io/devcontainers-extra/features/yamllint, whose pipx fails under Envbuilder (Coder).",
+  "options": {
+    "version": {
+      "type": "string",
+      "default": "1.38.0",
+      "description": "The yamllint version (exact, as on PyPI)."
+    }
+  }
+}
