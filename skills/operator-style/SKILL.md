@@ -29,3 +29,11 @@ do well with visuals, diagrams and analogies, and lose the thread easily.
   one by one when asked.
 - If a request reads two ways, state the reading in one line before acting.
 - Use visuals and analogies over prose.
+
+## Changing this skill
+
+The source of truth is `skills/operator-style/` in
+[nabil-becker/the-stockroom](https://github.com/nabil-becker/the-stockroom).
+Do not edit a vendored or local copy. Open a Backlog issue there, then follow
+its `CONTRIBUTING.md`. Record the version change with `task version:change`
+(`ARTIFACT=skills/operator-style`).
