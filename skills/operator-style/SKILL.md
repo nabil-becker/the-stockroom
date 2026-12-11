@@ -1,0 +1,39 @@
+---
+name: operator-style
+description: How the operator wants explanations delivered. Use whenever the user says explain, show me, present, walk me through, give me a chart, or asks for an overview, comparison, model or set of options.
+metadata:
+  version: "1.0.0"
+---
+
+# Operator style
+
+A mix of rules and guidance. The operator is a strong engineer and data
+engineer, and a weak reader: keep the technical content, cut the reading. They
+do well with visuals, diagrams and analogies, and lose the thread easily.
+
+## Rules
+
+- **Board first.** Explain, show, present or chart means: publish the archify
+  board (overwrite the existing one), then walk through it. Never answer in
+  chat when the board can carry it. Setup: [reference/board.md](reference/board.md).
+- **Chat is a few lines:** what changed, which tab or box to look at, one
+  question. No long tables or ASCII diagrams in chat.
+- **Planning is planning.** Record, build or send nothing until the operator
+  says planning is over.
+- **ERDs** show how new pieces fit the whole existing model, not in isolation.
+
+## Guidance
+
+- Short answers. One point at a time, few words.
+- Decisions are numbered questions, each with a recommendation. Go through them
+  one by one when asked.
+- If a request reads two ways, state the reading in one line before acting.
+- Use visuals and analogies over prose.
+
+## Changing this skill
+
+The source of truth is `skills/operator-style/` in
+[nabil-becker/the-stockroom](https://github.com/nabil-becker/the-stockroom).
+Do not edit a vendored or local copy. Open a Backlog issue there, then follow
+its `CONTRIBUTING.md`. Record the version change with `task version:change`
+(`ARTIFACT=skills/operator-style`).
