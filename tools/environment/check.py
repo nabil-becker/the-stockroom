@@ -39,6 +39,7 @@ FLOATING = {"", "latest", "stable", "lts", "current", "preview", "prerelease"}
 VERSION_OPTIONS = {
     # Local Features (.devcontainer/features/*) that stand in for a published one envbuilder can't build.
     "./features/yamllint": ("version",),
+    "ghcr.io/devcontainers/features/azure-cli": ("version",),
     "ghcr.io/devcontainers/features/common-utils": (),
     "ghcr.io/devcontainers/features/copilot-cli": ("version",),
     "ghcr.io/devcontainers/features/docker-outside-of-docker": ("version", "mobyBuildxVersion", "dockerDashComposeVersion"),
