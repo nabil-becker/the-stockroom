@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "First release: a copy of the KGO Workshop's kgo-workshop-publish skill, for sessions that run where the Workshop's copy is not available.",
+      "type": "major"
+    }
+  ],
+  "created_at": "2026-12-11T00:00:00+00:00",
+  "version": "1.0.0"
+}
