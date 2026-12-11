@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "First release: adopted from the liz standard skills, reworded for a homelab GitOps stack.",
+      "type": "major"
+    }
+  ],
+  "created_at": "2026-12-11T00:00:00+00:00",
+  "version": "1.0.0"
+}

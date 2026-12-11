@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "First release: adapted from the liz stockroom's publish skill.",
+      "type": "major"
+    }
+  ],
+  "created_at": "2026-12-11T00:00:00+00:00",
+  "version": "1.0.0"
+}
