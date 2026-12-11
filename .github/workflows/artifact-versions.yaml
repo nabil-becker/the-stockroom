@@ -1,21 +1,9 @@
 name: Artifact versions
 on:
+  # No path filter: a required check must report on every PR (~10s run).
   pull_request:
-    paths:
-      - 'versions/**'
-      - 'tools/versioning/**'
-      - 'Taskfile.yml'
-      - 'devcontainer-features/src/*/devcontainer-feature.json'
-      - 'devcontainer-features/components/*/COMPONENT_VERSION'
-      - 'skills/*/SKILL.md'
-      - 'devcontainer-features/src/facilitator/facilitator/__init__.py'
-      - '.github/actions/check-artifact-versions/**'
-      - '.github/actions/setup-uv/**'
-      - '.github/workflows/artifact-versions.yaml'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.python-version'
-      - '.devcontainer/Dockerfile'
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
