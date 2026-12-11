@@ -2,7 +2,7 @@
 name: operator-style
 description: How the operator wants explanations delivered. Use whenever the user says explain, show me, present, walk me through, give me a chart, or asks for an overview, comparison, model or set of options.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Operator style
@@ -15,7 +15,8 @@ do well with visuals, diagrams and analogies, and lose the thread easily.
 
 - **Board first.** Explain, show, present or chart means: publish the archify
   board (overwrite the existing one), then walk through it. Never answer in
-  chat when the board can carry it. Setup: [reference/board.md](reference/board.md).
+  chat when the board can carry it. Setup and where to publish:
+  [reference/board.md](reference/board.md).
 - **Chat is a few lines:** what changed, which tab or box to look at, one
   question. No long tables or ASCII diagrams in chat.
 - **Planning is planning.** Record, build or send nothing until the operator
