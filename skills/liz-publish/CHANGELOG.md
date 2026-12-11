@@ -1,0 +1,6 @@
+# Changelog
+
+## [1.0.0] - 2026-12-11
+
+- First release: adapted from the liz stockroom's publish skill. Posts with an OpenBao-held token
+  injected by the workshop-secrets MCP instead of an Entra sign-in, to the workshop's own domain.
