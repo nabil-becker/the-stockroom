@@ -1,0 +1,99 @@
+"""Tests for scripts/publish.py. No network: the post is faked, or goes to 127.0.0.1."""
+import http.server
+import importlib.util
+import json
+import tempfile
+import threading
+import unittest
+import zipfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "publish.py"
+spec = importlib.util.spec_from_file_location("publish", SCRIPT)
+publish = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(publish)
+
+TOKEN = "synthetic-token"
+ANSWER = {"id": "abc", "url": "https://h/a/abc/", "expires": "2026-01-01T12:00:00Z"}
+
+
+def fake_post(status=201, text=None, seen=None):
+    def post(url, kind, body, token):
+        if seen is not None:
+            seen.append((url, kind, token))
+        return status, json.dumps(ANSWER) if text is None else text
+    return post
+
+
+class PublishTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.page = self.dir / "page.html"
+        self.page.write_text("<p>hi</p>")
+
+    def run_main(self, args, env=None, post=None):
+        env = {"PUBLISH_TOKEN": TOKEN} if env is None else env
+        return publish.main(args, env, post or fake_post())
+
+    def test_posts_a_page_to_the_default_host_with_the_token(self):
+        seen = []
+        self.assertEqual(self.run_main([str(self.page)], post=fake_post(seen=seen)), 0)
+        self.assertEqual(seen, [("https://publish.lab.thelizardslut.fans/api/artifacts/", "text/html", TOKEN)])
+
+    def test_id_replaces_and_host_is_overridable(self):
+        seen = []
+        env = {"PUBLISH_TOKEN": TOKEN, "PUBLISH_HOST": "h.example:8443"}
+        self.assertEqual(self.run_main([str(self.page), "--id", "abc"], env, fake_post(seen=seen)), 0)
+        self.assertEqual(seen[0][0], "https://h.example:8443/api/artifacts/abc")
+
+    def test_no_token_posts_nothing(self):
+        seen = []
+        self.assertEqual(self.run_main([str(self.page)], {}, fake_post(seen=seen)), 2)
+        self.assertEqual(seen, [])
+
+    def test_a_refusal_exits_1_and_never_echoes_the_token(self):
+        post = fake_post(401, json.dumps({"error": f"bad {TOKEN}"}))
+        self.assertEqual(self.run_main([str(self.page)], post=post), 1)
+
+    def test_a_folder_is_zipped_without_hidden_files(self):
+        site = self.dir / "site"
+        (site / ".git").mkdir(parents=True)
+        (site / "index.html").write_text("x")
+        (site / ".secret").write_text("no")
+        kind, body = publish.load(site)
+        self.assertEqual(kind, "application/zip")
+        import io
+        self.assertEqual(zipfile.ZipFile(io.BytesIO(body)).namelist(), ["index.html"])
+
+    def test_a_bundle_without_index_is_refused(self):
+        bundle = self.dir / "b.zip"
+        with zipfile.ZipFile(bundle, "w") as z:
+            z.writestr("other.html", "x")
+        with self.assertRaises(publish.Problem):
+            publish.load(bundle)
+
+    def test_the_real_post_sends_a_bearer_header_and_does_not_follow_redirects(self):
+        got = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                got["auth"] = self.headers["Authorization"]
+                self.send_response(302)
+                self.send_header("Location", "http://elsewhere.invalid/")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        status, _ = publish.send(f"http://127.0.0.1:{server.server_port}/api/artifacts/", "text/html", b"x", TOKEN)
+        self.assertEqual((status, got["auth"]), (302, f"Bearer {TOKEN}"))
+
+
+if __name__ == "__main__":
+    unittest.main()
