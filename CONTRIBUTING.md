@@ -31,7 +31,7 @@ Work that stops without being done is closed as *Not planned* or *Duplicate*.
 ## Rules
 
 1. **No work without an issue.** Every sub-issue belongs to an issue.
-2. **Agents may open issues, but only in the Backlog.** They never label, move, edit, or close an issue. They may comment on it.
+2. **Agents may open issues, but only in the Backlog.** Every issue an agent opens on its own initiative carries the `agent_source` label, which is the only label an agent sets. The exception is an issue a human asked the agent to open on their behalf: it is the human's issue and carries no `agent_source`. Agents may comment on any issue. They may edit, move and close an `agent_source` issue, and never any other issue: an issue a human opened, or asked an agent to open for them, is closed only by a human.
 3. **Agents start only on issues whose Status is In progress and that are assigned to them.**
 4. **One sub-issue, one branch, one PR.**
 5. **PRs close sub-issues, never issues.** Use `Closes #<sub-issue>` in the PR.
