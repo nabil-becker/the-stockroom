@@ -323,6 +323,25 @@ def command(tmp: Path, w: dict, kinds: dict) -> None:
     rows = sqlite3.connect(db).execute("SELECT count(*) FROM entries").fetchone()[0]
     check("command: index writes every valid entry to the SQLite file and says how many",
           code == 0 and rows == json.loads(out)["entries"] == n + 1, (out, rows))
+    drop = tmp / "drop"
+    drop.mkdir()
+    (drop / "good.json").write_text(json.dumps({"kind": "note", "data": {"text": "dropped"}}))
+    (drop / "empty.json").write_text(json.dumps({"kind": "note", "data": {"text": " "}}))
+    (drop / "other-route.json").write_text(json.dumps({"kind": "note", "data": {"text": "x", "route": "socket"}}))
+    (drop / "half.json.part").write_text("{")
+    ingest = ("ingest", "drop", str(drop), str(tmp / "copy"), "--register", REG, "--type", "notes", "--anchors",
+              str(tmp / "anchors"), "--key", str(w["agent"]), "--principal", "scribe")
+    code, out = run(*ingest)
+    results = {r["file"]: r for r in map(json.loads, out.splitlines())}
+    led = core.read(adapters.raws(adapters.DirStore(tmp / "copy")), w["anchors"], None, REG, kinds)
+    check("ingest drop: a good file is signed with its route recorded, stored and removed",
+          results["good.json"]["result"] == "stored" and led.valid[results["good.json"]["id"]].data ==
+          {"text": "dropped", "route": "drop"} and not (drop / "good.json").exists(), out)
+    check("ingest drop: files the checks refuse go to rejects with the reason, and the exit is 1",
+          code == 1 and not any((drop / f).exists() for f in ("empty.json", "other-route.json"))
+          and "bad-field" in (drop / "rejected" / "empty.json.why").read_text()
+          and (drop / "rejected" / "other-route.json").exists(), out)
+    check("ingest drop: a file not named *.json (still being written) is left alone", (drop / "half.json.part").exists())
     types.load = real
 
 

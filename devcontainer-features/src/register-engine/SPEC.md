@@ -306,6 +306,35 @@ next `watch --since`. With `--follow` it keeps checking the store and prints as 
 Every entry it prints has passed every check. A bridge to another protocol (A2A, SLIM) reads this
 feed.
 
+### Ingest routes
+
+An **ingest route** is a way for a writer that cannot sign to get an entry into a register. The
+engine picks the entry up, checks it, signs it with the route's own key (an agent key on the
+roster), records the route on the entry, and stores it. The route's key is the writer on the
+chain: whoever can use a route can write as that key, so a route's reach is the route's key's place
+on the roster.
+
+The **drop folder** route (`ingest drop`) watches one folder:
+
+- A file counts when its name ends in `.json`; write it under another name and rename it into
+  the folder, so a half-written file is never picked up. Other names, folders and symlinks are left alone.
+- The file is a JSON object `{"kind": "<kind>", "data": {...}}` of at most the body limit. It is checked as
+  the register's type checks any entry of that kind, and the signed body is refused as any is
+  (`bad-field`, `not-operator`, ...).
+- The route is recorded as `data.route` (default `drop`, set with `--route`). A file that names
+  another route is refused, so an entry cannot claim a route it did not come through; a type that takes
+  entries by a route MUST allow `route` in its kinds' data.
+- A file that is refused is moved, whole, to the **rejects** folder (default `rejected` inside the
+  drop folder) with a `<name>.why` file saying the code and the reason. It is never signed.
+- A file is removed only after the entry is stored. A crash between the two stores it again at the
+  next pickup, a second entry with its own id; it never loses it. A file the route cannot store because the
+  key's own chain has forked (`bad-chain`) or the disk fails stays where it is, to try again.
+- Each file is reported as one JSON line (`file`, `result`: `stored`, `rejected` or `held`, and
+  `id` or `code` and `detail`). With `--follow` the route keeps watching.
+
+A **socket** route is the next route and is not built yet: it will take the same body over a local
+socket, and record its own route name.
+
 ## Anchors
 
 A reader's anchors are lines of its own configuration, never read from a store:

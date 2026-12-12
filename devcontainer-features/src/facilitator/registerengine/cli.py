@@ -1,6 +1,6 @@
 """The register-engine command (README.md, "Tasks"): what is installed, what is ready, the types the
-capability Features gave, a check of one store, its change feed and its SQLite index. The capability Features have the commands that
-write; this one only reads."""
+capability Features gave, a check of one store, its change feed and its SQLite index. It writes only
+through an ingest route (the drop folder); the capability Features have the other commands that write."""
 from __future__ import annotations
 
 import argparse
@@ -130,6 +130,83 @@ def cmd_watch(a) -> int:
             return 0
 
 
+def _pick_up(a, t, anchors, key: Path, path: Path) -> dict:
+    """One dropped file: a JSON object {"kind": ..., "data": {...}}. Checked and signed as the entry
+    of the key's chain, with `route` set in its data, then stored. The caller removes the file."""
+    if path.stat().st_size > core.MAX_BODY:
+        raise core.Refused("bad-field", f"larger than {core.MAX_BODY} bytes")
+    try:
+        body = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeError):
+        raise core.Refused("bad-field", "not JSON") from None
+    if not isinstance(body, dict) or set(body) != {"kind", "data"} or not isinstance(body["kind"], str) \
+            or not isinstance(body["data"], dict):
+        raise core.Refused("bad-field", 'expected {"kind": "<kind>", "data": {...}}')
+    data = dict(body["data"])
+    if data.setdefault("route", a.route) != a.route:
+        raise core.Refused("bad-field", "a dropped entry cannot name another route")
+    i = adapters.add(adapters.DirStore(Path(a.store)), key, a.principal, body["kind"], data, anchors,
+                     register=a.register, kinds=t.kinds, fmt=a.format)
+    return {"id": i, "kind": body["kind"]}
+
+
+def _reject(path: Path, rejects: Path, e: core.Refused) -> Path:
+    rejects.mkdir(parents=True, exist_ok=True)
+    dest, n = rejects / path.name, 0
+    while dest.exists() or dest.with_name(dest.name + ".why").exists():
+        n += 1
+        dest = rejects / f"{path.name}.{n}"
+    path.replace(dest)
+    dest.with_name(dest.name + ".why").write_text(f"{e.code}: {e.detail}\n", encoding="utf-8")
+    return dest
+
+
+def cmd_ingest_drop(a) -> int:
+    """The drop-folder route (SPEC.md, "Ingest routes"): each `*.json` file dropped in the folder is
+    checked against the register's type, signed with the route's key, recorded with its route, stored,
+    and then removed. A file the checks refuse is moved to the rejects folder with a `.why` file.
+    Exit 1 when a file was rejected or could not be stored."""
+    try:
+        t = types.get(a.type)
+    except (types.TypesError, ValueError) as e:
+        raise SystemExit(f"register-engine: {e}")
+    drop, key = Path(a.drop), Path(a.key)
+    for what, p in (("drop folder", drop), ("store folder", Path(a.store))):
+        if not p.is_dir():
+            raise SystemExit(f"register-engine: no {what} {p}")
+    if not key.is_file():
+        raise SystemExit(f"register-engine: no private key {key}")
+    if a.interval <= 0:
+        raise SystemExit("register-engine: --interval must be above 0")
+    rejects = Path(a.rejects) if a.rejects else drop / "rejected"
+    anchors = adapters.load_anchors(Path(a.anchors)) if a.anchors else {}
+    bad = False
+    while True:
+        for path in sorted(drop.glob("*.json")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            out: dict = {"file": path.name}
+            try:
+                out.update(_pick_up(a, t, anchors, key, path), result="stored")
+                path.unlink()       # only after the store has it: a crash in between stores it again, never loses it
+            except core.Refused as e:
+                if e.code == "bad-chain":      # the key's own chain forked: not this file's fault, so it stays
+                    out.update(result="held", code=e.code, detail=e.detail)
+                else:
+                    out.update(result="rejected", code=e.code, detail=e.detail, moved=str(_reject(path, rejects, e)))
+                bad = True
+            except OSError as e:
+                out.update(result="held", code="io", detail=str(e))
+                bad = True
+            print(json.dumps(out, sort_keys=True), flush=True)
+        if not a.follow:
+            return 1 if bad else 0
+        try:
+            time.sleep(a.interval)
+        except KeyboardInterrupt:
+            return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="register-engine", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -157,6 +234,19 @@ def main(argv: list[str] | None = None) -> int:
     c = command("index", cmd_index, "rebuild the SQLite index of one store (a view: rebuilt each time)")
     store_args(c)
     c.add_argument("--db", required=True, help="the index file to write (replaced whole, never half-written)")
+    ingest = sub.add_parser("ingest", help="put entries into a store through a route (drop folder)")
+    routes = ingest.add_subparsers(dest="route_name", required=True)
+    c = routes.add_parser("drop", help="sign and store each JSON file dropped in a folder; reject what the checks refuse")
+    c.add_argument("--json", action="store_true", help=argparse.SUPPRESS)   # its output is always JSON lines
+    c.set_defaults(fn=cmd_ingest_drop)
+    c.add_argument("drop", help="the folder watched for *.json files (write elsewhere, then rename into it)")
+    store_args(c)
+    c.add_argument("--key", required=True, help="the private key (OpenSSH Ed25519) that signs on pickup")
+    c.add_argument("--principal", required=True, help="the name the entries are signed as")
+    c.add_argument("--route", default="drop", help="the route recorded as data.route on each entry (default: drop)")
+    c.add_argument("--rejects", help="where refused files go (default: <drop folder>/rejected)")
+    c.add_argument("--follow", action="store_true", help="keep watching the folder until Ctrl-C")
+    c.add_argument("--interval", type=float, default=2.0, help="seconds between looks with --follow (default 2)")
     c = command("watch", cmd_watch, "print the entries new since a cursor as JSON lines, then the next cursor")
     store_args(c)
     c.add_argument("--since", default="", help="the cursor a previous watch printed (default: everything)")
