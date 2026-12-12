@@ -10,7 +10,7 @@ Status: decided 2026-12-12 (stockroom issue #79, under the spigot story #75): no
 
 ## Decision
 
-Do not build a `mirror` command in the engine. The engine's commands only read (`verify`, `watch`, `index`); a mirror writes, and its timing belongs to the writer that knows the moment the copy is taken (for git, before the records are committed). A command in the engine would have to guess that moment, the live store's writer lock, and which guard to run. Those belong to the capability Feature that owns the register.
+Do not build a `mirror` command in the engine. The engine's commands read (`verify`, `watch`, `index`), and the one that writes (`ingest drop`, #80) writes only to a store it is given, with its own key. A mirror's timing belongs to the writer that knows the moment the copy is taken (for git, before the records are committed). A command in the engine would have to guess that moment, the live store's writer lock, and which guard to run. Those belong to the capability Feature that owns the register.
 
 ## Plan
 
