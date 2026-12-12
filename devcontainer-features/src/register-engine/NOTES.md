@@ -55,6 +55,8 @@ It came from the private AOF repository (the Agentic Operating Framework), where
 to that repository's private registry up to 0.2.0; this
 collection carries it on from 0.3.0 under the same id. "AOF ADR nnnn" in these files names a
 decision record of that repository, not one of this collection's `docs/adr/`.
+The engine's own boundaries (the root-owned types folder, the vendored copies, the library-only
+scope) are this collection's ADR-0101.
 
 **The engine itself has only `log`, no conversation or messages type.** AOF's `messages` type
 (threads, messages, A2A tasks) lives in AOF's agentic-register (`register/messages.py`), which this
