@@ -1,5 +1,5 @@
 """The register-engine command (README.md, "Tasks"): what is installed, what is ready, the types the
-capability Features gave, a check of one store, and the change feed of one. The capability Features have the commands that
+capability Features gave, a check of one store, its change feed and its SQLite index. The capability Features have the commands that
 write; this one only reads."""
 from __future__ import annotations
 
@@ -93,6 +93,17 @@ def cmd_verify(a) -> int:
     return 1 if bad else 0
 
 
+def cmd_index(a) -> int:
+    """Rebuild the SQLite index of one store (SPEC.md, "Sources, sinks and stores": a view, never the
+    source of truth): entries, parents, heads, flags, forks, held and refused, plus the type's own tables."""
+    t, led = _read(a)
+    adapters.write_sqlite(led, Path(a.db), t.views or None, t.index)
+    _emit(a, {"db": str(a.db), "register": a.register, "type": t.name, "entries": len(led.valid),
+              "held": len(led.held), "refused": len(led.refused)},
+          f"register-engine: {a.db}: {len(led.valid)} entries indexed ({len(led.held)} held, {len(led.refused)} refused)")
+    return 0
+
+
 def cmd_watch(a) -> int:
     """The change feed (SPEC.md, "The change feed"): the valid entries new since a cursor as JSON lines,
     then {"cursor": ...}. With --follow, keep checking the store and print what arrives; stop with Ctrl-C."""
@@ -143,6 +154,9 @@ def main(argv: list[str] | None = None) -> int:
                        help="the register's format: 2 (a roster) or 3 (identity and permission); default 2")
 
     store_args(command("verify", cmd_verify, "check every entry of one store as one register"))
+    c = command("index", cmd_index, "rebuild the SQLite index of one store (a view: rebuilt each time)")
+    store_args(c)
+    c.add_argument("--db", required=True, help="the index file to write (replaced whole, never half-written)")
     c = command("watch", cmd_watch, "print the entries new since a cursor as JSON lines, then the next cursor")
     store_args(c)
     c.add_argument("--since", default="", help="the cursor a previous watch printed (default: everything)")

@@ -6,6 +6,10 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.10.3] - 2026-12-12
+
+- The vendored copy of register-engine's library follows register-engine 0.5.0 (adds the index command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
+
 ## [0.10.2] - 2026-12-12
 
 - The vendored copy of register-engine's library follows register-engine 0.4.0 (adds the watch command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
