@@ -27,3 +27,8 @@ tasks:
     desc: 'Check every entry of one store as one register: -- <store folder> --register <name> [--type <type>] [--anchors <file>]. Exit 1 on a refusal, a held entry or an unruled fork.'
     dir: '{{.USER_WORKING_DIR}}'
     cmds: ['register-engine verify {{.CLI_ARGS}}']
+
+  watch:
+    desc: 'The change feed of one store: -- <store folder> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow] [--interval <seconds>]. Prints the valid entries new since the cursor as JSON lines, then {"cursor": ...} to pass to the next --since; --follow keeps checking until Ctrl-C.'
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds: ['register-engine watch {{.CLI_ARGS}}']

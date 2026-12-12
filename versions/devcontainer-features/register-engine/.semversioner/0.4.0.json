@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "New command `register-engine watch` (task `register-engine:watch`): the change feed of a store as JSON lines (the valid entries new since a cursor, then the next cursor), with `--follow` to keep checking. Action: none; it only reads.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-12T19:21:42+00:00",
+  "version": "0.4.0"
+}
