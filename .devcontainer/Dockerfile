@@ -2,7 +2,7 @@
 # digest it resolved to, so each machine builds the same bytes; Dependabot (docker) proposes the
 # updates and `task env:check` refuses a FROM without a digest.
 # ShellCheck: the same image as the collection's lint toolchain (devcontainer-features/.devcontainer/Dockerfile).
-FROM koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d AS shellcheck
+FROM koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 AS shellcheck
 # uv: installs the Python that .python-version names and syncs .venv from uv.lock. CI installs
 # this same version (.github/actions/setup-uv reads it from here).
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
