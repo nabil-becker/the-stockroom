@@ -143,9 +143,9 @@ Add a Feature and rebuild: its tasks appear. Remove it: they disappear.
 
 Not in this collection on purpose: the GitHub Copilot CLI (now an official
 `ghcr.io/devcontainers/features/copilot-cli`), code-server (Coder publishes
-`ghcr.io/coder/devcontainer-features/code-server`), and yamllint
-(`ghcr.io/devcontainers-extra/features/yamllint`). ShellCheck is a pinned binary in
-the collection's lint image, not a stockroom Feature.
+`ghcr.io/coder/devcontainer-features/code-server`). ShellCheck is a pinned binary and
+yamllint a pinned venv install (not the pipx-based `devcontainers-extra` Feature, whose pipx
+fails to install) in the collection's lint image, not stockroom Features.
 
 To try an unpublished change, reference the Feature folder locally
 (`"./features/<id>": {}`); the CLI only accepts local Features that live

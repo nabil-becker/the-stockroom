@@ -298,7 +298,7 @@ tasks:
       - python3 -I '{{.TASKFILE_DIR}}/.github/scripts/changelog.py' draft '{{.FEATURE}}' {{if .BASE}}--base '{{.BASE}}'{{end}}
 
   lint:toolchain:
-    desc: 'Fail when .devcontainer/ci/devcontainer.json (what the Lint workflow builds) differs from .devcontainer/devcontainer.json in the base image or any Feature it shares (same reference, same options), or when shellcheck, yamllint or powershell has no pinned version; part of lint. Bump a tool version in both files.'
+    desc: 'Fail when .devcontainer/ci/devcontainer.json (what the Lint workflow builds) differs from .devcontainer/devcontainer.json in the base image or any Feature it shares (same reference, same options), or when shellcheck (image digest), yamllint (yamllint==X.Y.Z in the Dockerfile) or powershell has no pinned version; part of lint. Bump a tool version in both files.'
     cmds:
       - python3 -I '{{.TASKFILE_DIR}}/.github/scripts/check_toolchain.py'
 

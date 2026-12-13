@@ -20,7 +20,6 @@ CI = ROOT / ".devcontainer" / "ci" / "devcontainer.json"
 # Features whose version option must be set (not "latest", not absent).
 PINNED = (
     "ghcr.io/devcontainers/features/powershell",
-    "ghcr.io/devcontainers-extra/features/yamllint",
 )
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
 
@@ -41,8 +40,11 @@ def main():
     dockerfile = (MAIN.parent / a["build"]["dockerfile"]).resolve()
     if not dockerfile.is_file() or dockerfile != (CI.parent / b["build"]["dockerfile"]).resolve():
         errors.append("the CI and local configs must build the same lint Dockerfile")
-    elif not re.search(r"^FROM koalaman/shellcheck:v[\d.]+@sha256:[0-9a-f]{64} AS ", dockerfile.read_text(), re.M):
-        errors.append("pin the ShellCheck version and image digest in the lint Dockerfile")
+    else:
+        if not re.search(r"^FROM koalaman/shellcheck:v[\d.]+@sha256:[0-9a-f]{64} AS ", dockerfile.read_text(), re.M):
+            errors.append("pin the ShellCheck version and image digest in the lint Dockerfile")
+        if not re.search(r"\byamllint==\d+(\.\d+)+\b", dockerfile.read_text()):
+            errors.append("pin the yamllint version (yamllint==X.Y.Z) in the lint Dockerfile")
     fa = {key(k): v for k, v in a.get("features", {}).items()}
     fb = {key(k): v for k, v in b.get("features", {}).items()}
     for name, opts in fb.items():
