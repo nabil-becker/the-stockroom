@@ -16,9 +16,9 @@
 | Register types | `/usr/local/lib/register-engine/types.d/`, in the image, put there by capability Features | none (rebuilt with the image) |
 | Registers, keys, anchors | the capability Feature's own volume or folders; the engine keeps none | none |
 
-Tiers are the four of ADR 0045: 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
+Tiers are the four of this collection's ADR 0045 (`docs/adr/`): 1 git, 2 shared folder, 3 personal folder, 4 working set (rebuildable only).
 
-Used in: none yet
+Used in: [facilitator-solo](../../docs/reference-architectures/facilitator-solo.md), through the facilitator Feature, which keeps its conversations and audit in it
 
 ## What it is
 
@@ -45,7 +45,9 @@ It knows one register type, `log`. Every other type comes from a **capability** 
 | trust | agentic-trust | the identity and permission split (format v3, coming) |
 | agents | agentic-agents | `agents` |
 
-The capability Features in that table are AOF's plan; none is in this collection yet. The format
+The capability Features in that table are AOF's plan; none is in this collection. The one capability
+Feature in this collection is **facilitator**, which supplies the `conversation` and `audit` types
+(`types.d/facilitator.py`) and carries its own copy of this engine. The format
 is the one AOF's agentic-register wrote (SPEC.md, version 2), so every register it kept reads here
 unchanged.
 
@@ -54,9 +56,10 @@ to that repository's private registry up to 0.2.0; this
 collection carries it on from 0.3.0 under the same id. "AOF ADR nnnn" in these files names a
 decision record of that repository, not one of this collection's `docs/adr/`.
 
-**No conversation or messages type.** The engine has only `log`. AOF's `messages` type (threads,
-messages, A2A tasks) lives in AOF's agentic-register (`register/messages.py`), which this collection
-did not take; a capability Feature has to give it through `types.d`.
+**The engine itself has only `log`, no conversation or messages type.** AOF's `messages` type
+(threads, messages, A2A tasks) lives in AOF's agentic-register (`register/messages.py`), which this
+collection did not take. The facilitator Feature's `conversation` type is its replacement here; it
+reaches the engine through `types.d` like any capability Feature's.
 
 ## What it installs
 
@@ -82,7 +85,7 @@ did not take; a capability Feature has to give it through `types.d`.
 ## Verify
 
 ```sh
-register-engine version   # register-engine 0.3.0 (format v2, sign-packet 0.6.0), then python and paths
+register-engine version   # register-engine 0.3.1 (format v2, sign-packet 0.7.0), then python and paths
 register-engine check     # one line per part; exit 0 when ready
 register-engine types     # log, from the engine itself
 ```
@@ -107,6 +110,20 @@ def _check_note(d: dict) -> None: ...          # raises registerengine.core.Refu
 
 TYPES = [RegisterType("notes", {"note": _check_note}, description="short notes", feature="agentic-example")]
 ```
+
+A `RegisterType` takes, besides `name` and `kinds`, `views`, `description` and `feature`, four optional
+hooks (`registerengine/registertypes.py`):
+
+| Hook | What it is | Used by |
+|---|---|---|
+| `project` | `ledger -> (state, flags)`: what the entries add up to. `register-engine verify` runs it and merges its flags into the result. | `verify`, capability Features |
+| `index` | `(sqlite connection, ledger) -> None`: extra tables for the index. | capability Features' own commands |
+| `render` | `ledger -> Markdown`, in place of the entry-by-entry view. | capability Features' own commands |
+| `outside_git` | `True` when the type's store must not sit inside a git repository. Shown by `register-engine types --json`; keeping to it is the capability Feature's job. | capability Features |
+
+The engine's own commands use only `project`; `index`, `render` and `outside_git` are carried for the
+Feature that gave the type. The facilitator's `conversation` and `audit` types set `project` and
+`outside_git`.
 
 - **Only that folder.** A type is never taken from the environment, the working folder or a
   store.
@@ -136,7 +153,7 @@ TYPES = [RegisterType("notes", {"note": _check_note}, description="short notes",
 | `register-engine:setup` | Nothing to prepare: the engine keeps no state; each capability Feature keeps its own. |
 | `register-engine:check` | One line per part (Python, `ssh-keygen`, its sign-packet library at 0.5.1 or later, the types folder). Exits non-zero when not ready. |
 | `register-engine:types` | The register types installed, and which Feature gave each. |
-| `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>]`: every entry of one store checked as one register. Exits 1 on a refusal, a held entry or an unruled fork. |
+| `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.
@@ -178,7 +195,7 @@ Tests: `test/register-engine/unit/` (`task test:register-engine-unit`, part of `
   so the sign-packet Feature is not needed; add it for its command or the instance id.
 - **packet-relay**: moves packets between stacks; a federated register would use it (AOF's
   agentic-register did).
-- **A capability Feature** (none in this collection yet): gives the types and the commands that
+- **A capability Feature** (facilitator is the one in this collection): gives the types and the commands that
   write. Without one, the engine reads and verifies `log` registers only.
 - **go-task**: the Feature Taskfile. Needs Python 3.11 and OpenSSH 8.1 (installed with apt when missing).
 
@@ -201,7 +218,7 @@ roster, and settles forks by an operator's signed ruling.
 
 ## Version and upgrade
 
-Pin the major (`:0`) or an exact version (`:0.3.0`). A rebuild takes a new one; the stores are the
+Pin the major (`:0`) or an exact version (`:0.3.1`). A rebuild takes a new one; the stores are the
 capability Features', so an upgrade changes only the code. The entry format is versioned on its own
 (`format v2`, and v3 read and written for identity and permission); an upgrade never makes stored
 entries unreadable. The vendored sign-packet library moves with this Feature's version: a change to
