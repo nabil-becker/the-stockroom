@@ -87,7 +87,7 @@ reaches the engine through `types.d` like any capability Feature's.
 ## Verify
 
 ```sh
-register-engine version   # register-engine 0.4.0 (format v2, sign-packet 0.7.0), then python and paths
+register-engine version   # register-engine 0.5.0 (format v2, sign-packet 0.7.0), then python and paths
 register-engine check     # one line per part; exit 0 when ready
 register-engine types     # log, from the engine itself
 ```
@@ -157,6 +157,7 @@ Feature that gave the type. The facilitator's `conversation` and `audit` types s
 | `register-engine:types` | The register types installed, and which Feature gave each. |
 | `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
 | `register-engine:watch` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow]`: the valid entries new since a cursor as JSON lines, then `{"cursor": ...}` for the next `--since` (SPEC.md, "The change feed"). `--follow` keeps checking (`--interval` seconds) until Ctrl-C. |
+| `register-engine:index` | `-- <store> --register <name> [--type <type>] [--anchors <file>] --db <file>`: rebuild the SQLite index of one store (the entries, parents, heads, flags, forks, held and refused, plus the type's own tables). The file is a view, replaced whole each time and never the source of truth. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.
@@ -221,7 +222,7 @@ roster, and settles forks by an operator's signed ruling.
 
 ## Version and upgrade
 
-Pin the major (`:0`) or an exact version (`:0.4.0`). A rebuild takes a new one; the stores are the
+Pin the major (`:0`) or an exact version (`:0.5.0`). A rebuild takes a new one; the stores are the
 capability Features', so an upgrade changes only the code. The entry format is versioned on its own
 (`format v2`, and v3 read and written for identity and permission); an upgrade never makes stored
 entries unreadable. The vendored sign-packet library moves with this Feature's version: a change to

@@ -1770,6 +1770,10 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 
 ## Changes
 
+### [0.10.3] - 2026-12-12
+
+- The vendored copy of register-engine's library follows register-engine 0.5.0 (adds the index command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
+
 ### [0.10.2] - 2026-12-12
 
 - The vendored copy of register-engine's library follows register-engine 0.4.0 (adds the watch command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
@@ -1777,19 +1781,6 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 ### [0.10.1] - 2026-12-04
 
 - Download every pinned bundle, including 0.3.0 through 0.9.8, from nabil-becker/the-stockroom, where they are re-hosted byte for byte from the archived nabil-becker/devcontainer-features.
-
-### [0.10.0] - 2026-12-04
-
-#### Changed
-
-- Where no mount backs the state folder `/var/lib/devcontainer-features/facilitator` (Envbuilder, so Coder, ignores Feature
-  `mounts`), the vendored `dcf-persist` now links it to
-  `~/.local/state/devcontainer-features/facilitator` (mode 700) when the home folder is on a
-  volume, so logins and settings survive a restart, and reports the backing as `home`
-  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
-
-Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
-`dcf-persist /var/lib/devcontainer-features/facilitator` to the repo's `postStartCommand`.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/facilitator/CHANGELOG.md).
 

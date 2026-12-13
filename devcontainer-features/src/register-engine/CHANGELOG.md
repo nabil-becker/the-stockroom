@@ -10,6 +10,10 @@ The entries before the move to this collection are the AOF repository's own "Cha
 written there, dated by the commit that first carried each version; "AOF ADR nnnn" names a record
 of that repository.
 
+## [0.5.0] - 2026-12-12
+
+- New command `register-engine index` (task `register-engine:index`): rebuilds the SQLite index of a store from its valid entries, with the type's own tables. Action: none; it only reads the store and writes the file named by `--db`.
+
 ## [0.4.0] - 2026-12-12
 
 - New command `register-engine watch` (task `register-engine:watch`): the change feed of a store as JSON lines (the valid entries new since a cursor, then the next cursor), with `--follow` to keep checking. Action: none; it only reads.

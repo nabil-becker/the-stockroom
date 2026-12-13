@@ -1,7 +1,7 @@
 
 # register-engine (signed, mergeable registers: the building block under the capability Features) (register-engine)
 
-The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
+The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch, index), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
 
 ## Example Usage
 
@@ -106,7 +106,7 @@ reaches the engine through `types.d` like any capability Feature's.
 ## Verify
 
 ```sh
-register-engine version   # register-engine 0.4.0 (format v2, sign-packet 0.7.0), then python and paths
+register-engine version   # register-engine 0.5.0 (format v2, sign-packet 0.7.0), then python and paths
 register-engine check     # one line per part; exit 0 when ready
 register-engine types     # log, from the engine itself
 ```
@@ -176,6 +176,7 @@ Feature that gave the type. The facilitator's `conversation` and `audit` types s
 | `register-engine:types` | The register types installed, and which Feature gave each. |
 | `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
 | `register-engine:watch` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow]`: the valid entries new since a cursor as JSON lines, then `{"cursor": ...}` for the next `--since` (SPEC.md, "The change feed"). `--follow` keeps checking (`--interval` seconds) until Ctrl-C. |
+| `register-engine:index` | `-- <store> --register <name> [--type <type>] [--anchors <file>] --db <file>`: rebuild the SQLite index of one store (the entries, parents, heads, flags, forks, held and refused, plus the type's own tables). The file is a view, replaced whole each time and never the source of truth. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.
@@ -240,13 +241,17 @@ roster, and settles forks by an operator's signed ruling.
 
 ## Version and upgrade
 
-Pin the major (`:0`) or an exact version (`:0.4.0`). A rebuild takes a new one; the stores are the
+Pin the major (`:0`) or an exact version (`:0.5.0`). A rebuild takes a new one; the stores are the
 capability Features', so an upgrade changes only the code. The entry format is versioned on its own
 (`format v2`, and v3 read and written for identity and permission); an upgrade never makes stored
 entries unreadable. The vendored sign-packet library moves with this Feature's version: a change to
 sign-packet's library reaches the engine in a new register-engine version (`task signpacket:sync`).
 
 ## Changes
+
+### [0.5.0] - 2026-12-12
+
+- New command `register-engine index` (task `register-engine:index`): rebuilds the SQLite index of a store from its valid entries, with the type's own tables. Action: none; it only reads the store and writes the file named by `--db`.
 
 ### [0.4.0] - 2026-12-12
 
@@ -260,32 +265,6 @@ sign-packet's library reaches the engine in a new register-engine version (`task
   that release carries the `dcf-persist` home fallback, ADR-0098). No change in behaviour.
 
 Action: none.
-
-### [0.3.0] - 2026-11-19
-
-#### Changed
-
-- Moved from the AOF repository (the Agentic Operating Framework, private) into this collection, and
-  published from here as `ghcr.io/nabil-becker/devcontainer-features/register-engine`. The engine,
-  the entry format and the command are 0.2.0's: every register it read reads here unchanged.
-- **It installs alone.** The Feature now carries its own copy of sign-packet's library
-  (`signpacket/`, sign-packet 0.6.0, the same code as 0.5.1 with the new version number) and
-  installs it into `/usr/local/lib/register-engine/signpacket/`, where the command finds it first.
-  The sign-packet Feature is no longer needed beside it, the install never runs a sibling's
-  installer, and the order of Features does not matter. In AOF the two had to be listed together;
-  this collection cannot name an unreleased Feature in `installsAfter`, and a published Feature
-  folder must be self-contained (CONTRIBUTING, "Adding a Feature", step 3).
-- The version goes on from AOF's line rather than restarting at 1.0.0. AOF's `publish-features`
-  workflow published every version to its private registry
-  (0.1.0 to 0.2.0); 0.3.0 is
-  the first from here, and the minor says the install changed. 1.0 waits for the capability
-  Features and format v3 to settle.
-- The documentation is this collection's: the README is generated from `NOTES.md` (with "How it
-  fits"), `documentationURL` and `licenseURL` point here (MIT), and the tests are in
-  `test/register-engine/` (`task test:register-engine-unit`, part of `task lint`). References to
-  AOF's decision records read "AOF ADR nnnn".
-- A stack on the AOF package: change the Feature reference and rebuild; the sign-packet Feature may
-  stay or go.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/register-engine/CHANGELOG.md).
 

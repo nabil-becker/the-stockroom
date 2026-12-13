@@ -264,7 +264,8 @@ A store SHOULD offer `since(cursor)`, so a reader can fetch only what is new. An
 put-if-absent can be a store: a folder of files, a git branch, an object store, a relational or
 immutable database. A store is never trusted. Every reader checks every entry it reads.
 
-A **view** is rebuilt from a store at any time. It MUST NOT be read as the source of truth.
+A **view** is rebuilt from a store at any time. It MUST NOT be read as the source of truth. `index` writes the SQLite view of a store: one table of entries (with `n`, the register's order),
+and the parents, heads, flags, forks, held and refused entries, plus a type's own tables.
 
 A register MAY have a **mirror**: a second store kept level with its **live store** by syncing each
 way (the mirror into the live store, then the live store into the mirror). Every reader and writer

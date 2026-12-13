@@ -317,6 +317,12 @@ def command(tmp: Path, w: dict, kinds: dict) -> None:
     check("command: watch --follow prints an entry as it arrives, and stops on Ctrl-C",
           code == 0 and [x["data"] for x in lines if "data" in x] == [{"text": "followed"}]
           and "cursor" in lines[-1] and lines[-1]["cursor"] != cursor, out)
+    db = tmp / "cmd-index.db"
+    code, out = run("index", str(tmp / "copy"), "--register", REG, "--type", "notes", "--anchors", str(tmp / "anchors"),
+                    "--db", str(db), "--json")
+    rows = sqlite3.connect(db).execute("SELECT count(*) FROM entries").fetchone()[0]
+    check("command: index writes every valid entry to the SQLite file and says how many",
+          code == 0 and rows == json.loads(out)["entries"] == n + 1, (out, rows))
     types.load = real
 
 

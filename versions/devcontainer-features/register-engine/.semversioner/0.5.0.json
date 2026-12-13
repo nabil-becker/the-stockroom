@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "New command `register-engine index` (task `register-engine:index`): rebuilds the SQLite index of a store from its valid entries, with the type's own tables. Action: none; it only reads the store and writes the file named by `--db`.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-12T19:24:58+00:00",
+  "version": "0.5.0"
+}
