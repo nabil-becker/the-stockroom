@@ -106,7 +106,7 @@ reaches the engine through `types.d` like any capability Feature's.
 ## Verify
 
 ```sh
-register-engine version   # register-engine 0.4.0 (format v2, sign-packet 0.7.0), then python and paths
+register-engine version   # register-engine 0.5.0 (format v2, sign-packet 0.7.0), then python and paths
 register-engine check     # one line per part; exit 0 when ready
 register-engine types     # log, from the engine itself
 ```
@@ -241,7 +241,7 @@ roster, and settles forks by an operator's signed ruling.
 
 ## Version and upgrade
 
-Pin the major (`:0`) or an exact version (`:0.4.0`). A rebuild takes a new one; the stores are the
+Pin the major (`:0`) or an exact version (`:0.5.0`). A rebuild takes a new one; the stores are the
 capability Features', so an upgrade changes only the code. The entry format is versioned on its own
 (`format v2`, and v3 read and written for identity and permission); an upgrade never makes stored
 entries unreadable. The vendored sign-packet library moves with this Feature's version: a change to
