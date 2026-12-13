@@ -74,6 +74,8 @@ tasks:
       - task: how-it-fits:check
       - task: architectures:check
       - task: test:architectures
+      - task: doc-versions:check
+      - task: test:doc-versions
       - task: test:common-unit
       - task: test:go-task-unit
       - task: test:ci-select
@@ -289,6 +291,16 @@ tasks:
     desc: 'Docker-free bash test of the architectures check against a scratch tree: a matching fragment passes; an unknown id, a wrong or missing major, an unknown option, a wrong option type, a local Feature named by its published id, a fragment that does not parse, an anti-pattern with no Caught by and a planned fragment that already passes each fail (test/lint/architectures_test.sh); part of lint.'
     cmds:
       - bash test/lint/architectures_test.sh
+
+  doc-versions:check:
+    desc: 'Fail, naming file:line, when src/register-engine/README.md or NOTES.md quote a `register-engine version` line or an exact-version pin (`:X.Y.Z`) that differs from `__version__` in registerengine/__init__.py or signpacket/__init__.py (the README''s Changes section is skipped); Docker-free; part of lint.'
+    cmds:
+      - python3 -I '{{.TASKFILE_DIR}}/.github/scripts/check_doc_versions.py'
+
+  test:doc-versions:
+    desc: 'Docker-free bash test of the doc-versions check against a scratch tree: matching examples pass; a stale engine version, sign-packet version or pin, and a missing __version__ each fail; old versions under Changes pass. Part of lint.'
+    cmds:
+      - bash test/lint/doc_versions_test.sh
 
   changelog:draft:
     desc: 'Print a draft CHANGELOG entry for src/<FEATURE>: the commits that touched it since origin/main (BASE=<ref> to change), grouped Added/Changed/Fixed, under the version now in its devcontainer-feature.json. Copy it into src/<FEATURE>/CHANGELOG.md and rewrite it for a user of the Feature: what changed for them and whether they must act (an option renamed, a task removed, a rebuild needed). Usage: task changelog:draft FEATURE=<id>'
