@@ -1770,6 +1770,10 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 
 ## Changes
 
+### [0.10.4] - 2026-12-12
+
+- The vendored copy of register-engine's library follows register-engine 0.6.0 (adds the ingest drop command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
+
 ### [0.10.3] - 2026-12-12
 
 - The vendored copy of register-engine's library follows register-engine 0.5.0 (adds the index command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
@@ -1777,10 +1781,6 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 ### [0.10.2] - 2026-12-12
 
 - The vendored copy of register-engine's library follows register-engine 0.4.0 (adds the watch command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
-
-### [0.10.1] - 2026-12-04
-
-- Download every pinned bundle, including 0.3.0 through 0.9.8, from nabil-becker/the-stockroom, where they are re-hosted byte for byte from the archived nabil-becker/devcontainer-features.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/facilitator/CHANGELOG.md).
 

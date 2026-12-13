@@ -37,3 +37,8 @@ tasks:
     desc: 'Rebuild the SQLite index of one store: -- <store folder> --register <name> [--type <type>] [--anchors <file>] --db <index file>. Writes every valid entry, its parents, the heads, flags, forks, held and refused, plus the type''s own tables, beside the file and moves it over, so a reader never sees half. The index is a view: rebuilt from the store each time, never the source of truth.'
     dir: '{{.USER_WORKING_DIR}}'
     cmds: ['register-engine index {{.CLI_ARGS}}']
+
+  ingest:
+    desc: 'Put entries into a store through a route. Only the drop folder exists: -- drop <drop folder> <store folder> --register <name> --key <private key> --principal <name> [--type <type>] [--anchors <file>] [--route <name>] [--rejects <folder>] [--follow] [--interval <seconds>]. Each *.json file ({"kind": ..., "data": {...}}) is checked against the type, signed with the key, recorded with its route as data.route, stored, then removed; a refused file moves to the rejects folder (default <drop>/rejected) with a .why file. Exit 1 when a file was rejected or held. The socket route is a later follow-up.'
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds: ['register-engine ingest {{.CLI_ARGS}}']

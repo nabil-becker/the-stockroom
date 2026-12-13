@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "New command `register-engine ingest drop` (task `register-engine:ingest`): the drop-folder route. Each `*.json` file dropped in a watched folder is checked against the register type, signed with a key on pickup with the route recorded as `data.route`, stored and removed; refused files go to a rejects folder with the reason. SPEC.md gains \"Ingest routes\"; the socket route is a later follow-up. Action: none; a type that takes entries by a route must allow `route` in its data.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-12T19:33:18+00:00",
+  "version": "0.6.0"
+}
