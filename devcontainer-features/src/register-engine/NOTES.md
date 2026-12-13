@@ -154,6 +154,7 @@ Feature that gave the type. The facilitator's `conversation` and `audit` types s
 | `register-engine:check` | One line per part (Python, `ssh-keygen`, its sign-packet library at 0.5.1 or later, the types folder). Exits non-zero when not ready. |
 | `register-engine:types` | The register types installed, and which Feature gave each. |
 | `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
+| `register-engine:watch` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow]`: the valid entries new since a cursor as JSON lines, then `{"cursor": ...}` for the next `--since` (SPEC.md, "The change feed"). `--follow` keeps checking (`--interval` seconds) until Ctrl-C. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.

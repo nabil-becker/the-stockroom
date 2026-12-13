@@ -273,7 +273,7 @@ def same_format(tmp: Path) -> None:
           list(new.order) == list(old.order) and len(new.valid) == 2 and not new.refused, (new.refused, new.order))
 
 
-def command(tmp: Path) -> None:
+def command(tmp: Path, w: dict, kinds: dict) -> None:
     # In this process (not isolated, the folder the user's): the command reads the test's folder.
     real = types.load
     types.load = lambda folder=None: real(tmp / "types.d" if folder is None else folder)
@@ -289,6 +289,34 @@ def command(tmp: Path) -> None:
     check("command: an unknown type is refused, saying which are installed", code != 0 and "log" in out and "notes" in out, out)
     code, out = run("check", "--json")
     check("command: check says the types folder is ready", any(p["part"] == "types" and p["ready"] for p in json.loads(out)), out)
+    watch = ("watch", str(tmp / "copy"), "--register", REG, "--type", "notes", "--anchors", str(tmp / "anchors"))
+    code, out = run(*watch)
+    lines = [json.loads(x) for x in out.splitlines()]
+    n = len(core.read(adapters.raws(adapters.DirStore(tmp / "copy")), w["anchors"], None, REG, kinds).valid)
+    check("command: watch prints every valid entry, then the cursor", code == 0 and len(lines) == n + 1
+          and set(lines[0]) >= {"id", "register", "kind", "from", "at", "seq", "data"} and "cursor" in lines[-1], out)
+    cursor = lines[-1]["cursor"]
+    code, out = run(*watch, "--since", cursor)
+    check("command: watch since its own cursor prints no entry, and the same cursor",
+          code == 0 and [json.loads(x) for x in out.splitlines()] == [{"cursor": cursor}], out)
+    code, out = run(*watch, "--since", "not-an-id")
+    check("command: watch refuses a cursor that is not entry ids", code != 0 and "--since" in out, out)
+
+    def arrive(_seconds):     # the first pause in --follow: one entry lands; the second: the user stops it
+        arrive.n += 1
+        if arrive.n == 1:
+            adapters.add(adapters.DirStore(tmp / "copy"), w["agent"], "scribe", "note", {"text": "followed"},
+                         w["anchors"], register=REG, kinds=kinds)
+        else:
+            raise KeyboardInterrupt
+    arrive.n = 0
+    sleep, cli.time.sleep = cli.time.sleep, arrive
+    code, out = run(*watch, "--since", cursor, "--follow")
+    cli.time.sleep = sleep
+    lines = [json.loads(x) for x in out.splitlines()]
+    check("command: watch --follow prints an entry as it arrives, and stops on Ctrl-C",
+          code == 0 and [x["data"] for x in lines if "data" in x] == [{"text": "followed"}]
+          and "cursor" in lines[-1] and lines[-1]["cursor"] != cursor, out)
     types.load = real
 
 
@@ -302,7 +330,7 @@ def main() -> int:
         forks_and_prunes(tmp, w, kinds)
         sync_and_views(tmp, w, kinds)
         same_format(tmp)
-        command(tmp)
+        command(tmp, w, kinds)
     print(f"register-engine: {PASSED} passed, {len(FAILED)} failed")
     return 1 if FAILED else 0
 

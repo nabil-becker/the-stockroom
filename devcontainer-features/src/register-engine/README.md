@@ -1,7 +1,7 @@
 
 # register-engine (signed, mergeable registers: the building block under the capability Features) (register-engine)
 
-The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
+The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
 
 ## Example Usage
 
@@ -173,6 +173,7 @@ Feature that gave the type. The facilitator's `conversation` and `audit` types s
 | `register-engine:check` | One line per part (Python, `ssh-keygen`, its sign-packet library at 0.5.1 or later, the types folder). Exits non-zero when not ready. |
 | `register-engine:types` | The register types installed, and which Feature gave each. |
 | `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
+| `register-engine:watch` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow]`: the valid entries new since a cursor as JSON lines, then `{"cursor": ...}` for the next `--since` (SPEC.md, "The change feed"). `--follow` keeps checking (`--interval` seconds) until Ctrl-C. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.
@@ -245,6 +246,10 @@ sign-packet's library reaches the engine in a new register-engine version (`task
 
 ## Changes
 
+### [0.4.0] - 2026-12-12
+
+- New command `register-engine watch` (task `register-engine:watch`): the change feed of a store as JSON lines (the valid entries new since a cursor, then the next cursor), with `--follow` to keep checking. Action: none; it only reads.
+
 ### [0.3.1] - 2026-12-04
 
 #### Changed
@@ -279,18 +284,6 @@ Action: none.
   AOF's decision records read "AOF ADR nnnn".
 - A stack on the AOF package: change the Feature reference and rebuild; the sign-packet Feature may
   stay or go.
-
-### [0.2.0] - 2026-11-11
-
-#### Changed
-
-- reads and writes format v3, identity and permission (SPEC.md, "Format v3"; the operator's
-  rulings of 2026-11-11): identity attested once by an anchor in an agents register, carried byte
-  for byte into each register's `grant`, `bind` and `revoke`. A register is one format; `read`,
-  `sync`, `add` and `verify` take it (`fmt`, `--format`), 2 by default. The rules for who may
-  write are the engine's, never a plug-in's. Reviewed (class S): checkpoints per register for a
-  retired anchor, a bind never raises a role, a re-grant brings back no earlier key, the register
-  entry first, carried signatures checked once. Needs sign-packet 0.5.1.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/register-engine/CHANGELOG.md).
 

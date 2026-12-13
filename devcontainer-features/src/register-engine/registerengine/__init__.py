@@ -1,2 +1,2 @@
 """register-engine: the register engine, a building block (AOF ADR 0028; SPEC.md)."""
-__version__ = "0.3.1"
+__version__ = "0.4.0"
