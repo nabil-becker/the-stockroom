@@ -1,9 +1,9 @@
 ---
 name: chronicle-friction
-description: Review the current session for friction (workarounds, retries, missing tools, wrong assumptions, things the operator had to explain) and file each as a sub-issue of the open story, tagged with the artifact it feeds, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md) are built from real use. Use when the operator says "chronicle", "learn from this session", "improve from this chat", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command.
+description: "Review the current session for friction (workarounds, retries, missing tools, wrong assumptions, things the operator had to explain) and file each as a sub-issue of the open story, tagged with the artifact it feeds, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md) are built from real use. Use when the operator says \"chronicle\", \"learn from this session\", \"improve from this chat\", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command."
 allowed-tools: Read, Grep, Glob, Bash
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # Chronicle friction
