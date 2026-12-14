@@ -18,10 +18,13 @@ import contextlib
 import io
 import json
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -342,6 +345,47 @@ def command(tmp: Path, w: dict, kinds: dict) -> None:
           and "bad-field" in (drop / "rejected" / "empty.json.why").read_text()
           and (drop / "rejected" / "other-route.json").exists(), out)
     check("ingest drop: a file not named *.json (still being written) is left alone", (drop / "half.json.part").exists())
+    sock = tmp / "spigot.sock"
+    served = {}
+    srv = threading.Thread(target=lambda: served.update(zip(("code", "out"), run(
+        "ingest", "socket", str(sock), str(tmp / "copy"), "--register", REG, "--type", "notes", "--anchors",
+        str(tmp / "anchors"), "--key", str(w["agent"]), "--principal", "scribe"))))
+    srv.start()
+    for _ in range(100):
+        if sock.exists():
+            break
+        time.sleep(0.05)
+
+    def ask(request) -> dict:
+        with socket.socket(socket.AF_UNIX) as c:
+            c.connect(str(sock))
+            c.sendall(request if isinstance(request, bytes) else json.dumps(request).encode() + b"\n")
+            return json.loads(c.makefile().readline())
+
+    check("ingest socket: the socket file is mode 0600", (sock.stat().st_mode & 0o777) == 0o600)
+    r = ask({"verb": "add", "kind": "note", "data": {"text": "by socket"}})
+    led = core.read(adapters.raws(adapters.DirStore(tmp / "copy")), w["anchors"], None, REG, kinds)
+    check("ingest socket: add is signed through the drop route's path with data.route = socket, and stored",
+          r["ok"] and led.valid[r["id"]].data == {"text": "by socket", "route": "socket"}, r)
+    r = ask({"verb": "add", "kind": "note", "data": {"text": " "}})
+    check("ingest socket: an entry the checks refuse gets a clear error and is not stored",
+          not r["ok"] and r["code"] == "bad-field" and len(core.read(adapters.raws(adapters.DirStore(tmp / "copy")),
+                                                                      w["anchors"], None, REG, kinds).valid) == len(led.valid), r)
+    check("ingest socket: another verb, another route and a non-JSON line are refused",
+          all(not ask(x)["ok"] for x in ({"verb": "drop", "kind": "note", "data": {}},
+                                         {"verb": "add", "kind": "note", "data": {"text": "x", "route": "drop"}}, b"nope\n")))
+    real_uid, cli.os.geteuid = cli.os.geteuid, lambda: -2
+    r = ask({"verb": "add", "kind": "note", "data": {"text": "stranger"}})
+    cli.os.geteuid = real_uid
+    check("ingest socket: a connection from another user is refused", not r["ok"] and r["code"] == "forbidden", r)
+    cli.STOP.set()
+    srv.join(10)
+    check("ingest socket: on stop it exits 0 and removes the socket, and a caller then finds no engine",
+          served.get("code") == 0 and not sock.exists(), served)
+    sock.write_text("")
+    code, out = run("ingest", "socket", str(sock), str(tmp / "copy"), "--register", REG, "--type", "notes", "--key",
+                    str(w["agent"]), "--principal", "scribe")
+    check("ingest socket: a file that is not a socket is never replaced", code != 0 and "not a socket" in out and sock.exists(), out)
     types.load = real
 
 

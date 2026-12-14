@@ -42,7 +42,7 @@ it.
 
 ```mermaid
 flowchart LR
-  create["Create: add signs a body"] --> store["Store: put once into a store"]
+  create["Create: add signs a body<br>(or an ingest route does)"] --> store["Store: put once into a store"]
   store --> use["Use: every read checks it"]
   use --> share["Share: sync puts it in another store"]
   share --> use
@@ -52,7 +52,7 @@ flowchart LR
 
 | Stage | Where | Who acts | Notes |
 |---|---|---|---|
-| Create | `adapters.add` (library) | A writer whose key is on the roster or is an anchor | The body is checked, shown to the guard if there is one, signed with the next `seq` in the key's chain naming the heads it saw, then checked against the store before it is put. Refused when the key's chain has forked and no operator has ruled |
+| Create | `adapters.add` (library); the ingest routes `ingest drop` (a file) and `ingest socket` (an `add` request on a Unix socket, mode 0600, the engine's own user only) call it for a writer that cannot sign, with the route in `data.route` | A writer whose key is on the roster or is an anchor; for a route, whoever may use the route, signed as the route's key. A refused request is never signed or stored: the socket answers with the code, and a file goes to the rejects folder. When the engine is down the socket has no listener and the writer uses the drop folder | The body is checked, shown to the guard if there is one, signed with the next `seq` in the key's chain naming the heads it saw, then checked against the store before it is put. Refused when the key's chain has forked and no operator has ruled |
 | Store | A store (`DirStore`, `MemoryStore`) | The engine, by `put` | Put-if-absent: a second put of the same id does nothing. Never replaced |
 | Use | `core.read`, `verify` | Any reader | Every entry is checked on every read: its outcome is valid, held, refused or pruned (see the next section). Nothing a reader decides is stored back |
 | Share | `adapters.sync` (library); the mirror is **planned** | A writer or reader of two stores | Only valid entries move, parents first; the guard, if any, runs on each entry the sink lacks. A ruled-out line a counted prune names is never copied on |
@@ -202,7 +202,7 @@ and is left as it is.
 
 | Diagram or table | Rests on |
 |---|---|
-| Entry, outcome, fork | `registerengine/core.py` (`read`, `_decide`, `Ledger`), `registerengine/adapters.py` (`add`, `sync`, `DirStore`), `SPEC.md` ("Checking an entry", "Forks and rulings", "Pruning") |
+| Entry, outcome, fork | `registerengine/core.py` (`read`, `_decide`, `Ledger`), `registerengine/adapters.py` (`add`, `sync`, `DirStore`), `registerengine/cli.py` (`cmd_ingest_drop`, `cmd_ingest_socket`), `SPEC.md` ("Ingest routes", "Checking an entry", "Forks and rulings", "Pruning") |
 | Anchor | `registerengine/adapters.py` (`load_anchors`), `registerengine/core.py` (`Anchor`), `SPEC.md` ("Anchors") |
 | Checked-signature record | `registerengine/adapters.py` (`CheckedFile`) |
 | Type module | `registerengine/registertypes.py` (`load`), `registerengine/cli.py` (`cmd_check`) |

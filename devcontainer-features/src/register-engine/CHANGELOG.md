@@ -10,6 +10,10 @@ The entries before the move to this collection are the AOF repository's own "Cha
 written there, dated by the commit that first carried each version; "AOF ADR nnnn" names a record
 of that repository.
 
+## [0.7.0] - 2026-12-14
+
+- New command `register-engine ingest socket`: the socket route. A local Unix socket (mode 0600, only the user running the engine may connect) takes one verb, add, and checks, signs and stores the entry through the drop route's path with the route recorded as `data.route` = `socket`; a refusal comes back as a clear error and nothing is stored. When the engine is down a caller finds no listener and falls back to the drop folder. Action: none; a type that takes entries by a route must allow `route` in its data.
+
 ## [0.6.0] - 2026-12-12
 
 - New command `register-engine ingest drop` (task `register-engine:ingest`): the drop-folder route. Each `*.json` file dropped in a watched folder is checked against the register type, signed with a key on pickup with the route recorded as `data.route`, stored and removed; refused files go to a rejects folder with the reason. SPEC.md gains "Ingest routes"; the socket route is a later follow-up. Action: none; a type that takes entries by a route must allow `route` in its data.

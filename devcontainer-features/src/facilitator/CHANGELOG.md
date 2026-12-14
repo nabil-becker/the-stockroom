@@ -6,6 +6,10 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.10.5] - 2026-12-14
+
+- The vendored copy of register-engine's library follows register-engine 0.7.0 (adds the ingest socket command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
+
 ## [0.10.4] - 2026-12-12
 
 - The vendored copy of register-engine's library follows register-engine 0.6.0 (adds the ingest drop command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.

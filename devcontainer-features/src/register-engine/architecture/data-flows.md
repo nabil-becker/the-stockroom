@@ -19,7 +19,7 @@ belongs to a capability Feature or to the reader that calls it. The lifecycles o
 This document describes what is implemented today. A flow that is specified (SPEC.md) or being
 built, but that no code in `registerengine/` or the `register-engine` command runs yet, is marked
 **planned** and drawn dashed. Planned today: the `watch` command and its feed, the `index` command,
-the mirror, the ingest routes, and every command that writes (`add`, `sync`, `roster`, `rule`,
+the mirror, and every command that writes (`add`, `sync`, `roster`, `rule`,
 `prune`; the library has `adapters.add` and `adapters.sync`, which a capability Feature calls).
 
 People are named by role. No key, token or entry content appears here.
@@ -34,6 +34,7 @@ flowchart LR
   cap["Capability Feature<br>(installs types; owns stores, keys, anchors)"]
   stores["Stores: folders the caller names"]
   keys["Writer's private key"]
+  writer["Local writer: an agent that cannot sign<br>(drop folder or socket)"]
   guardcmd["Adopter's guard command"]
   anchors["Reader's anchors file"]
   engine(("register-engine"))
@@ -48,6 +49,8 @@ flowchart LR
   guardcmd -->|"exit status, first line of stderr"| engine
   engine -->|"report: counts, refusals, flags"| caller
   engine -.->|"planned: change feed lines, index file"| caller
+  writer -->|"entry body: drop file or socket request"| engine
+  engine -->|"socket reply: id or refusal"| writer
 ```
 
 | # | From | To | Data item | Boundary crossed | Guard |
@@ -62,6 +65,8 @@ flowchart LR
 | L0-8 | Guard command | Engine | Exit status; first line of stderr | B5 | Anything but exit 0 refuses (`guarded`); the entry is not repeated |
 | L0-9 | Engine | Caller | Report: counts, refusal codes and ids, flags | none | Never carries entry content |
 | L0-10 | Engine | Caller | Change feed lines, SQLite index | B1 | **Planned.** Library only today (`adapters.since`, `feed_line`, `write_sqlite`) |
+| L0-11 | Local writer | Engine | Entry body `{kind, data}`: a file in the drop folder, or one `add` request on the Unix socket (`ingest socket`, route `socket`) | B1 | Same check-and-sign path for both (`_sign_body`); the socket is mode 0600 and the peer's user id must be the engine's (`SO_PEERCRED`); the entry is signed with the route's key and `data.route` is set |
+| L0-12 | Engine | Local writer | Socket reply: the entry id, or the refusal code and reason. Engine down: no reply, the writer falls back to the drop folder | B1 | Never carries entry content |
 
 ## Level 1
 
@@ -191,5 +196,6 @@ are the two above: the writer's guard, and the prune of a line that must not be 
 | Diagram | Rests on |
 |---|---|
 | Level 0, Level 1 | `registerengine/cli.py`, `registerengine/core.py` (`read`), `registerengine/adapters.py` (`add`, `sync`, `write_sqlite`, `since`, `feed_line`, `Guard`, `guard_env`, `load_anchors`, `CheckedFile`, `DirStore`), `registerengine/registertypes.py` (`load`, `TYPES_DIR`) |
+| Ingest routes | `registerengine/cli.py` (`cmd_ingest_drop`, `cmd_ingest_socket`, `_sign_body`), `SPEC.md` ("Ingest routes") |
 | Planned flows | `SPEC.md` ("Sources, sinks and stores", "A writer's guard", "The change feed") |
 | Trust boundaries | `registerengine/registertypes.py` (module docstring), `NOTES.md` ("Types"), `SPEC.md` ("Anchors", "Register types") |

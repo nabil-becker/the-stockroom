@@ -106,7 +106,7 @@ reaches the engine through `types.d` like any capability Feature's.
 ## Verify
 
 ```sh
-register-engine version   # register-engine 0.6.0 (format v2, sign-packet 0.7.0), then python and paths
+register-engine version   # register-engine 0.7.0 (format v2, sign-packet 0.7.0), then python and paths
 register-engine check     # one line per part; exit 0 when ready
 register-engine types     # log, from the engine itself
 ```
@@ -177,7 +177,7 @@ Feature that gave the type. The facilitator's `conversation` and `audit` types s
 | `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
 | `register-engine:watch` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow]`: the valid entries new since a cursor as JSON lines, then `{"cursor": ...}` for the next `--since` (SPEC.md, "The change feed"). `--follow` keeps checking (`--interval` seconds) until Ctrl-C. |
 | `register-engine:index` | `-- <store> --register <name> [--type <type>] [--anchors <file>] --db <file>`: rebuild the SQLite index of one store (the entries, parents, heads, flags, forks, held and refused, plus the type's own tables). The file is a view, replaced whole each time and never the source of truth. |
-| `register-engine:ingest` | `-- drop <drop folder> <store> --register <name> [--type <type>] [--anchors <file>] --key <private key> --principal <name> [--route <name>] [--rejects <folder>] [--follow]`: the drop-folder route. Each `*.json` file (`{"kind": ..., "data": {...}}`) is checked against the register's type, signed with the key on pickup, recorded with its route (`data.route`), stored, then removed; a refused file goes to the rejects folder with a `.why` file. Exits 1 when a file was rejected or held. SPEC.md, "Ingest routes"; the socket route is a later follow-up. |
+| `register-engine:ingest` | `-- drop <drop folder> <store> --register <name> [--type <type>] [--anchors <file>] --key <private key> --principal <name> [--route <name>] [--rejects <folder>] [--follow]`: the drop-folder route. Each `*.json` file (`{"kind": ..., "data": {...}}`) is checked against the register's type, signed with the key on pickup, recorded with its route (`data.route`), stored, then removed; a refused file goes to the rejects folder with a `.why` file. Exits 1 when a file was rejected or held. SPEC.md, "Ingest routes"; the socket route: `-- socket <socket file> <store> --register <name> [--type <type>] [--anchors <file>] --key <private key> --principal <name> [--route <name>]`, a Unix socket (mode 0600, only the user running the engine may connect) that takes one verb, `add`, through the same check-and-sign path, with `data.route` = `socket`, runs until SIGINT/SIGTERM and then removes the socket and exits 0. If the engine is down a caller finds no listener and falls back to the drop folder. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.
@@ -243,13 +243,17 @@ roster, and settles forks by an operator's signed ruling.
 
 ## Version and upgrade
 
-Pin the major (`:0`) or an exact version (`:0.6.0`). A rebuild takes a new one; the stores are the
+Pin the major (`:0`) or an exact version (`:0.7.0`). A rebuild takes a new one; the stores are the
 capability Features', so an upgrade changes only the code. The entry format is versioned on its own
 (`format v2`, and v3 read and written for identity and permission); an upgrade never makes stored
 entries unreadable. The vendored sign-packet library moves with this Feature's version: a change to
 sign-packet's library reaches the engine in a new register-engine version (`task signpacket:sync`).
 
 ## Changes
+
+### [0.7.0] - 2026-12-14
+
+- New command `register-engine ingest socket` (task `register-engine:ingest`): the socket route. A local Unix socket (mode 0600, only the user running the engine may connect) takes one verb, add, and checks, signs and stores the entry through the drop route's path with the route recorded as `data.route` = `socket`; a refusal comes back as a clear error and nothing is stored. When the engine is down a caller finds no listener and falls back to the drop folder. Action: none; a type that takes entries by a route must allow `route` in its data.
 
 ### [0.6.0] - 2026-12-12
 

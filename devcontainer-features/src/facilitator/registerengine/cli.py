@@ -1,12 +1,18 @@
 """The register-engine command (README.md, "Tasks"): what is installed, what is ready, the types the
 capability Features gave, a check of one store, its change feed and its SQLite index. It writes only
-through an ingest route (the drop folder); the capability Features have the other commands that write."""
+through an ingest route (the drop folder, the socket); the capability Features have the other commands that write."""
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
+import signal
+import socket
+import stat
+import struct
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -130,24 +136,31 @@ def cmd_watch(a) -> int:
             return 0
 
 
+def _sign_body(a, t, anchors, key: Path, body) -> dict:
+    """The check-and-sign path both routes share: `body` is {"kind": ..., "data": {...}}. Checked and
+    signed as the entry of the key's chain, with `route` set in its data, then stored."""
+    if not isinstance(body, dict) or not isinstance(body.get("kind"), str) \
+            or not isinstance(body.get("data"), dict):
+        raise core.Refused("bad-field", 'expected {"kind": "<kind>", "data": {...}}')
+    data = dict(body["data"])
+    if data.setdefault("route", a.route) != a.route:
+        raise core.Refused("bad-field", "an entry cannot name another route")
+    i = adapters.add(adapters.DirStore(Path(a.store)), key, a.principal, body["kind"], data, anchors,
+                     register=a.register, kinds=t.kinds, fmt=a.format)
+    return {"id": i, "kind": body["kind"]}
+
+
 def _pick_up(a, t, anchors, key: Path, path: Path) -> dict:
-    """One dropped file: a JSON object {"kind": ..., "data": {...}}. Checked and signed as the entry
-    of the key's chain, with `route` set in its data, then stored. The caller removes the file."""
+    """One dropped file: a JSON object {"kind": ..., "data": {...}}. The caller removes the file."""
     if path.stat().st_size > core.MAX_BODY:
         raise core.Refused("bad-field", f"larger than {core.MAX_BODY} bytes")
     try:
         body = json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, UnicodeError):
         raise core.Refused("bad-field", "not JSON") from None
-    if not isinstance(body, dict) or set(body) != {"kind", "data"} or not isinstance(body["kind"], str) \
-            or not isinstance(body["data"], dict):
+    if not isinstance(body, dict) or set(body) != {"kind", "data"}:
         raise core.Refused("bad-field", 'expected {"kind": "<kind>", "data": {...}}')
-    data = dict(body["data"])
-    if data.setdefault("route", a.route) != a.route:
-        raise core.Refused("bad-field", "a dropped entry cannot name another route")
-    i = adapters.add(adapters.DirStore(Path(a.store)), key, a.principal, body["kind"], data, anchors,
-                     register=a.register, kinds=t.kinds, fmt=a.format)
-    return {"id": i, "kind": body["kind"]}
+    return _sign_body(a, t, anchors, key, body)
 
 
 def _reject(path: Path, rejects: Path, e: core.Refused) -> Path:
@@ -207,6 +220,115 @@ def cmd_ingest_drop(a) -> int:
             return 1 if bad else 0
 
 
+STOP = threading.Event()    # set by SIGINT/SIGTERM (and by a test) to end `ingest socket`
+
+
+def _read_line(conn: socket.socket) -> bytes:
+    """One request: bytes up to the first newline (or EOF), at most the body limit plus the envelope."""
+    buf, limit = b"", core.MAX_BODY + 1024
+    while b"\n" not in buf:
+        chunk = conn.recv(65536)
+        if not chunk:
+            break
+        buf += chunk
+        if len(buf) > limit:
+            raise core.Refused("bad-field", f"larger than {core.MAX_BODY} bytes")
+    return buf.split(b"\n", 1)[0]
+
+
+def _serve_one(a, t, anchors, key: Path, conn: socket.socket) -> dict:
+    """One connection, one request, one reply line. The reply says `ok` and the entry's `id`, or
+    `ok: false` with the refusal's `code` and `detail`; nothing is stored unless it says ok."""
+    try:
+        _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+        if uid != os.geteuid():
+            return {"ok": False, "code": "forbidden", "detail": "only the user running the engine may connect"}
+        conn.settimeout(10)
+        try:
+            body = json.loads(_read_line(conn).decode("utf-8"))
+        except (ValueError, UnicodeError):
+            raise core.Refused("bad-field", "not JSON") from None
+        if not isinstance(body, dict) or body.get("verb") != "add" or set(body) != {"verb", "kind", "data"}:
+            raise core.Refused("bad-field", 'expected {"verb": "add", "kind": "<kind>", "data": {...}}; add is the only verb')
+        return {"ok": True, **_sign_body(a, t, anchors, key, {"kind": body["kind"], "data": body["data"]})}
+    except core.Refused as e:
+        return {"ok": False, "code": e.code, "detail": e.detail}
+    except (OSError, ValueError) as e:      # the disk, a slow client, a failed signature: nothing was stored
+        return {"ok": False, "code": "io", "detail": str(e) or type(e).__name__}
+
+
+def _claim_socket(path: Path) -> socket.socket:
+    """Bind the socket at `path`, mode 0600, removing a stale file left by a dead engine but never one
+    that something still listens on, and never anything that is not a socket."""
+    if len(os.fsencode(path)) > 100:
+        raise SystemExit(f"register-engine: the socket path is too long for a Unix socket: {path}")
+    if not path.parent.is_dir():
+        raise SystemExit(f"register-engine: no folder {path.parent} for the socket")
+    if path.is_symlink() or (path.exists() and not stat.S_ISSOCK(path.lstat().st_mode)):
+        raise SystemExit(f"register-engine: {path} exists and is not a socket")
+    if path.exists():
+        probe = socket.socket(socket.AF_UNIX)
+        try:
+            probe.connect(str(path))
+        except OSError:
+            path.unlink()
+        else:
+            raise SystemExit(f"register-engine: something is already listening on {path}")
+        finally:
+            probe.close()
+    srv = socket.socket(socket.AF_UNIX)
+    old = os.umask(0o177)       # never visible with a wider mode, not even for a moment
+    try:
+        srv.bind(str(path))
+    finally:
+        os.umask(old)
+    os.chmod(path, 0o600)
+    srv.listen(8)
+    return srv
+
+
+def cmd_ingest_socket(a) -> int:
+    """The socket route (SPEC.md, "Ingest routes"): a Unix socket, mode 0600, that takes one verb,
+    `add`, from the user who runs the engine. Each request goes through the same check-and-sign path
+    as the drop folder, with the route recorded as `data.route` (default `socket`). Runs until SIGINT or
+    SIGTERM, then removes the socket and exits 0. Each request is one JSON line on stdout."""
+    try:
+        t = types.get(a.type)
+    except (types.TypesError, ValueError) as e:
+        raise SystemExit(f"register-engine: {e}")
+    key = Path(a.key)
+    if not Path(a.store).is_dir():
+        raise SystemExit(f"register-engine: no store folder {a.store}")
+    if not key.is_file():
+        raise SystemExit(f"register-engine: no private key {key}")
+    anchors = adapters.load_anchors(Path(a.anchors)) if a.anchors else {}
+    path = Path(a.socket)
+    srv = _claim_socket(path)
+    srv.settimeout(0.5)
+    STOP.clear()
+    if threading.current_thread() is threading.main_thread():
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(sig, lambda *_: STOP.set())
+    print(json.dumps({"listening": str(path)}, sort_keys=True), flush=True)
+    try:
+        while not STOP.is_set():
+            try:
+                conn, _ = srv.accept()
+            except socket.timeout:
+                continue
+            with conn:
+                out = _serve_one(a, t, anchors, key, conn)
+                try:
+                    conn.sendall((json.dumps(out, sort_keys=True) + "\n").encode())
+                except OSError:
+                    pass        # the caller left; if it was stored, the entry stands
+                print(json.dumps(out, sort_keys=True), flush=True)
+    finally:
+        srv.close()
+        path.unlink(missing_ok=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="register-engine", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -234,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
     c = command("index", cmd_index, "rebuild the SQLite index of one store (a view: rebuilt each time)")
     store_args(c)
     c.add_argument("--db", required=True, help="the index file to write (replaced whole, never half-written)")
-    ingest = sub.add_parser("ingest", help="put entries into a store through a route (drop folder)")
+    ingest = sub.add_parser("ingest", help="put entries into a store through a route (drop folder, socket)")
     routes = ingest.add_subparsers(dest="route_name", required=True)
     c = routes.add_parser("drop", help="sign and store each JSON file dropped in a folder; reject what the checks refuse")
     c.add_argument("--json", action="store_true", help=argparse.SUPPRESS)   # its output is always JSON lines
@@ -247,6 +369,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--rejects", help="where refused files go (default: <drop folder>/rejected)")
     c.add_argument("--follow", action="store_true", help="keep watching the folder until Ctrl-C")
     c.add_argument("--interval", type=float, default=2.0, help="seconds between looks with --follow (default 2)")
+    c = routes.add_parser("socket", help="sign and store each entry a local caller sends over a Unix socket (mode 0600)")
+    c.add_argument("--json", action="store_true", help=argparse.SUPPRESS)   # its output is always JSON lines
+    c.set_defaults(fn=cmd_ingest_socket)
+    c.add_argument("socket", help="the socket file to create (its folder must exist; removed on exit)")
+    store_args(c)
+    c.add_argument("--key", required=True, help="the private key (OpenSSH Ed25519) that signs each entry")
+    c.add_argument("--principal", required=True, help="the name the entries are signed as")
+    c.add_argument("--route", default="socket", help="the route recorded as data.route on each entry (default: socket)")
     c = command("watch", cmd_watch, "print the entries new since a cursor as JSON lines, then the next cursor")
     store_args(c)
     c.add_argument("--since", default="", help="the cursor a previous watch printed (default: everything)")

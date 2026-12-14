@@ -1770,6 +1770,10 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 
 ## Changes
 
+### [0.10.5] - 2026-12-14
+
+- The vendored copy of register-engine's library follows register-engine 0.7.0 (adds the ingest socket command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
+
 ### [0.10.4] - 2026-12-12
 
 - The vendored copy of register-engine's library follows register-engine 0.6.0 (adds the ingest drop command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.

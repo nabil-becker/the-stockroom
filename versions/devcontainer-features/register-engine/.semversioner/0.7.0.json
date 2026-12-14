@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "New command `register-engine ingest socket`: the socket route. A local Unix socket (mode 0600, only the user running the engine may connect) takes one verb, add, and checks, signs and stores the entry through the drop route's path with the route recorded as `data.route` = `socket`; a refusal comes back as a clear error and nothing is stored. When the engine is down a caller finds no listener and falls back to the drop folder. Action: none; a type that takes entries by a route must allow `route` in its data.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-14T20:23:37+00:00",
+  "version": "0.7.0"
+}
