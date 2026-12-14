@@ -1782,10 +1782,6 @@ CLI for real, and a leaf client otherwise; `test_http.py` and `test_http_endpoin
 
 - The vendored copy of register-engine's library follows register-engine 0.5.0 (adds the index command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
 
-### [0.10.2] - 2026-12-12
-
-- The vendored copy of register-engine's library follows register-engine 0.4.0 (adds the watch command to the library's command module; the facilitator does not use it). No change in behaviour. Action: none.
-
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/facilitator/CHANGELOG.md).
 
 ---

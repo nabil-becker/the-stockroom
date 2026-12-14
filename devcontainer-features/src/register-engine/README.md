@@ -1,7 +1,7 @@
 
 # register-engine (signed, mergeable registers: the building block under the capability Features) (register-engine)
 
-The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch, index, ingest drop), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
+The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch, index, ingest drop, ingest socket), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
 
 ## Example Usage
 
@@ -225,8 +225,8 @@ Tests: `test/register-engine/unit/` (`task test:register-engine-unit`, part of `
 
 ## Limits
 
-- The only command that writes is the drop-folder route (`ingest drop`); `add`, `roster`, `sync`, `mirror`, `rule`, `prune`, `query` and `show` are a
-  capability Feature's. Through this Feature alone a register can be verified and fed through the drop folder, but its
+- The only commands that write are the ingest routes (`ingest drop`, `ingest socket`); `add`, `roster`, `sync`, `mirror`, `rule`, `prune`, `query` and `show` are a
+  capability Feature's. Through this Feature alone a register can be verified and fed through a route, but its
   roster, rulings and prunes cannot be written.
 - One type, `log`; no messages or conversation type (see "What it is").
 - Python 3.11 or later; a base image without apt and without them fails the build with a plain message.
@@ -253,7 +253,7 @@ sign-packet's library reaches the engine in a new register-engine version (`task
 
 ### [0.7.0] - 2026-12-14
 
-- New command `register-engine ingest socket` (task `register-engine:ingest`): the socket route. A local Unix socket (mode 0600, only the user running the engine may connect) takes one verb, add, and checks, signs and stores the entry through the drop route's path with the route recorded as `data.route` = `socket`; a refusal comes back as a clear error and nothing is stored. When the engine is down a caller finds no listener and falls back to the drop folder. Action: none; a type that takes entries by a route must allow `route` in its data.
+- New command `register-engine ingest socket`: the socket route. A local Unix socket (mode 0600, only the user running the engine may connect) takes one verb, add, and checks, signs and stores the entry through the drop route's path with the route recorded as `data.route` = `socket`; a refusal comes back as a clear error and nothing is stored. When the engine is down a caller finds no listener and falls back to the drop folder. Action: none; a type that takes entries by a route must allow `route` in its data.
 
 ### [0.6.0] - 2026-12-12
 
@@ -262,10 +262,6 @@ sign-packet's library reaches the engine in a new register-engine version (`task
 ### [0.5.0] - 2026-12-12
 
 - New command `register-engine index` (task `register-engine:index`): rebuilds the SQLite index of a store from its valid entries, with the type's own tables. Action: none; it only reads the store and writes the file named by `--db`.
-
-### [0.4.0] - 2026-12-12
-
-- New command `register-engine watch` (task `register-engine:watch`): the change feed of a store as JSON lines (the valid entries new since a cursor, then the next cursor), with `--follow` to keep checking. Action: none; it only reads.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/register-engine/CHANGELOG.md).
 
