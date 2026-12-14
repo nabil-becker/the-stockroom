@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Reworked as an end-of-session loop of passes (friction, open items, workflows, patterns, build); dropped cross-session scope (#123).",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-14T16:00:55+00:00",
+  "version": "2.1.0"
+}
