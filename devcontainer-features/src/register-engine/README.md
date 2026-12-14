@@ -1,7 +1,7 @@
 
 # register-engine (signed, mergeable registers: the building block under the capability Features) (register-engine)
 
-The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch, index, ingest drop), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
+The register engine, a building block (AOF ADR 0028): a register is a set of sign-packet packets that merges without conflicts across branches, machines and writers that are not trusted. The engine reads and checks them (rosters, anchors, forks and rulings, prunes), stores them (put once), syncs and mirrors them, and builds views; it knows no register type but `log`. Capability Features give the types, through a root-owned types folder, and the commands that write. Installs the register-engine command (version, check, types, verify, watch, index, ingest drop, ingest socket), its own copy of sign-packet's library (no sign-packet Feature needed), and its Taskfile. Moved from the AOF repository, where it replaced agentic-register's engine.
 
 ## Example Usage
 
@@ -106,7 +106,7 @@ reaches the engine through `types.d` like any capability Feature's.
 ## Verify
 
 ```sh
-register-engine version   # register-engine 0.6.0 (format v2, sign-packet 0.7.0), then python and paths
+register-engine version   # register-engine 0.7.0 (format v2, sign-packet 0.7.0), then python and paths
 register-engine check     # one line per part; exit 0 when ready
 register-engine types     # log, from the engine itself
 ```
@@ -177,7 +177,7 @@ Feature that gave the type. The facilitator's `conversation` and `audit` types s
 | `register-engine:verify` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--format 2\|3] [--json]`: every entry of one store checked as one register. `--format` is the register's format (2, a roster, by default; 3, identity and permission). `--json` prints the result for machines: valid count, held, refused, unruled forks, pruned, flags. Exits 1 on a refusal, a held entry or an unruled fork. |
 | `register-engine:watch` | `-- <store> --register <name> [--type <type>] [--anchors <file>] [--since <cursor>] [--follow]`: the valid entries new since a cursor as JSON lines, then `{"cursor": ...}` for the next `--since` (SPEC.md, "The change feed"). `--follow` keeps checking (`--interval` seconds) until Ctrl-C. |
 | `register-engine:index` | `-- <store> --register <name> [--type <type>] [--anchors <file>] --db <file>`: rebuild the SQLite index of one store (the entries, parents, heads, flags, forks, held and refused, plus the type's own tables). The file is a view, replaced whole each time and never the source of truth. |
-| `register-engine:ingest` | `-- drop <drop folder> <store> --register <name> [--type <type>] [--anchors <file>] --key <private key> --principal <name> [--route <name>] [--rejects <folder>] [--follow]`: the drop-folder route. Each `*.json` file (`{"kind": ..., "data": {...}}`) is checked against the register's type, signed with the key on pickup, recorded with its route (`data.route`), stored, then removed; a refused file goes to the rejects folder with a `.why` file. Exits 1 when a file was rejected or held. SPEC.md, "Ingest routes"; the socket route is a later follow-up. |
+| `register-engine:ingest` | `-- drop <drop folder> <store> --register <name> [--type <type>] [--anchors <file>] --key <private key> --principal <name> [--route <name>] [--rejects <folder>] [--follow]`: the drop-folder route. Each `*.json` file (`{"kind": ..., "data": {...}}`) is checked against the register's type, signed with the key on pickup, recorded with its route (`data.route`), stored, then removed; a refused file goes to the rejects folder with a `.why` file. Exits 1 when a file was rejected or held. SPEC.md, "Ingest routes"; the socket route: `-- socket <socket file> <store> --register <name> [--type <type>] [--anchors <file>] --key <private key> --principal <name> [--route <name>]`, a Unix socket (mode 0600, only the user running the engine may connect) that takes one verb, `add`, through the same check-and-sign path, with `data.route` = `socket`, runs until SIGINT/SIGTERM and then removes the socket and exits 0. If the engine is down a caller finds no listener and falls back to the drop folder. |
 
 The commands that write (add, roster, sync, mirror, rule, prune, query, show) are the capability
 Features', each for its own registers, on this engine.
@@ -225,8 +225,8 @@ Tests: `test/register-engine/unit/` (`task test:register-engine-unit`, part of `
 
 ## Limits
 
-- The only command that writes is the drop-folder route (`ingest drop`); `add`, `roster`, `sync`, `mirror`, `rule`, `prune`, `query` and `show` are a
-  capability Feature's. Through this Feature alone a register can be verified and fed through the drop folder, but its
+- The only commands that write are the ingest routes (`ingest drop`, `ingest socket`); `add`, `roster`, `sync`, `mirror`, `rule`, `prune`, `query` and `show` are a
+  capability Feature's. Through this Feature alone a register can be verified and fed through a route, but its
   roster, rulings and prunes cannot be written.
 - One type, `log`; no messages or conversation type (see "What it is").
 - Python 3.11 or later; a base image without apt and without them fails the build with a plain message.
@@ -243,13 +243,17 @@ roster, and settles forks by an operator's signed ruling.
 
 ## Version and upgrade
 
-Pin the major (`:0`) or an exact version (`:0.6.0`). A rebuild takes a new one; the stores are the
+Pin the major (`:0`) or an exact version (`:0.7.0`). A rebuild takes a new one; the stores are the
 capability Features', so an upgrade changes only the code. The entry format is versioned on its own
 (`format v2`, and v3 read and written for identity and permission); an upgrade never makes stored
 entries unreadable. The vendored sign-packet library moves with this Feature's version: a change to
 sign-packet's library reaches the engine in a new register-engine version (`task signpacket:sync`).
 
 ## Changes
+
+### [0.7.0] - 2026-12-14
+
+- New command `register-engine ingest socket`: the socket route. A local Unix socket (mode 0600, only the user running the engine may connect) takes one verb, add, and checks, signs and stores the entry through the drop route's path with the route recorded as `data.route` = `socket`; a refusal comes back as a clear error and nothing is stored. When the engine is down a caller finds no listener and falls back to the drop folder. Action: none; a type that takes entries by a route must allow `route` in its data.
 
 ### [0.6.0] - 2026-12-12
 
@@ -258,10 +262,6 @@ sign-packet's library reaches the engine in a new register-engine version (`task
 ### [0.5.0] - 2026-12-12
 
 - New command `register-engine index` (task `register-engine:index`): rebuilds the SQLite index of a store from its valid entries, with the type's own tables. Action: none; it only reads the store and writes the file named by `--db`.
-
-### [0.4.0] - 2026-12-12
-
-- New command `register-engine watch` (task `register-engine:watch`): the change feed of a store as JSON lines (the valid entries new since a cursor, then the next cursor), with `--follow` to keep checking. Action: none; it only reads.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/register-engine/CHANGELOG.md).
 

@@ -332,8 +332,29 @@ The **drop folder** route (`ingest drop`) watches one folder:
 - Each file is reported as one JSON line (`file`, `result`: `stored`, `rejected` or `held`, and
   `id` or `code` and `detail`). With `--follow` the route keeps watching.
 
-A **socket** route is the next route and is not built yet: it will take the same body over a local
-socket, and record its own route name.
+The **socket** route (`ingest socket <socket file>`) listens on a Unix domain socket and takes the same
+body, through the same check-and-sign path, with the route recorded as `data.route` (default `socket`):
+
+- **Who may connect.** The socket file is created with mode 0600, owned by the user running the engine,
+  and the engine also checks the peer's user id on every connection (`SO_PEERCRED`) and refuses any
+  other user with `forbidden`, root included. The route's reach is its key's place on the roster, so
+  the socket's folder should be one only that user can write.
+- **One verb.** A request is one JSON line `{"verb": "add", "kind": "<kind>", "data": {...}}` of at most
+  the body limit, then the caller waits for the reply. Any other verb is refused. One request per connection.
+  The reply is one JSON line: `{"ok": true, "id": "<entry id>", "kind": "<kind>"}` once the entry is stored, or
+  `{"ok": false, "code": "<code>", "detail": "<reason>"}` when the engine or the chain refuses
+  (`bad-field`, `not-operator`, `bad-chain`, `forbidden`, `io`, ...). A refused request is never signed or stored,
+  and the error is the caller's to read; nothing is queued.
+- **A caller names no route.** An entry that sets `data.route` to anything but the route's name is refused
+  (`bad-field`), as in the drop folder.
+- **Starting and stopping.** The engine refuses to start where a live socket is already listening, or where the
+  path is not a socket. It removes a stale socket left by a dead engine. On SIGINT or SIGTERM it finishes the request in hand,
+  removes the socket file and exits 0. Each request is one JSON line on its stdout (`listening` first).
+- **When the engine is down** there is no socket file, or nothing listening on it: a caller's connect fails
+  (`ENOENT` or `ECONNREFUSED`). The route does not queue. A caller that must not lose the entry falls back to
+  the drop folder, which holds files until the engine picks them up, and tries the socket again later. A caller
+  that got no reply cannot know whether the entry was stored (the engine may have stopped between the two); it
+  may drop it again, and a second entry with its own id is the worst case, as with the drop folder.
 
 ## Anchors
 
