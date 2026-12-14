@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.0] - 2026-12-14
+
+- Post to API v2 with title and tags (defaults from the page), print a deprecated notice, document it.
+
 ## [1.0.0] - 2026-12-11
 
 - First release: adapted from the liz stockroom's publish skill. Posts with an OpenBao-held token

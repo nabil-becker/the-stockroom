@@ -3,7 +3,7 @@ name: liz-publish
 description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a temporary URL that opens after the usual OpenBao SSO sign-in. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
 allowed-tools: Read, Glob, mcp__workshop-secrets__run_with_secret
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Publish a page to the workshop's publish host
@@ -52,8 +52,25 @@ python3 <skill folder>/scripts/publish.py <page.html | bundle.zip | folder>
 
 (Find the folder with Glob, `**/liz-publish/**/publish.py`, when it is not known.)
 
+The script posts to the host's **API v2** (`/api/v2/artifacts`), which needs a **title** and
+**tags** for a new page. Both have defaults, so the command above works, but a good title and
+tags make the page findable on the workshop homepage; pass them when you know them:
+
+```sh
+python3 <skill folder>/scripts/publish.py report.html --title "Q4 cost report" --tags agent,report,finance
+```
+
+| Option | Rule | Default |
+|---|---|---|
+| `--title` | at most 200 characters | the page's `<title>`, else its first `<h1>`, else the file or folder name |
+| `--tags` | comma separated, at most 10, each at most 40 characters, lowercased | `agent` and `page` (or `bundle`) |
+| `--summary`, `--author`, `--source` | optional; at most 500, 100, 200 characters | none |
+
+The script checks these limits before posting (exit 2). A tag or title the host refuses is a 422.
+
 - A folder is zipped in memory; names starting with a dot are left out, and the script says how many.
 - On success it prints `{"id": "...", "url": "...", "expires": "..."}` on one line.
+- If the response carries a `deprecated` notice, the script prints it to stderr: tell the user, and open an issue for the skill.
 - On a refusal it prints `Refused: HTTP <status>: <error>` to stderr and exits non-zero. Nothing is retried.
 
 | Exit code | Meaning |
@@ -66,6 +83,7 @@ python3 <skill folder>/scripts/publish.py <page.html | bundle.zip | folder>
 |---|---|
 | 401 | The token was not accepted: tell the user; do not retry |
 | 404 | The id has expired: post again without `--id` |
+| 410 | The API version is retired: the skill needs updating; tell the user |
 | 413 / 415 / 422 | Fix the page or bundle (smaller, an `.html` or `.zip`, bundle rule) |
 
 `PUBLISH_HOST` (a host name, not a URL) posts elsewhere.
@@ -73,7 +91,8 @@ python3 <skill folder>/scripts/publish.py <page.html | bundle.zip | folder>
 ## A new version: overwrite, never a second page
 
 Keep the `id` from the first post for the rest of the session and post every later version with
-`--id <id>`. The page is replaced whole at the same URL and its lifetime starts again.
+`--id <id>`. The page is replaced whole at the same URL and its lifetime starts again. A
+replacement needs no title or tags: the host keeps the old ones, and any you pass override only those.
 
 **Whoever holds the id can replace the page, and the URL contains it.** Give the URL to the user
 only; never put the id or URL in a commit, issue, pull request, log or message to another agent
