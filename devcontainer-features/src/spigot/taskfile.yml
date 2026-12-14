@@ -1,0 +1,27 @@
+# Tasks contributed by the spigot Feature (namespace: spigot).
+version: '3'
+
+tasks:
+  version:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Show the spigot type as register-engine lists it (the type, and that this Feature gave it); needs the register-engine Feature.'
+    cmds:
+      - register-engine types | grep -w spigot
+
+  example:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Print a valid entry file (the body for the register-engine drop folder: {"kind": "entry", "data": {...}}), to copy and fill in. Never put a secret or an email address in it: the type refuses them.'
+    cmds:
+      - |
+        cat <<'JSON'
+        {
+          "kind": "entry",
+          "data": {
+            "asked": "the issue or request, in a line",
+            "out": "what changed, with ids (PR, commit)",
+            "evidence": "how to check it: ids and commands",
+            "friction": "none",
+            "resources": "not measured: why"
+          }
+        }
+        JSON

@@ -1,0 +1,20 @@
+{
+  "id": "spigot",
+  "version": "1.0.0",
+  "name": "spigot (the register type for what an agent says at the end of a unit of work)",
+  "description": "A capability Feature for register-engine: the spigot register type, on the engine's log. One kind, entry, with the fields asked, out, evidence, friction and resources (text and ids only) and the route the engine records (data.route: drop now, socket later). An entry that looks like a credential or an email address is refused before it is signed. Installs the type into register-engine's types folder and its Taskfile; keeps no state and starts nothing.",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/spigot",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
+  "options": {
+    "installTaskfile": {
+      "type": "boolean",
+      "default": true,
+      "description": "Install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under spigot: in a root Taskfile that includes /usr/local/share/go-task/features.yml (the go-task Feature)."
+    }
+  },
+  "installsAfter": [
+    "ghcr.io/nabil-becker/devcontainer-features/go-task",
+    "ghcr.io/devcontainers/features/common-utils",
+    "ghcr.io/nabil-becker/devcontainer-features/register-engine"
+  ]
+}

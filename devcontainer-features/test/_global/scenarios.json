@@ -28,6 +28,7 @@
       "audio": {},
       "sign-packet": {},
       "register-engine": {},
+      "spigot": {},
       "packet-relay": {},
       "component-registry": {},
       "facilitator": {},
