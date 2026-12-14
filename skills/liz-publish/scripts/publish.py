@@ -5,9 +5,13 @@ The post carries the publish token from the PUBLISH_TOKEN environment variable, 
 workshop-secrets MCP injects from OpenBao (`secret/agent/publish#token`) so the agent never sees
 it. The token is never printed, logged, written to a file, or passed to another program.
 
-Usage: publish.py PATH [--id ID]
+Usage: publish.py PATH [--id ID] [--title TITLE] [--tags a,b] [--summary S] [--author A] [--source S]
 
-Prints the server's JSON (id, url, expires) on success. Exit codes: 0 published, 1 the server
+Posts to the host's API v2. A new page needs a title and tags; when omitted the title is the page's
+<title> (else its first <h1>, else the file or folder name) and the tags are "agent" plus "page" or
+"bundle". A replacement (--id) sends only the metadata given: the host keeps the rest.
+
+Prints the server's JSON (id, url, expires) on success, and any `deprecated` notice to stderr. Exit codes: 0 published, 1 the server
 refused or could not be reached, 2 the input or the token is not usable.
 Python standard library only.
 """
@@ -18,8 +22,10 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
+from html import unescape
 from pathlib import Path
 
 DEFAULT_HOST = "publish.lab.thelizardslut.fans"
@@ -31,6 +37,14 @@ MAX_POSTED = 32 * 1024 * 1024
 TIMEOUT = 120
 HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?\Z")
 ARTIFACT_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
+API_PATH = "/api/v2/artifacts/"
+FIELD_LIMITS = {"title": 200, "summary": 500, "author": 100, "source": 200}
+MAX_TAGS = 10
+MAX_TAG = 40
+DEFAULT_TAG = "agent"
+TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+HEADING = re.compile(r"<h1[^>]*>(.*?)</h1>", re.IGNORECASE | re.DOTALL)
+MARKUP = re.compile(r"<[^>]*>")
 
 
 class Problem(Exception):
@@ -129,6 +143,59 @@ def load(path):
     return kind, body
 
 
+def squash(text):
+    return " ".join(text.split())
+
+
+def default_title(path, kind, body):
+    """The page's <title>, else its first <h1>, else the file or folder name."""
+    html = body
+    if kind == "application/zip":
+        with zipfile.ZipFile(io.BytesIO(body)) as bundle:
+            html = bundle.read("index.html")
+    text = html[:1024 * 1024].decode("utf-8", "replace")
+    for pattern in (TITLE, HEADING):
+        found = pattern.search(text)
+        if found:
+            title = squash(unescape(MARKUP.sub("", found.group(1))))
+            if title:
+                return title[:FIELD_LIMITS["title"]]
+    path = Path(path)
+    return squash(path.name if path.is_dir() else path.stem)[:FIELD_LIMITS["title"]] or "page"
+
+
+def parse_tags(text):
+    tags = []
+    for tag in text.split(","):
+        tag = squash(tag).lower()
+        if len(tag) > MAX_TAG:
+            raise Problem(f"--tags: a tag is over {MAX_TAG} characters.")
+        if tag and tag not in tags:
+            tags.append(tag)
+    if len(tags) > MAX_TAGS:
+        raise Problem(f"--tags: {len(tags)} tags; at most {MAX_TAGS}.")
+    return tags
+
+
+def metadata(path, kind, body, given, replacing):
+    """The query parameters to post. A new page gets defaults; a replacement only what was given."""
+    fields = {}
+    for name, limit in FIELD_LIMITS.items():
+        value = squash(given.get(name) or "")
+        if len(value) > limit:
+            raise Problem(f"--{name} is over {limit} characters.")
+        if value:
+            fields[name] = value
+    tags = parse_tags(given["tags"]) if given.get("tags") else []
+    if not replacing:
+        fields.setdefault("title", default_title(path, kind, body))
+        if not tags:
+            tags = [DEFAULT_TAG, "bundle" if kind == "application/zip" else "page"]
+    if tags:
+        fields["tags"] = ",".join(tags)
+    return fields
+
+
 def base_url(environ):
     host = environ.get(HOST_VARIABLE, "").strip() or DEFAULT_HOST
     if not HOST.match(host):
@@ -164,15 +231,17 @@ HINTS = {
     404: "the id is unknown or has expired; post without --id for a new page",
     413: "too large",
     415: "wrong content type",
-    422: "the bundle breaks the rule (index.html at the root, relative paths, no links)",
+    410: "this API version is retired: the skill needs the host's current version",
+    422: "the metadata or the bundle breaks a rule (title 200, tags at most 10 of 40 characters; bundle: index.html at the root, relative paths, no links)",
 }
 
 
-def publish(path, artifact_id, environ, post):
+def publish(path, artifact_id, environ, post, given=None):
     if artifact_id is not None and not ARTIFACT_ID.match(artifact_id):
         raise Problem("--id must be the id an earlier post returned.")
     kind, body = load(path)
-    url = base_url(environ) + "/api/artifacts/" + (artifact_id or "")
+    fields = metadata(path, kind, body, given or {}, artifact_id is not None)
+    url = base_url(environ) + API_PATH + (artifact_id or "") + "?" + urllib.parse.urlencode(fields)
     token = publish_token(environ)
     status, text = post(url, kind, body, token)
     text = text.replace(token, "[token]")
@@ -181,6 +250,8 @@ def publish(path, artifact_id, environ, post):
         answer = json.loads(text)
     except ValueError:
         answer = None
+    if isinstance(answer, dict) and answer.get("deprecated"):
+        print(f"Deprecation notice from the publish host: {json.dumps(answer['deprecated'])}", file=sys.stderr)
     if status in (200, 201) and isinstance(answer, dict) and "url" in answer:
         return answer
     error = answer.get("error") if isinstance(answer, dict) else None
@@ -199,9 +270,15 @@ def main(argv=None, environ=None, post=send):
         epilog=f"The host is {HOST_VARIABLE} (default {DEFAULT_HOST}); the token is {TOKEN_VARIABLE}.")
     parser.add_argument("path", help="an .html file, a .zip bundle, or a folder with index.html at its root")
     parser.add_argument("--id", dest="artifact_id", help="replace the page an earlier post returned this id for")
+    parser.add_argument("--title", help="the page title (max 200); default: its <title>, else first <h1>, else the file name")
+    parser.add_argument("--tags", help='comma separated, at most 10 of 40 characters; default: "agent" and "page" or "bundle"')
+    parser.add_argument("--summary", help="optional, max 500 characters")
+    parser.add_argument("--author", help="optional, max 100 characters")
+    parser.add_argument("--source", help="optional, max 200 characters")
     arguments = parser.parse_args(argv)
+    given = {name: getattr(arguments, name) for name in ("title", "tags", "summary", "author", "source")}
     try:
-        answer = publish(arguments.path, arguments.artifact_id, os.environ if environ is None else environ, post)
+        answer = publish(arguments.path, arguments.artifact_id, os.environ if environ is None else environ, post, given)
     except Problem as problem:
         print(problem, file=sys.stderr)
         return problem.code

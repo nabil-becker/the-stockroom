@@ -1,10 +1,13 @@
 """Tests for scripts/publish.py. No network: the post is faked, or goes to 127.0.0.1."""
+import contextlib
 import http.server
+import io
 import importlib.util
 import json
 import tempfile
 import threading
 import unittest
+import urllib.parse
 import zipfile
 from pathlib import Path
 
@@ -40,13 +43,52 @@ class PublishTests(unittest.TestCase):
     def test_posts_a_page_to_the_default_host_with_the_token(self):
         seen = []
         self.assertEqual(self.run_main([str(self.page)], post=fake_post(seen=seen)), 0)
-        self.assertEqual(seen, [("https://publish.lab.thelizardslut.fans/api/artifacts/", "text/html", TOKEN)])
+        self.assertEqual(seen, [("https://publish.lab.thelizardslut.fans/api/v2/artifacts/"
+                                 "?title=page&tags=agent%2Cpage", "text/html", TOKEN)])
 
     def test_id_replaces_and_host_is_overridable(self):
         seen = []
         env = {"PUBLISH_TOKEN": TOKEN, "PUBLISH_HOST": "h.example:8443"}
         self.assertEqual(self.run_main([str(self.page), "--id", "abc"], env, fake_post(seen=seen)), 0)
-        self.assertEqual(seen[0][0], "https://h.example:8443/api/artifacts/abc")
+        self.assertEqual(seen[0][0], "https://h.example:8443/api/v2/artifacts/abc?")
+
+    def query(self, args):
+        seen = []
+        self.assertEqual(self.run_main(args, post=fake_post(seen=seen)), 0)
+        return urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0][0]).query)
+
+    def test_title_defaults_to_the_title_tag_then_h1_then_the_name(self):
+        self.page.write_text("<title> My &amp; page </title><h1>Other</h1>")
+        self.assertEqual(self.query([str(self.page)])["title"], ["My & page"])
+        self.page.write_text("<h1>Big <b>head</b></h1>")
+        self.assertEqual(self.query([str(self.page)])["title"], ["Big head"])
+        self.page.write_text("<p>none</p>")
+        self.assertEqual(self.query([str(self.page)])["title"], ["page"])
+
+    def test_a_bundle_takes_its_title_from_index_and_tags_it_bundle(self):
+        site = self.dir / "site"
+        site.mkdir()
+        (site / "index.html").write_text("<title>Site</title>")
+        found = self.query([str(site), "--tags", "Report, report ,Q4"])
+        self.assertEqual((found["title"], found["tags"]), (["Site"], ["report,q4"]))
+        self.assertEqual(self.query([str(site)])["tags"], ["agent,bundle"])
+
+    def test_a_replacement_sends_only_the_metadata_given(self):
+        self.assertEqual(self.query([str(self.page), "--id", "abc"]), {})
+        self.assertEqual(self.query([str(self.page), "--id", "abc", "--title", "New"]), {"title": ["New"]})
+
+    def test_limits_are_checked_before_posting(self):
+        seen = []
+        for args in (["--title", "x" * 201], ["--tags", ",".join("t%d" % n for n in range(11))],
+                     ["--tags", "x" * 41], ["--summary", "x" * 501]):
+            self.assertEqual(self.run_main([str(self.page), *args], post=fake_post(seen=seen)), 2)
+        self.assertEqual(seen, [])
+
+    def test_a_deprecated_notice_is_printed(self):
+        answer = dict(ANSWER, deprecated={"message": "going away", "sunset": "2027-03-13"})
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(self.run_main([str(self.page)], post=fake_post(text=json.dumps(answer))), 0)
+        self.assertIn("going away", err.getvalue())
 
     def test_no_token_posts_nothing(self):
         seen = []
@@ -64,7 +106,6 @@ class PublishTests(unittest.TestCase):
         (site / ".secret").write_text("no")
         kind, body = publish.load(site)
         self.assertEqual(kind, "application/zip")
-        import io
         self.assertEqual(zipfile.ZipFile(io.BytesIO(body)).namelist(), ["index.html"])
 
     def test_a_bundle_without_index_is_refused(self):
