@@ -11,7 +11,7 @@ check "the registry lists bucket-sync" grep -q '^  bucket-sync:' /usr/local/shar
 check "runs as non-root user" bash -c '[ "$(id -u)" -ne 0 ] && bucket-sync version >/dev/null'
 check "task bucket-sync:version works" bash -c "task -t /usr/local/share/go-task/features.yml bucket-sync:version | grep -F bucket-sync"
 
-check "the push task renders the dry-run flag" bash -c "task -t /usr/local/share/go-task/features.yml -n bucket-sync:push SRC=a DEST=b DRY_RUN=true RETENTION_DAYS=7 | grep -F -- 'bucket-sync push --dry-run --retention-days 7'"
+check "the push task renders the dry-run flag" bash -c "task -t /usr/local/share/go-task/features.yml -n bucket-sync:push SRC=a DEST=b DRY_RUN=true RETENTION_DAYS=7 2>&1 | grep -F -- 'bucket-sync push --dry-run --retention-days 7'"
 check "the push task needs SRC and DEST" bash -c "! task -t /usr/local/share/go-task/features.yml bucket-sync:push"
 
 reportResults

@@ -15,7 +15,10 @@
     // minijinja-cli, the template engine the component-registry unit tests render with (ADR-0077):
     // installed by the Feature itself at the version and sha256 its install.sh pins, so the tests
     // never download it in CI (the Operator's ruling of 2026-11-23 on PR #232).
-    "../features/component-registry": {}
+    "../features/component-registry": {},
+    // rclone for the bucket-sync unit tests (its fake remote is rclone's local backend), installed
+    // at the sha256 its install.sh pins.
+    "../features/bucket-sync": {}
   },
   "remoteUser": "vscode"
 }
