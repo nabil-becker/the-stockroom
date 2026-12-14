@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.0] - 2026-12-14
+
+- Renamed from chronicle-friction. Mines session transcripts across harnesses (process mining), not only the current session; adds reference/mining.md and a pattern kind (#121).
+
 ## [1.1.1] - 2026-12-14
 
 - Quote the SKILL.md description so the frontmatter parses (#115).
