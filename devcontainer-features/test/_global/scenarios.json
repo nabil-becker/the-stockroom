@@ -24,6 +24,7 @@
       "cloud-folder": {},
       "az": {},
       "kube-state": {},
+      "bucket-sync": {},
       "phi-check": {},
       "audio": {},
       "sign-packet": {},

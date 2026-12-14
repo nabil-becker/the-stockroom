@@ -1,0 +1,20 @@
+# Tasks contributed by the bucket-sync Feature (namespace: bucket-sync).
+# Credentials are read by rclone from RCLONE_CONFIG or RCLONE_CONFIG_<REMOTE>_* in the environment,
+# never from a task variable.
+version: '3'
+
+tasks:
+  version:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Show the bucket-sync Feature version and the rclone it runs (updates come from rebuilding).'
+    cmds:
+      - bucket-sync version
+      - rclone version | sed -n 1p
+
+  push:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Push a folder to a bucket and prune what is confirmed: task bucket-sync:push SRC=<folder> DEST=<remote:path> [RETENTION_DAYS=30] [DRY_RUN=true]. Copies with rclone (never deleting or overwriting remote data), confirms every file by checksum, then deletes the local files older than RETENTION_DAYS (default: the Feature option, 30). Exit 1 when any upload fails or is unconfirmed, after which nothing is pruned. DRY_RUN=true changes nothing and says what would happen; extra flags after --, e.g. -- --no-prune.'
+    requires:
+      vars: [SRC, DEST]
+    cmds:
+      - bucket-sync push{{if eq (.DRY_RUN | default "") "true"}} --dry-run{{end}}{{if .RETENTION_DAYS}} --retention-days {{shellQuote .RETENTION_DAYS}}{{end}} {{.CLI_ARGS}} -- {{shellQuote .SRC}} {{shellQuote .DEST}}

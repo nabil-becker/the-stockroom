@@ -104,6 +104,7 @@ tasks:
       - task: test:claude-unit
       - task: test:copilot-unit
       - task: test:phi-check-unit
+      - task: test:bucket-sync-unit
       - task: test:audio-unit
       - task: test:sign-packet-unit
       - task: test:register-engine-unit
@@ -161,6 +162,11 @@ tasks:
     desc: 'Docker-free tests of the phi-check Feature (src/phi-check): every rule with a positive and a near-miss case (never-issued SSN ranges, a lower-case MBI, an ICD code list, an NPI, a date, a name or a diagnosis word alone, an anchor outside the three-line window), no output line in any format holding the matched value, a binary or missing path failing closed, exit 2 on bad usage, the exceptions file skipping only the listed path and reporting a malformed line, --no-exceptions, standard input with --stdin-filename, the importable module; then a mutation check that three deliberately broken patterns each fail the suite; part of lint. Needs python3.'
     cmds:
       - bash test/phi-check/unit/phi_check_test.sh
+
+  test:bucket-sync-unit:
+    desc: 'Docker-free tests of the bucket-sync Feature (src/bucket-sync) against a fake remote (rclone''s local backend, no cloud): push, confirm and prune with the retention boundary, a dry run that changes nothing, idempotence, a failed or unconfirmed upload pruning nothing with a non-zero exit, a remote never deleted from or overwritten, a destination that feeds itself refused, and a credential never printed. Part of lint; needs rclone.'
+    cmds:
+      - bash test/bucket-sync/unit/bucket_sync_test.sh
 
   test:sign-packet-unit:
     desc: 'Docker-free tests of the sign-packet Feature (src/sign-packet): the packet format, its checks and order, forks and the vouched-absent rule, guards, the command (test_packet.py), the instance id from the environment, OpenBao or made here and recorded once (test_instance.py), and install.sh into a throwaway root with DESTDIR (test_feature.py); part of lint. Needs python3 and ssh-keygen.'
