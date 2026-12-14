@@ -35,8 +35,8 @@ previous output ("no", "I meant", "rebuild", "404", a pasted error).
    you'd do again next session): candidate skill, Taskfile target or script.
 4. **Patterns:** repeated `correction`s and `explain`s: how answers should be
    shaped, terms and places to define, rules about process.
-5. **Build:** pick the artifact with the most evidence from 1-4 and draft the
-   smallest useful section.
+5. **Brief:** for each artifact with evidence from 1-4, write a standalone
+   brief a new agent can start from (see SKILL.md).
 
 ## Finding to artifact
 

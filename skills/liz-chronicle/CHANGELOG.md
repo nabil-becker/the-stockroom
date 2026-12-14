@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.0] - 2026-12-14
+
+- Runs unattended as the last act of a session: no prompts between passes; pass 5 writes self-contained briefs for the next agent instead of building (#127).
+
 ## [2.1.0] - 2026-12-14
 
 - Reworked as an end-of-session loop of passes (friction, open items, workflows, patterns, build); dropped cross-session scope (#123).

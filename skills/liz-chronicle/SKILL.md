@@ -3,7 +3,7 @@ name: liz-chronicle
 description: "Cap off a session with a loop of passes (friction, open items, workflows, patterns) over its transcript, and file each finding as a sub-issue of the open story, tagged with the artifact it feeds, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md, skills) are built from real use. Use when the operator says \"chronicle\", \"mine my sessions\", \"process mine\", \"learn from this session\", \"improve from this chat\", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command."
 allowed-tools: Read, Grep, Glob, Bash
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # Chronicle
@@ -20,16 +20,17 @@ shape of one report.
 ## 1. Find the story
 
 The story is the issue the operator named, else the open `story` issue the
-session worked under. None found: ask once, and don't invent one. Read its
+session worked under. None found: never ask and never invent one; file plain Backlog issues and say so in the report. Read its
 artifact checklist now: it is what each item below is filed against.
 
 ## 2. Run the passes
 
-Scope is **this session**, nothing wider. Run the passes one at a time, in
-order; each has one question and one kind of output. After each, give a few
-lines (what it found, what it feeds), then ask whether to run the next pass,
-redo this one, or stop. A pass that finds nothing says so and moves on. How to
-read the transcript (and a light event-log method for long sessions) is in
+**This is the last act of a session: the operator runs it, then closes the
+session.** Never prompt, never stop between passes, never wait for an answer;
+decide, do the work and report at the end. Scope is **this session**. Run the
+passes in order, each with one question and one kind of output; a pass that
+finds nothing says so in the report. How to read the transcript (and a light
+event-log method for long sessions) is in
 [reference/mining.md](reference/mining.md).
 
 | # | Pass | Asks | Output |
@@ -38,7 +39,7 @@ read the transcript (and a light event-log method for long sessions) is in
 | 2 | **Open items** | What is unfinished, deferred, promised or parked? | A todo list; each to an issue or the hand-off |
 | 3 | **Workflows** | Which sequence of steps would be run again the same way? | Skill / task / script candidates |
 | 4 | **Patterns** | What did the operator correct, re-explain or prefer? | Rules for the prompt, lexicon, AGENTS.md-style doc, CONTRIBUTING.md |
-| 5 | **Build** | Which artifact on the story can now take a first draft from 1-4? | A draft section or PR for that artifact (ask first) |
+| 5 | **Brief** | Which artifacts now have evidence from 1-4? | A self-contained brief, as a comment on each artifact's sub-issue |
 
 Pass 1 is strictly friction; keep the other passes' material out of it.
 Friction items: a workaround (env var set by hand, scratch script, one-off
@@ -51,9 +52,15 @@ For every finding, one line of root cause and `feeds: <artifact>` (as listed in
 the story; `none yet` if no artifact fits, which is a candidate for a new one).
 Drop one-offs that won't recur and anything already tracked (search the
 story's sub-issues first). Verify every fact (path, version, URL) against the
-live source before it goes into an issue or an artifact. A pass can loop
-(1, 2, 3, 4, then 1 again on what the later passes exposed), but stop when a
-pass finds nothing new.
+live source before it goes into an issue or an artifact. Repeat 1-4 once if a
+later pass exposed something new; then go on.
+
+**Pass 5, the brief.** The next agent starts cold, so each brief stands alone:
+the artifact's goal in two lines, the evidence (links to the filed sub-issues
+and what happened, as paraphrase), a proposed outline or first section, open
+decisions with a recommendation each, the repo, branch and validation to use,
+and the traps hit this session. Open items from pass 2 go into the hand-off
+report with owner and next step.
 
 ## 3. File
 
@@ -76,5 +83,4 @@ Without `gh` or access, print the list for the operator and stop.
 
 Report a short table: finding, pass, feeds artifact, sub-issue, plus which
 artifacts still have no evidence and the candidate skills. List anything
-deliberately not filed and why. Fix nothing in passes 1-4; pass 5 only on the
-operator's go-ahead.
+deliberately not filed and why. Fix and build nothing: the briefs are for the next agent.
