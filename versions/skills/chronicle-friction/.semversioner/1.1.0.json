@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "State up front that the goal is the story's artifacts; read the artifact checklist and tag each friction item with the artifact it feeds.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-14T15:30:00+00:00",
+  "version": "1.1.0"
+}
