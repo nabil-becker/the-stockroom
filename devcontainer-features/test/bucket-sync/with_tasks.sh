@@ -13,5 +13,6 @@ check "task bucket-sync:version works" bash -c "task -t /usr/local/share/go-task
 
 check "the push task renders the dry-run flag" bash -c "task -t /usr/local/share/go-task/features.yml -n bucket-sync:push SRC=a DEST=b DRY_RUN=true RETENTION_DAYS=7 2>&1 | grep -F -- 'bucket-sync push --dry-run --retention-days 7'"
 check "the push task needs SRC and DEST" bash -c "! task -t /usr/local/share/go-task/features.yml bucket-sync:push"
+check "the unit tests pass against the installed command" env BUCKET_SYNC_BIN=/usr/local/bin/bucket-sync bash unit/bucket_sync_test.sh
 
 reportResults
