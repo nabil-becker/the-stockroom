@@ -9,3 +9,4 @@ tasks:
       - node --test */scripts/*.test.mjs
       - python3 -m unittest discover -s kgo-workshop-publish/tests
       - python3 -m unittest discover -s liz-publish/tests
+      - python3 -m unittest discover -s spigot/tests
