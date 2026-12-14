@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'skills/**'
+      - 'devcontainer-features/src/spigot/types.d/**'
       - '.devcontainer/registry.yml'
       - '.github/workflows/skills.yaml'
 
@@ -18,3 +19,4 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: node --version && node --test skills/*/scripts/*.test.mjs
+      - run: python3 -m unittest discover -s skills/spigot/tests
