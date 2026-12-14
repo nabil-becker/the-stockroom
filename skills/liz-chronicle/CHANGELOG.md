@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.0] - 2026-12-14
+
+- Reworked as an end-of-session loop of passes (friction, open items, workflows, patterns, build); dropped cross-session scope (#123).
+
 ## [2.0.0] - 2026-12-14
 
 - Renamed from chronicle-friction. Mines session transcripts across harnesses (process mining), not only the current session; adds reference/mining.md and a pattern kind (#121).

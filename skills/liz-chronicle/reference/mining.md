@@ -1,61 +1,50 @@
-# Mining transcripts
+# Reading the session
 
 Our own method, informed by open-source skill miners
-(Sagart-cactus/skill-miner, hqhq1025/skill-optimizer) but covering the
-harnesses we use and feeding the story's artifacts. Add scripts here only once
-a step is repeated by hand three times.
+(Sagart-cactus/skill-miner, hqhq1025/skill-optimizer). Scope is the current
+session. Add scripts only once a step is repeated by hand three times.
 
-## Sources
+## Where the transcript is
 
-| Harness | Where | Read with |
-|---|---|---|
-| Copilot CLI | session store (`session_store_sql`: `sessions`, `turns`, `session_files`, `session_refs`), `~/.copilot/session-state/<id>/` | SQL first, files for detail |
-| Claude Code | `~/.claude/projects/<project>/*.jsonl` | `jq`/`grep`, by turn |
-| Codex | `~/.codex/sessions/` | `jq`/`grep` |
+| Harness | Where |
+|---|---|
+| Copilot CLI | the session itself, `session_store_sql` (`turns`, `session_files`, `session_refs`), `~/.copilot/session-state/<id>/` (checkpoints, files) |
+| Claude Code | `~/.claude/projects/<project>/*.jsonl` |
+| Codex | `~/.codex/sessions/` |
 
-Files run to tens of MB: index (session id, date, repo, first user message,
-turn count), pick the sessions that matter, then read turns by range.
+Transcripts are big: index (turn, who, one-line gist) and read by range, not
+whole. They echo secrets and personal context: an issue gets a paraphrase,
+never a quote, URL, token or name.
 
-## Event log
+## Light event log (long sessions)
 
-One row per step: `case` (session id), `activity`, `timestamp`, `actor`
-(operator, agent, tool), and `detail` (a short label, never raw text).
-Normalize activities to a small set, e.g. `ask`, `plan`, `edit`, `run-command`,
-`tool-error`, `retry`, `correction`, `explain`, `handoff`, `merge`.
-Mark a **correction** when an operator turn rejects, redirects or re-explains
-the previous agent output ("no", "I meant", "rebuild", "404", a pasted error).
+One row per step: `turn`, `actor` (operator, agent, tool), `activity`,
+`detail` (short label). Activities: `ask`, `plan`, `edit`, `run-command`,
+`tool-error`, `retry`, `correction`, `explain`, `park`, `handoff`, `merge`.
+A **correction** is an operator turn that rejects, redirects or re-explains the
+previous output ("no", "I meant", "rebuild", "404", a pasted error).
 
-## Questions to ask the log
+## What each pass looks for
 
-- **Variants:** what is the usual path from ask to merge, and which sessions
-  left it? Where, and why?
-- **Loops:** which activity repeats (retry, rework)? A loop with a workaround
-  at the end is friction.
-- **Corrections:** same correction in 2+ sessions = a rule missing from the
-  prompt or lexicon.
-- **Repeated asks:** the same request across sessions = a skill or task
-  candidate.
-- **Standard sequences:** the same command run in the same order = a script,
-  Taskfile target or skill.
-- **Waits:** the longest gaps between steps and what the agent was doing.
-- **Topology and traps:** facts the operator keeps re-explaining (names, paths,
-  where things live) = lexicon or AGENTS.md; silent failures = a check.
+1. **Friction:** `tool-error` followed by `retry` or a workaround; any
+   `run-command` you had to discover; a stale fact you corrected.
+2. **Open items:** "later", "next", "parked", "TODO", questions left open,
+   decisions deferred, PRs/issues left open, things the operator said to
+   remember.
+3. **Workflows:** a run of steps done in the same order twice or more (or that
+   you'd do again next session): candidate skill, Taskfile target or script.
+4. **Patterns:** repeated `correction`s and `explain`s: how answers should be
+   shaped, terms and places to define, rules about process.
+5. **Build:** pick the artifact with the most evidence from 1-4 and draft the
+   smallest useful section.
 
-Counts first (a spreadsheet or SQL is enough). Reach for PM4Py or a process
-map only when volume makes the counts unreadable.
-
-## From finding to artifact
+## Finding to artifact
 
 | Finding | Feeds |
 |---|---|
 | Re-explained term or place | Lexicon, AGENTS.md-style doc |
-| Repeated correction about how to answer | Default prompt (operator-style) |
+| Correction about how to answer | Default prompt (operator-style) |
 | Process deviation, closing/merging rules | CONTRIBUTING.md, RELEASE.md |
-| Repeated workflow or command sequence | A new skill, or IMPROVE.md |
+| Repeated workflow | A new skill, or IMPROVE.md |
 | Drift off topic, restarts, hand-offs | Session flow |
 | Per-person preference | PERSONALIZE.md |
-
-## Privacy
-
-Transcripts echo secrets and personal context. Mine locally; the issue gets a
-paraphrase and a count (`evidence`), never a quote, URL, token or name.
