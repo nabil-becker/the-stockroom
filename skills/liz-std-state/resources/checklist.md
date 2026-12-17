@@ -14,3 +14,4 @@ Report each line as met, partly met or missing, with the file and line it rests 
 | SS-7 | Top risks: at most five, each with what would reduce it | the document |
 | SS-8 | Roadmap: a link to the roadmap and the next step on it | the document |
 | SS-9 | Links: the other six standard documents of the stack | the document |
+| SS-10 | Changes from today: marked `(planned)` or `(planned: ...)`, and no other way | the document |
