@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.3.0] - 2026-12-17
+
+- Add a strict flow: states, checks, retry limits and a stuck gate (#235).
+
 ## [2.2.2] - 2026-12-17
 
 - Point answer corrections at the default prompt; operator-style is merged into it (#222).
