@@ -177,16 +177,16 @@ wheels = [
 
 [[package]]
 name = "semversioner"
-version = "3.1.0"
+version = "3.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "jinja2" },
     { name = "packaging" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/22/6b/bbc7290e276aba022d1d383219d87a57854a7551c898fbae34736e013df3/semversioner-3.1.0.tar.gz", hash = "sha256:d3b620609d38967ac9a0a099226623aef4d5c421c513c5e3c189adb426e21ced", size = 13104, upload-time = "2026-11-07T06:06:09.489Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/44/7b/fe46c2a59394f43fad25d98ce36c05c8728422374e7df82a551b79fead05/semversioner-3.1.1.tar.gz", hash = "sha256:9b655e209df1bb0550e9cd3c148b25d24a494da3d37a553a4ad033d47dbbfe0c", size = 13104, upload-time = "2026-12-05T12:22:57.641Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/19/db/4b9591e465918c77ff8169b926e3e24085cf69118e8b9b3377bf466f9e73/semversioner-3.1.0-py3-none-any.whl", hash = "sha256:0bd688fd71c9f2aedca012a15f7f58377618e5f1abd6fc1d1c805af6a1f5064f", size = 13121, upload-time = "2026-11-07T06:06:08.048Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/96/f658135e64f6ef2cdd1434f10820b9931e9039407be4973559dd6bb91212/semversioner-3.1.1-py3-none-any.whl", hash = "sha256:b576ff015d03b806377547187f86ea7470eb08f3c84eca8d62e3771ef83c88ce", size = 13120, upload-time = "2026-12-05T12:22:56.675Z" },
 ]
 
 [[package]]
@@ -198,4 +198,4 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "semversioner", specifier = "==3.1.0" }]
+requires-dist = [{ name = "semversioner", specifier = "==3.1.1" }]
