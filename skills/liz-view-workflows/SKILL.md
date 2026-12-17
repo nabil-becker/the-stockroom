@@ -2,7 +2,9 @@
 name: liz-view-workflows
 description: How to present a stack's workflows and raci (the default view of standard doc 3). Use with liz-std-workflows.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-workflows archify-artifact"
 ---
 
 # Workflows and RACI: the default view

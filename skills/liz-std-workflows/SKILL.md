@@ -3,7 +3,9 @@ name: liz-std-workflows
 description: The standard for a stack's workflows and raci (standard doc 3). Use when writing, reviewing or checking it. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
+  uses: "liz-doc-control"
 ---
 
 # Standard doc 3: Workflows and RACI (primitive)

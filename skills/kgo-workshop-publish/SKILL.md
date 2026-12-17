@@ -2,7 +2,8 @@
 name: kgo-workshop-publish
 description: Publishes an HTML page, a zip bundle or a folder to the KGO Workshop's web host and hands back a temporary URL that opens after the usual Entra sign-in. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show a page on the Workshop. Posts under the user's own Entra sign-in and says so first.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
 ---
 
 # Publish a page to the KGO Workshop's web host

@@ -3,7 +3,8 @@ name: liz-doc-control
 description: Front matter and review cadence for the repo's managed documents (docs/architecture/, ADRs, plans, runbooks). Use when creating, reviewing or checking one.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
 ---
 
 # Document control

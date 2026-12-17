@@ -3,7 +3,9 @@ name: liz-std-network
 description: The standard for a stack's network and infrastructure (standard doc 7). Use when writing, reviewing or checking it. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
+  uses: "liz-doc-control"
 ---
 
 # Standard doc 7: Network and infrastructure (primitive)

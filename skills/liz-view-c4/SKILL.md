@@ -2,7 +2,9 @@
 name: liz-view-c4
 description: How to present a stack's C4 models (the default view of standard doc 2). Use with liz-std-c4 when drawing C4 views.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-c4 archify-artifact"
 ---
 
 # C4 models: the default view

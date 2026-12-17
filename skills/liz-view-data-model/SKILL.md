@@ -2,7 +2,9 @@
 name: liz-view-data-model
 description: How to present a stack's data model (erd) (the default view of standard doc 6). Use with liz-std-data-model.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-data-model archify-artifact"
 ---
 
 # Data model (ERD): the default view

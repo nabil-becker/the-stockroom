@@ -3,7 +3,8 @@ name: liz-std-c4
 description: The standard for a stack's C4 models (standard doc 2). Use when writing, reviewing or checking a stack's C4 views. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
 ---
 
 # Standard doc 2: C4 models (primitive)

@@ -3,7 +3,8 @@ name: liz-publish
 description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a temporary URL that opens after the usual OpenBao SSO sign-in. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
 allowed-tools: Read, Glob, mcp__workshop-secrets__run_with_secret
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
+  tier: primitive
 ---
 
 # Publish a page to the workshop's publish host

@@ -2,7 +2,8 @@
 name: archify-artifact
 description: "Turn an idea or a spec into an interactive archify diagram, or a one-page archify explainer with its diagrams, that reuses shared parts reviewed once per archify version. With the claude-artifacts tools, publish it as a private Claude artifact; without them (e.g. Copilot CLI), leave it in a local folder. Never self-hosts."
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
 ---
 
 # archify artifact
