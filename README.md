@@ -106,11 +106,12 @@ add the layer.
 repo's registry lists uses it, so a clone does not install it. The folder stands alone, so it can
 move to another repo later.
 
-`personal/nabil/instructions/AGENTS.md` holds the owner's agent instructions. To use them in any
+`personal/nabil/instructions/AGENTS.md` holds the owner's agent instructions and
+`personal/nabil/skills/` the owner's skills, which the version tasks do not cover. To use them in any
 repo, copy [`personal/nabil/nabil.yml`](personal/nabil/nabil.yml) to
 `.devcontainer/registry.d/ignore.nabil.yml` and keep that file out of git (this repo ignores
-`ignore.*`; elsewhere add it to `.git/info/exclude`). It adds the instructions as a `git` layer and,
-through component-registry `outputs:` (2.6.0, ADR 0100), writes them to
+`ignore.*`; elsewhere add it to `.git/info/exclude`). It adds both as `git` layers and, for the
+instructions, through component-registry `outputs:` (2.6.0, ADR 0100), writes them to
 `$COPILOT_HOME/copilot-instructions.md` and to the Claude Code user rule
 `$CLAUDE_CONFIG_DIR/rules/registry.md`. The registry never overwrites a file it did not write;
 `task component-registry:explain -- outputs` says what it did.

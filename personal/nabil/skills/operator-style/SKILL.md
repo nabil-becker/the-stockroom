@@ -33,8 +33,8 @@ do well with visuals, diagrams and analogies, and lose the thread easily.
 
 ## Changing this skill
 
-The source of truth is `skills/operator-style/` in
+The source of truth is `personal/nabil/skills/operator-style/` in
 [nabil-becker/the-stockroom](https://github.com/nabil-becker/the-stockroom).
-Do not edit a vendored or local copy. Open a Backlog issue there, then follow
-its `CONTRIBUTING.md`. Record the version change with `task version:change`
-(`ARTIFACT=skills/operator-style`).
+Do not edit a vendored or local copy. It is a personal skill, so the
+stockroom's version tasks do not cover it: when you change it, raise
+`metadata.version` and add a line to `CHANGELOG.md` by hand.
