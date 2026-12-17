@@ -100,19 +100,20 @@ Component-registry 2.2.0 and earlier refuse `format` and resolve nothing. So the
 component-registry 2.3.0, bump the workstation's pin and refresh `devcontainer-lock.json`, then
 add the layer.
 
-### Personal agent instructions
+### Personal artifacts
 
-`instructions/AGENTS.md` holds the owner's agent instructions. The drop-in
-`.devcontainer/registry.d/10-instructions.yml` adds it as a layer and, through component-registry
-`outputs:` (2.6.0, ADR 0100), writes it to `$COPILOT_HOME/copilot-instructions.md` and to the Claude
-Code user rule `$CLAUDE_CONFIG_DIR/rules/registry.md`. The registry never overwrites a file it did
-not write; `task component-registry:explain -- outputs` says what it did. The 2.4.0 pin ignores
-`registry.d`, so this takes effect once the pin is 2.6.0.
+`personal/<name>/` holds one person's own artifacts, apart from the shared ones. Nothing in this
+repo's registry lists uses it, so a clone does not install it. The folder stands alone, so it can
+move to another repo later.
 
-Another repo takes the same file with its own layer and `outputs:` (a `git` source with
-`url: "https://github.com/nabil-becker/the-stockroom"` and `path: instructions`), in its
-`registry.yml`, in a git-ignored `.devcontainer/registry.d/*.local.yml`, or in a folder named by
-`COMPONENT_REGISTRY_DIRS`.
+`personal/nabil/instructions/AGENTS.md` holds the owner's agent instructions. To use them in any
+repo, copy [`personal/nabil/nabil.yml`](personal/nabil/nabil.yml) to
+`.devcontainer/registry.d/ignore.nabil.yml` and keep that file out of git (this repo ignores
+`ignore.*`; elsewhere add it to `.git/info/exclude`). It adds the instructions as a `git` layer and,
+through component-registry `outputs:` (2.6.0, ADR 0100), writes them to
+`$COPILOT_HOME/copilot-instructions.md` and to the Claude Code user rule
+`$CLAUDE_CONFIG_DIR/rules/registry.md`. The registry never overwrites a file it did not write;
+`task component-registry:explain -- outputs` says what it did.
 
 ## Artifact versions
 

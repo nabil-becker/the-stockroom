@@ -1,6 +1,6 @@
 # How to answer: reference
 
-The longer version of section 1 of [`instructions/AGENTS.md`](../AGENTS.md). Issue numbers are in
+The longer version of section 1 of [`personal/nabil/instructions/AGENTS.md`](../AGENTS.md). Issue numbers are in
 `nabil-becker/the-stockroom` and show where each rule came from.
 
 ## Plain language checklist

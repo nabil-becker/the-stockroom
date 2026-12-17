@@ -1,6 +1,6 @@
 # Session flow: reference
 
-The longer version of section 4 of [`instructions/AGENTS.md`](../AGENTS.md). Issue numbers are in
+The longer version of section 4 of [`personal/nabil/instructions/AGENTS.md`](../AGENTS.md). Issue numbers are in
 `nabil-becker/the-stockroom` and show where each rule came from. The sentences below the diagram say
 the same as the diagram, so you can skip it.
 
