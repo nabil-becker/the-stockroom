@@ -9,8 +9,9 @@ If you are a small model, use the section here. If you are a strong model, read 
 
 To get a reference file, try these in order:
 
-1. Read the local installation. The component registry keeps the files in
-   `$COMPONENT_REGISTRY_STATE_DIR/copies/nabil-instructions/*/reference/`.
+1. Read the copy that the component registry installed with these instructions, in
+   `$COMPONENT_REGISTRY_STATE_DIR/copies/nabil-instructions/*/reference/`. Do not look for a clone of
+   the repo.
 2. If it is not there, fetch its raw GitHub URL. No login is needed.
 3. If neither works, use the section here and carry on.
 
