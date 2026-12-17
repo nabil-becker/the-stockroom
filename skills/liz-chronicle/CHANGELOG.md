@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.2] - 2026-12-17
+
+- Point answer corrections at the default prompt; operator-style is merged into it (#222).
+
 ## [2.2.1] - 2026-12-17
 
 - Declare the skill's tier and the skills it uses (#208).

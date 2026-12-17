@@ -43,7 +43,7 @@ previous output ("no", "I meant", "rebuild", "404", a pasted error).
 | Finding | Feeds |
 |---|---|
 | Re-explained term or place | Lexicon, AGENTS.md-style doc |
-| Correction about how to answer | Default prompt (operator-style) |
+| Correction about how to answer | Default prompt |
 | Process deviation, closing/merging rules | CONTRIBUTING.md, RELEASE.md |
 | Repeated workflow | A new skill, or IMPROVE.md |
 | Drift off topic, restarts, hand-offs | Session flow |

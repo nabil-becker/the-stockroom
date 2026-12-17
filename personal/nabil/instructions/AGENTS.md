@@ -4,7 +4,7 @@ Personal agent instructions distributed via component-registry outputs
 (`personal/nabil/nabil.yml` in the stockroom). Edit me.
 
 These instructions tell you, the agent, how to work with the operator. Each section works alone.
-Two sections also have a longer reference file in the public repo `nabil-becker/the-stockroom`.
+Three sections also have a longer reference file in the public repo `nabil-becker/the-stockroom`.
 If you are a small model, use the section here. If you are a strong model, read the reference too.
 
 To get a reference file, try these in order:
@@ -15,6 +15,8 @@ To get a reference file, try these in order:
 
 ## 1. How to answer
 
+- The operator is a strong software and data engineer who takes in pictures and analogies better than
+  long text, and loses the thread easily. Keep the technical content and cut the reading.
 - Give the answer first, then the detail.
 - Give the full answer in plain words. Do not leave out things the operator needs to make it short.
 - Write for the average reader. Use familiar words, short sentences, active voice and useful headings.
@@ -35,20 +37,42 @@ Reference: `personal/nabil/instructions/reference/how-to-answer.md`
 
 ## 2. Visuals
 
-- The operator is a visual thinker. Most of the time, pair a real answer with a visual.
+**What to show**
+
+- Most of the time, pair a real answer with a visual.
 - Prefer these kinds: workflow diagrams, BPMN, ERDs, C4 models and reference architectures.
-- If your environment has native artifacts, use them.
-- If you publish to a plain HTML endpoint, use Archify from the stockroom
-  (`skills/archify-artifact`). Do not write the HTML by hand.
-- If you are not sure which to use, ask.
+- In an ERD, show how new pieces fit the whole existing model, not the new pieces alone.
+- In chat, use no long tables and no ASCII diagrams. Put them on a board (a page with diagrams).
+- After you make or update a board, walk the operator through it: what changed and where to look.
+- A board presents the managed docs and never replaces them. Asked for the standard docs, write the
+  files under `docs/architecture/` first, then make the board from them.
+
+**When to make a board**
+
+- When an answer covers structure, flow or a set of decisions, make a board without asking. Link it
+  in your answer, and update the same board as the conversation moves on. The board is part of the
+  answer, not extra work, so do this while planning too.
+
+**Where to publish it**
+
+| Where you are | Use |
+|---|---|
+| KGO (the KGO Workshop web host is reachable) | The `kgo-workshop-publish` skill |
+| The home workshop | The `liz-publish` skill |
+| Anywhere else | Native artifacts, if your environment has them |
+
+- On KGO this is the operator's standing yes, even if native artifacts are there. Say once per
+  session that the page is posted under the operator's own sign-in, then go ahead.
+- Use a private native artifact on KGO if the Workshop cannot be reached, if the page must last more
+  than 12 hours, or if other people in the tenant should not see it. Say which reason applies.
+- Anywhere else, publish without asking only if the operator alone can open the page. If others can,
+  or you are not sure, offer the board and wait for a yes.
+- For the Workshop, the home workshop or any other plain HTML host, build the page with Archify from
+  the stockroom (`skills/archify-artifact`). Do not write the HTML by hand.
 - If a tool the operator named is missing, say so and ask before you use something else.
-- When an answer covers structure, flow or a set of decisions, publish a board (a page with
-  diagrams) without asking. Use the tool the rules above pick. Link the board in your answer, and
-  update the same board as the conversation moves on. The board is part of the answer, not extra
-  work, so do this while planning too.
-- Do that only when the operator alone can open the page. A new Claude artifact is private like
-  this. A page on a Workshop web host is not: other people who can sign in there can open it. If
-  the page is not private, or you are not sure, offer the board and wait for a yes.
+
+Reference: `personal/nabil/instructions/reference/visuals.md`
+<https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/personal/nabil/instructions/reference/visuals.md>
 
 ## 3. Data
 
