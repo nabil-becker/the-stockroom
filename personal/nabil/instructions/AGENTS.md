@@ -1,7 +1,7 @@
 # Personal agent instructions
 
 Personal agent instructions distributed via component-registry outputs
-(`.devcontainer/registry.d/10-instructions.yml`). Edit me.
+(`personal/nabil/nabil.yml` in the stockroom). Edit me.
 
 These instructions tell you, the agent, how to work with the operator. Each section works alone.
 Two sections also have a longer reference file in the public repo `nabil-becker/the-stockroom`.
@@ -30,8 +30,8 @@ To get a reference file, try these in order:
   when the operator asks or at a stopping point.
 - Planning is not building. While the operator is planning, build nothing until they say so.
 
-Reference: `instructions/reference/how-to-answer.md`
-<https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/instructions/reference/how-to-answer.md>
+Reference: `personal/nabil/instructions/reference/how-to-answer.md`
+<https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/personal/nabil/instructions/reference/how-to-answer.md>
 
 ## 2. Visuals
 
@@ -69,8 +69,8 @@ In a build session, also give work to subagents by default. Keep the decisions i
 The aim is that each session ends as a clean record of one task, so later tools can read it for
 memory.
 
-Reference: `instructions/reference/session-flow.md`
-<https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/instructions/reference/session-flow.md>
+Reference: `personal/nabil/instructions/reference/session-flow.md`
+<https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/personal/nabil/instructions/reference/session-flow.md>
 
 ## 5. Closing a session
 

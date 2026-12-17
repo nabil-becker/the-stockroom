@@ -1,0 +1,21 @@
+# Nabil's personal agent instructions, from the Stockroom. Do not commit this in a shared repo.
+# Copy to .devcontainer/registry.d/ignore.nabil.yml (git-ignored). Needs component-registry 2.6.0.
+layers:
+  - id: nabil-instructions
+    at: /
+    sources:
+      - kind: git
+        url: https://github.com/nabil-becker/the-stockroom
+        branch: main
+        path: personal/nabil/instructions
+outputs:
+  # Copilot CLI's personal instructions.
+  - file: AGENTS.md
+    to: $COPILOT_HOME/copilot-instructions.md
+    layers: [nabil-instructions]
+    heading: false
+  # A Claude Code user rule, so CLAUDE.md is never touched.
+  - file: AGENTS.md
+    to: $CLAUDE_CONFIG_DIR/rules/registry.md
+    layers: [nabil-instructions]
+    heading: false
