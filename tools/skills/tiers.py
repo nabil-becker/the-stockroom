@@ -45,7 +45,7 @@ def flow_problems(text: str) -> list[str]:
         return ["no `## Flow` section"]
     diagram = re.search(r"^```mermaid\n\s*stateDiagram-v2\n(.*?)^```", section[1], re.M | re.S)
     found = [] if diagram else ["the flow has no Mermaid stateDiagram-v2"]
-    rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]  # \\| is text, not a column
+    rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]  # \| is text, not a column
             for line in section[1].splitlines() if line.startswith("|")]
     if not rows or [cell.lower() for cell in rows[0]] != FLOW_COLUMNS:
         return [*found, f"the flow table's columns must be: {', '.join(FLOW_COLUMNS)}"]
