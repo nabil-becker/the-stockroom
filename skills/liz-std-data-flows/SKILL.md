@@ -3,7 +3,7 @@ name: liz-std-data-flows
 description: The standard for a stack's data flows (standard doc 4). Use when writing, reviewing or checking it. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   tier: primitive
   uses: "liz-doc-control"
 ---
@@ -19,6 +19,9 @@ as met, partly met or missing, with the file and line it rests on.
 ## Where it lives
 
 `docs/architecture/04-data-flows.md` in the stack's repository.
+
+**The board presents the managed docs and never replaces them.** Asked to produce this standard
+document, write that file first. A board or diagram is made from it, never instead of it.
 
 ## Front matter
 

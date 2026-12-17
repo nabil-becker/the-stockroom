@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.0] - 2026-12-17
+
+- The board presents the managed docs and never replaces them (#209).
+
 ## [1.0.1] - 2026-12-17
 
 - Declare the skill's tier and the skills it uses (#208).
