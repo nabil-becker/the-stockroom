@@ -3,7 +3,7 @@ name: liz-std-workflows
 description: The standard for a stack's workflows and raci (standard doc 3). Use when writing, reviewing or checking it. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   tier: primitive
   uses: "liz-doc-control"
 ---
@@ -15,6 +15,21 @@ job (`liz-view-workflows` by default). A view may change the look, never drop wh
 
 When you check a stack's document, use `checklist.md` (beside this file) and report each item
 as met, partly met or missing, with the file and line it rests on.
+
+## Stack, target state and changes
+
+The same in all seven `liz-std-*` skills.
+
+- **Stack:** a set of parts that one owner runs or releases together and documents as one. It does
+  not have to be deployed: a skill ecosystem (a set of skills and the tools that deliver them) is a
+  stack. When a required item has no counterpart in the stack, keep its heading and say "none" and why.
+- **Target-state document:** this same document, at the same path, with the decided changes marked
+  in it. It is never a second file. It shows what exists today plus what is decided, not ideas still
+  under discussion. If nothing is built yet, everything is marked and `status` is `draft`.
+- **Marking a change from today:** write `(planned)` after the name of anything decided but not
+  built. For something that exists and will change or go, keep it as it is today and add what will
+  happen: `(planned: removed)`, `(planned: moves to the cluster)`. Use no other tag, label or colour
+  for this. Remove the mark in the change that builds it.
 
 ## Where it lives
 

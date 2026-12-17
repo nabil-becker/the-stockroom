@@ -10,5 +10,5 @@ Report each line as met, partly met or missing, with the file and line it rests 
 | NW-3 | Links: each connection with its protocol and port, or its mount | the document |
 | NW-4 | Exposure: for each node, what it accepts from outside its zone (ports, ingress, public endpoints); state plainly when nothing is | the document |
 | NW-5 | Identity: for each node, the identity it runs as and the identities that reach it | the document |
-| NW-6 | Deployed or designed: anything designed in IaC with no evidence it is deployed is said to be so | the document |
+| NW-6 | Deployed or designed: anything designed in IaC with no evidence it is deployed is marked (planned) | the document |
 | NW-7 | Sources: the IaC and configuration files each view rests on | the document |

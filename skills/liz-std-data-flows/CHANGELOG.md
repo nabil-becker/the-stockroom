@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.0] - 2026-12-17
+
+- Define stack, target-state document and the one way to mark changes from today (#210).
+
 ## [1.1.0] - 2026-12-17
 
 - The board presents the managed docs and never replaces them (#209).

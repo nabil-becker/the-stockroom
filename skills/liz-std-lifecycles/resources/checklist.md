@@ -12,3 +12,4 @@ Report each line as met, partly met or missing, with the file and line it rests 
 | LC-5 | Process lifecycles: for each kind of thing the stack runs, its states, transitions, triggers, what is recorded and its end states | the document |
 | LC-6 | Managed documents: the stack's own documents follow `liz-doc-control` | the document |
 | LC-7 | Register: one table: class, owner, sensitivity, system of record, retention, disposal, gap | the document |
+| LC-8 | Changes from today: marked `(planned)` or `(planned: ...)`, and no other way | the document |

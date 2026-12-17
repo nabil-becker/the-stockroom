@@ -12,3 +12,4 @@ Report each line as met, partly met or missing, with the file and line it rests 
 | DF-5 | Leak paths: every flow that leaves the cluster or the LAN, with its guard or its gap | the document |
 | DF-6 | Restricted data: where PHI or client material flows, and the control on each such flow | the document |
 | DF-7 | Sources: the files each diagram rests on | the document |
+| DF-8 | Changes from today: marked `(planned)` or `(planned: ...)`, and no other way | the document |
