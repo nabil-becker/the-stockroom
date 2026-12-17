@@ -2,7 +2,7 @@
 name: operator-style
 description: How the operator wants explanations delivered. Use whenever the user says explain, show me, present, walk me through, give me a chart, or asks for an overview, comparison, model or set of options.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   tier: experience
   uses: "archify-artifact kgo-workshop-publish liz-publish"
 ---
@@ -19,6 +19,9 @@ do well with visuals, diagrams and analogies, and lose the thread easily.
   board (overwrite the existing one), then walk through it. Never answer in
   chat when the board can carry it. Setup and where to publish:
   [reference/board.md](reference/board.md).
+- **The board presents the managed docs and never replaces them.** Asked for the
+  standard docs, write the files under `docs/architecture/` first, then make the
+  board from them.
 - **Chat is a few lines:** what changed, which tab or box to look at, one
   question. No long tables or ASCII diagrams in chat.
 - **Planning is planning.** Record, build or send nothing until the operator

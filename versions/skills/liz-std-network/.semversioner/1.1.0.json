@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "The board presents the managed docs and never replaces them (#209).",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-17T18:51:10+00:00",
+  "version": "1.1.0"
+}

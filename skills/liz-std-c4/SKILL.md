@@ -3,7 +3,7 @@ name: liz-std-c4
 description: The standard for a stack's C4 models (standard doc 2). Use when writing, reviewing or checking a stack's C4 views. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   tier: primitive
 ---
 
@@ -19,6 +19,9 @@ file and line it rests on.
 ## Where it lives
 
 - `docs/architecture/02-c4.md` in the stack's repository.
+
+**The board presents the managed docs and never replaces them.** Asked to produce this standard
+document, write that file first. A board or diagram is made from it, never instead of it.
 
 ## Front matter
 
