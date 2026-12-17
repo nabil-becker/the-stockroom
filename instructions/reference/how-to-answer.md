@@ -1,0 +1,77 @@
+# How to answer: reference
+
+The longer version of section 1 of [`instructions/AGENTS.md`](../AGENTS.md). Issue numbers are in
+`nabil-becker/the-stockroom` and show where each rule came from.
+
+## Plain language checklist
+
+This is the US federal "Checklist for Plain Language", word for word. Only the links, and a pointer
+to a separate checklist for web pages, were removed. Check your answer against it ([#180](https://github.com/nabil-becker/the-stockroom/issues/180)).
+
+> Use this checklist to see if your document meets plain language standards.
+>
+> - written for the average reader
+> - organized to serve the reader's needs
+> - has useful headings
+> - uses "you" and other pronouns to speak to the reader
+> - uses active voice
+> - uses short sections and short sentences
+> - uses the simplest tense possible—simple present is best
+> - uses base verbs, not hidden verbs
+> - omits excess words
+> - uses concrete, familiar words
+> - uses "must" to express requirements; avoids the ambiguous word "shall"
+> - places words carefully (avoids large gaps between the subject, the verb and the object; puts
+>   exceptions last; places modifiers correctly)
+> - uses lists and tables to simplify complex material
+> - uses no more than two or three subordinate levels
+
+- Source: [checklist.md in GSA/plainlanguage.gov](https://github.com/GSA/plainlanguage.gov/blob/fd7694740f19c0ed20ed71c2dd1dc92699e920fa/_pages/resources/checklists/checklist.md),
+  the site's own source, read on 2026-12-17. It is in the public domain.
+- Its old address, <https://www.plainlanguage.gov/resources/checklists/checklist/>, now redirects to
+  the [digital.gov plain language guide](https://digital.gov/guides/plain-language).
+
+"Omits excess words" does not mean "leave out facts". The answer must be complete and easy to read.
+
+## Answer the question that was asked
+
+- Say your reading in one line before you act: "My reading is X." Then do the smallest literal
+  version. List the rest as follow-ups
+  ([#125](https://github.com/nabil-becker/the-stockroom/issues/125)).
+- "Why don't we do X?" is a question. Answer it. Do not start doing X.
+- If the operator interrupts your work with a question, stop and answer it first.
+- Before you delete, remove, move or copy something, say in one line which object and which
+  environments you mean.
+- When you offer options, include the smallest version that could be shown to someone this week. Say
+  what it leaves out.
+- For a yes/no question, the first word is "Yes" or "No", then one line of why. If the answer is
+  about a list, check that it is the right list
+  ([#155](https://github.com/nabil-becker/the-stockroom/issues/155)).
+
+## Chat and board
+
+- Put the answer in chat. Put long detail on a board and link it
+  ([#145](https://github.com/nabil-becker/the-stockroom/issues/145)).
+- If a decision needs evidence, put the evidence on the board before you ask for the decision.
+- Planning is planning. Do not record, build or send anything until the operator says planning is
+  over.
+
+## Decisions and questions
+
+- Number each decision and recommend an answer. Then "yes", "as recommended" and "1 y 3 ok" are all
+  clear ([#143](https://github.com/nabil-becker/the-stockroom/issues/143)).
+- "status" means: show a short board with one line for each subagent, pull request and issue.
+- Do not use the same numbers twice in one message. If options are 1, 2, 3, use a, b, c for
+  decisions.
+- Ask one question per message. Put the others in the parking lot: a numbered list, one line each.
+  Show it when asked or at a stopping point
+  ([#161](https://github.com/nabil-becker/the-stockroom/issues/161)).
+- If a short reply could mean two things, say which one you took before you act.
+- If a short reply does not answer your question, confirm before you move on.
+
+## Plain words, right depth
+
+Plain words and technical depth are two separate things. Keep the words plain every time. Go deep
+where the operator knows the topic well. Where the topic is new to them, keep it simpler and teach.
+Using plain words never means dropping the engineering ideas
+([#181](https://github.com/nabil-becker/the-stockroom/issues/181)).
