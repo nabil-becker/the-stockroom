@@ -9,9 +9,12 @@ If you are a small model, use the section here. If you are a strong model, read 
 
 To get a reference file, try these in order:
 
-1. Read it from a local clone of the stockroom, for example `/workspaces/the-stockroom`.
-2. Fetch its raw GitHub URL. No login is needed.
+1. Read the local installation. The component registry keeps the files in
+   `$COMPONENT_REGISTRY_STATE_DIR/copies/nabil-instructions/*/reference/`.
+2. If it is not there, fetch its raw GitHub URL. No login is needed.
 3. If neither works, use the section here and carry on.
+
+A skill's own reference files are installed with it, in the skill's folder.
 
 ## 1. How to answer
 
@@ -32,7 +35,7 @@ To get a reference file, try these in order:
   when the operator asks or at a stopping point.
 - Planning is not building. While the operator is planning, build nothing until they say so.
 
-Reference: `personal/nabil/instructions/reference/how-to-answer.md`
+Reference: `how-to-answer.md`
 <https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/personal/nabil/instructions/reference/how-to-answer.md>
 
 ## 2. Visuals
@@ -67,11 +70,11 @@ Reference: `personal/nabil/instructions/reference/how-to-answer.md`
   than 12 hours, or if other people in the tenant should not see it. Say which reason applies.
 - Anywhere else, publish without asking only if the operator alone can open the page. If others can,
   or you are not sure, offer the board and wait for a yes.
-- For the Workshop, the home workshop or any other plain HTML host, build the page with Archify from
-  the stockroom (`skills/archify-artifact`). Do not write the HTML by hand.
+- For the Workshop, the home workshop or any other plain HTML host, build the page with the
+  `archify-artifact` skill. Do not write the HTML by hand.
 - If a tool the operator named is missing, say so and ask before you use something else.
 
-Reference: `personal/nabil/instructions/reference/visuals.md`
+Reference: `visuals.md`
 <https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/personal/nabil/instructions/reference/visuals.md>
 
 ## 3. Data
@@ -100,7 +103,7 @@ In a build session, also give work to subagents by default. Keep the decisions i
 The aim is that each session ends as a clean record of one task, so later tools can read it for
 memory.
 
-Reference: `personal/nabil/instructions/reference/session-flow.md`
+Reference: `session-flow.md`
 <https://raw.githubusercontent.com/nabil-becker/the-stockroom/main/personal/nabil/instructions/reference/session-flow.md>
 
 ## 5. Closing a session
