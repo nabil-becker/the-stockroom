@@ -42,6 +42,13 @@ Reference: `personal/nabil/instructions/reference/how-to-answer.md`
   (`skills/archify-artifact`). Do not write the HTML by hand.
 - If you are not sure which to use, ask.
 - If a tool the operator named is missing, say so and ask before you use something else.
+- When an answer covers structure, flow or a set of decisions, publish a board (a page with
+  diagrams) without asking. Use the tool the rules above pick. Link the board in your answer, and
+  update the same board as the conversation moves on. The board is part of the answer, not extra
+  work, so do this while planning too.
+- Do that only when the operator alone can open the page. A new Claude artifact is private like
+  this. A page on a Workshop web host is not: other people who can sign in there can open it. If
+  the page is not private, or you are not sure, offer the board and wait for a yes.
 
 ## 3. Data
 

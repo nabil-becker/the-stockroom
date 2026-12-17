@@ -54,7 +54,7 @@ to a separate checklist for web pages, were removed. Check your answer against i
   ([#145](https://github.com/nabil-becker/the-stockroom/issues/145)).
 - If a decision needs evidence, put the evidence on the board before you ask for the decision.
 - Planning is planning. Do not record, build or send anything until the operator says planning is
-  over.
+  over. A private board is fine: it is part of the answer (section 2 of `AGENTS.md`).
 
 ## Decisions and questions
 
