@@ -3,7 +3,8 @@ name: spigot
 description: "Write one spigot entry at the end of each unit of work (what was asked, what came out, the evidence, the friction, the resources) as a JSON file into the drop folder, so the work is recorded in a store the user chose. Asks the user once which store to use (git folder, web endpoint or bucket) and records the answer. Use at the end of every unit of work (a merged PR, a finished sub-issue, a session's task), or when the user says spigot, log this, or record this work. Text and ids only, never secrets or email addresses."
 allowed-tools: Read, Glob, Bash
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
 ---
 
 # Spigot

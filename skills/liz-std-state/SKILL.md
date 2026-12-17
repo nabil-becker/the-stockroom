@@ -3,7 +3,9 @@ name: liz-std-state
 description: The standard for a stack's state of the stack (standard doc 1). Use when writing, reviewing or checking it. It says what must be present, never how it looks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
+  uses: "liz-doc-control"
 ---
 
 # Standard doc 1: State of the Stack (primitive)

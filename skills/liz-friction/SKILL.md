@@ -3,7 +3,8 @@ name: liz-friction
 description: What to record, and where to send it, when a rule, skill, check or tool gets in the way of real work. Use whenever a requirement is unclear, too costly, missing, wrong, unchecked or needs tooling this repo lacks.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: primitive
 ---
 
 # Friction

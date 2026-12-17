@@ -2,7 +2,9 @@
 name: liz-view-network
 description: How to present a stack's network and infrastructure (the default view of standard doc 7). Use with liz-std-network.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-network archify-artifact"
 ---
 
 # Network and infrastructure: the default view

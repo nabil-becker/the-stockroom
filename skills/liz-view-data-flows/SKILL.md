@@ -2,7 +2,9 @@
 name: liz-view-data-flows
 description: How to present a stack's data flows (the default view of standard doc 4). Use with liz-std-data-flows.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-data-flows archify-artifact"
 ---
 
 # Data flows: the default view

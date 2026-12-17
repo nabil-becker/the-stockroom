@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.1] - 2026-12-17
+
+- Declare the skill's tier and the skills it uses (#208).
+
 ## [2.2.0] - 2026-12-14
 
 - Runs unattended as the last act of a session: no prompts between passes; pass 5 writes self-contained briefs for the next agent instead of building (#127).

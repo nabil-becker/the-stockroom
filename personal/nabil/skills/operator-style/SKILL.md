@@ -2,7 +2,9 @@
 name: operator-style
 description: How the operator wants explanations delivered. Use whenever the user says explain, show me, present, walk me through, give me a chart, or asks for an overview, comparison, model or set of options.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
+  tier: experience
+  uses: "archify-artifact kgo-workshop-publish liz-publish"
 ---
 
 # Operator style

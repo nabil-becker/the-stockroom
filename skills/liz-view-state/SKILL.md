@@ -2,7 +2,9 @@
 name: liz-view-state
 description: How to present a stack's state of the stack (the default view of standard doc 1). Use with liz-std-state.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-state archify-artifact"
 ---
 
 # State of the Stack: the default view

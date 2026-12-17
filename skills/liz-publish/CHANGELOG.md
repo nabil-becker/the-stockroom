@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.1] - 2026-12-17
+
+- Declare the skill's tier and the skills it uses (#208).
+
 ## [1.1.0] - 2026-12-14
 
 - Post to API v2 with title and tags (defaults from the page), print a deprecated notice, document it.

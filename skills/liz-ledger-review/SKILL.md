@@ -3,7 +3,8 @@ name: liz-ledger-review
 description: Turns the Friction and open-decision lines of docs/ledger.md into Backlog issues, following CONTRIBUTING.md. Use when asked to review the ledger or turn friction into backlog items.
 allowed-tools: Read, Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh issue create:*), Bash(gh issue comment:*), Bash(gh search issues:*), Bash(git remote get-url:*)
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
 ---
 
 # Ledger review

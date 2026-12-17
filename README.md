@@ -87,7 +87,8 @@ The stockroom offers Agent Skills under `skills/<name>/`, versioned as the artif
 (`metadata.version` in `SKILL.md`). `pr-lifecycle` is the first: a generic `SKILL.md` plus
 `references/the-stockroom.md` for this repo. Any repo, this one included, takes it with
 `format: skills` (`kind: path, path: skills` here; a `git` source with `path: skills/pr-lifecycle`
-elsewhere).
+elsewhere). [`skills/README.md`](skills/README.md) lists them by tier and says which skill may use
+which; `task skills:check` enforces it.
 
 `archify-artifact` turns an idea or a spec into an archify diagram or one-page explainer that
 reuses shared parts reviewed once per archify version. With the claude-artifacts tools it

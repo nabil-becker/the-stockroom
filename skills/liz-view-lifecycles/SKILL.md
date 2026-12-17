@@ -2,7 +2,9 @@
 name: liz-view-lifecycles
 description: How to present a stack's data and process lifecycles (the default view of standard doc 5). Use with liz-std-lifecycles.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  tier: experience
+  uses: "liz-std-lifecycles archify-artifact"
 ---
 
 # Data and process lifecycles: the default view
