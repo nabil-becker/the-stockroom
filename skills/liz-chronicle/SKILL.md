@@ -3,7 +3,7 @@ name: liz-chronicle
 description: "Cap off a session with a loop of passes (friction, open items, workflows, patterns) over its transcript, and file each finding as a sub-issue of the open story, tagged with the artifact it feeds, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md, skills) are built from real use. Use when the operator says \"chronicle\", \"mine my sessions\", \"process mine\", \"learn from this session\", \"improve from this chat\", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command."
 allowed-tools: Read, Grep, Glob, Bash
 metadata:
-  version: "2.2.1"
+  version: "2.2.2"
   tier: experience
   uses: "liz-friction"
 ---

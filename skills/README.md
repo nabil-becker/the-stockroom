@@ -50,7 +50,7 @@ Personalization cuts across both tiers; it is not a tier.
 1. It changes how a skill behaves, never its tier or what it may use.
 2. Personalize experience skills freely and primitives rarely. The owner of a primitive locks the
    parts that must not change.
-3. A personal skill still has a tier. `operator-style` is an experience skill owned by one person.
+3. A personal skill (`personal/<name>/skills/`) still has a tier.
 
 ## Index
 
@@ -69,7 +69,6 @@ Personalization cuts across both tiers; it is not a tier.
 | [`liz-view-network`](liz-view-network/SKILL.md) | `liz-std-network`, `archify-artifact` |
 | [`liz-view-state`](liz-view-state/SKILL.md) | `liz-std-state`, `archify-artifact` |
 | [`liz-view-workflows`](liz-view-workflows/SKILL.md) | `liz-std-workflows`, `archify-artifact` |
-| [`operator-style`](../personal/nabil/skills/operator-style/SKILL.md) | `archify-artifact`, `kgo-workshop-publish`, `liz-publish` |
 | [`pr-lifecycle`](pr-lifecycle/SKILL.md) | - |
 
 ### Primitive

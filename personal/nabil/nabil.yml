@@ -1,4 +1,4 @@
-# Nabil's personal agent instructions and skills, from the Stockroom. Do not commit this in a shared repo.
+# Nabil's personal agent instructions, from the Stockroom. Do not commit this in a shared repo.
 # Copy to .devcontainer/registry.d/ignore.nabil.yml (git-ignored). Needs component-registry 2.6.0.
 layers:
   - id: nabil-instructions
@@ -8,14 +8,6 @@ layers:
         url: https://github.com/nabil-becker/the-stockroom
         branch: main
         path: personal/nabil/instructions
-  - id: nabil-skills
-    at: /
-    sources:
-      - kind: git
-        url: https://github.com/nabil-becker/the-stockroom
-        branch: main
-        path: personal/nabil/skills
-        format: skills
 outputs:
   # Copilot CLI's personal instructions.
   - file: AGENTS.md
