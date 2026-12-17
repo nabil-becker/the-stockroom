@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Add a strict flow: states, checks, retry limits, and gates for a missing ledger and for stuck (#236).",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-17T20:39:19+00:00",
+  "version": "1.1.0"
+}
