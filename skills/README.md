@@ -20,6 +20,7 @@ version of it.
 2. No loops: two skills never depend on each other, directly or through others.
 3. Each `SKILL.md` declares its tier, and the skills it uses, in its front matter.
 4. The index below lists every skill by tier.
+5. An experience skill that runs a job start to finish follows the [flow contract](#flow-contract).
 
 `task skills:check` enforces these, and CI runs it.
 
@@ -36,11 +37,37 @@ metadata:
 
 After changing a tier or a use, run `task skills:index`.
 
+## Flow contract
+
+The tiers say what a skill may use. The flow says the order it runs in, so the agent can work with
+no human in the loop until it reaches a decision point.
+
+A skill that runs a job start to finish, such as `pr-lifecycle`, declares `runs: job` under
+`metadata:` and has a `## Flow` section: a Mermaid `stateDiagram-v2` and a table. A skill that does
+one pass, such as `liz-view-c4`, needs neither. Every state in the table declares:
+
+| Column | What it holds |
+|---|---|
+| **State** | Its name, the same as in the diagram |
+| **Done when** | A check the agent can verify: a command or a fact, never a judgment |
+| **Next** | The state to move to |
+| **On failure** | The state to go back to and the retry limit, then the gate it reaches: `` `Change`, max 3, then `Stuck` `` |
+| **Gate** | `yes` or `no`. At a gate the agent stops and asks the operator |
+
+A retry limit counts the failures of that state in one run.
+
+**Anything the flow does not cover is a gate.** The agent stops and asks; it never improvises.
+
+A strict flow does not allow unattended runs. The operator rules on those one skill at a time.
+
+`task skills:check` refuses a `runs: job` skill whose flow is missing or incomplete. It cannot tell
+a check from a judgment, so review reads the "Done when" column.
+
 ## When to add a tier
 
 Add one between the two only when a real case needs it:
 
-- **Process:** several experience skills repeat the same multi-step flow.
+- **Process:** two or more experience skills share the same flow.
 - **Infra or system:** one group of primitives clearly builds on another, so the core splits in two.
 
 ## Personalization
