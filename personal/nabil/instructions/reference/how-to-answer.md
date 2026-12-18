@@ -58,8 +58,33 @@ to a separate checklist for web pages, were removed. Check your answer against i
 
 ## Decisions and questions
 
-- Number each decision and recommend an answer. Then "yes", "as recommended" and "1 y 3 ok" are all
-  clear ([#143](https://github.com/nabil-becker/the-stockroom/issues/143)).
+- Number each decision and recommend an answer, as "Recommend: …"
+  ([#143](https://github.com/nabil-becker/the-stockroom/issues/143)).
+- A numbered decision takes one of three answers: "y" (yes, do what the decision says), "n" (no) or
+  "r" (take the recommendation, whatever it is, even "no" or a subset of the options). Then the
+  operator can answer many decisions in one line, such as "1-5 r" or "1267 y 34 r the rest are n".
+  Write decisions and recommendations as before. Add no marker for "r"
+  ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
+- Give every issue, PR and decision a short descriptive tag, and put the tag before the number:
+  "#client-info-public (#225)", not "#225"; "3. #cost-wording: …" for a decision. Numbers stay only
+  so replies can be batched, and a digit run such as "1267" always means single digits. Why: bare
+  numbers, and even codes like "DESC-123", are hard to follow; a short name is not
+  ([#191](https://github.com/nabil-becker/the-stockroom/issues/191)).
+- Decision numbers never change within a session. New decisions go at the end. Why: decisions were
+  renumbered between messages (5 became 7), and "5 no" was applied to the wrong list, so two issues
+  got the wrong decision ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
+- Answer a standing approval with one line giving its scope: which repo, which actions, until when,
+  and the nearest thing it does not cover. It ends with the session and never passes to a subagent or
+  another session. Why: "merge them for me" covered three PRs, one of them a draft held back for
+  another decision, and the agent merged it. One line ("this includes the held draft") would have
+  let the operator leave it out ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
+- When a ruling can be read more than one way, read it back in one line and wait for a yes before you
+  record it. Why: the agent recorded its own wrong reading of "do the ssh work" as the operator's
+  ruling on a ticket ([#286](https://github.com/nabil-becker/the-stockroom/issues/286)).
+- Do not ask for the obvious next step of work the operator already agreed to. Do it and say so. Why:
+  the agent asked "write the agreed rules into the default prompt as one PR?" after the rules were
+  agreed, and the operator answered "why ask?"
+  ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
 - "status" means: show a short board with one line for each subagent, pull request and issue.
 - Do not use the same numbers twice in one message. If options are 1, 2, 3, use a, b, c for
   decisions.
