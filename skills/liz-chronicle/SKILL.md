@@ -3,8 +3,9 @@ name: liz-chronicle
 description: "Cap off a session with a loop of passes (friction, open items, workflows, patterns) over its transcript, and file each finding as a sub-issue of the open story, tagged with the artifact it feeds, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md, skills) are built from real use. Use when the operator says \"chronicle\", \"mine my sessions\", \"process mine\", \"learn from this session\", \"improve from this chat\", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command."
 allowed-tools: Read, Grep, Glob, Bash
 metadata:
-  version: "2.2.2"
+  version: "2.3.0"
   tier: experience
+  runs: job
   uses: "liz-friction"
 ---
 
@@ -19,20 +20,78 @@ Follows `CONTRIBUTING.md`; if the repo has its own `chronicle`, use it for
 repo-local fixes and still file the sub-issues. See `liz-friction` for the
 shape of one report.
 
-## 1. Find the story
+## Flow
+
+Work through the states without asking, and stop only at the gate, `Stuck`. Anything this table does
+not cover goes to `Stuck` too. The numbered sections below say how to do each state.
+
+```mermaid
+stateDiagram-v2
+    [*] --> FindStory
+    FindStory --> Friction
+    Friction --> OpenItems
+    OpenItems --> Workflows
+    Workflows --> Patterns
+    Patterns --> Friction: something new, round 1 only
+    Patterns --> File
+    File --> Brief
+    Brief --> Report
+    Report --> [*]
+    FindStory --> Stuck: retry limit
+    Friction --> Stuck: retry limit
+    OpenItems --> Stuck: retry limit
+    Workflows --> Stuck: retry limit
+    Patterns --> Stuck: retry limit
+    File --> Stuck: retry limit, or no gh or access
+    Brief --> Stuck: retry limit
+    Report --> Stuck: retry limit
+    Stuck --> FindStory: operator answers
+    Stuck --> [*]: operator ends the run
+```
+
+| State | Done when | Next | On failure | Gate |
+|---|---|---|---|---|
+| `FindStory` | The findings list has the line `story: <number>` or `story: none` | `Friction` | `FindStory`, max 2, then `Stuck` | no |
+| `Friction` | The list has a `Friction` section for this round, complete as defined below | `OpenItems` | `Friction`, max 2, then `Stuck` | no |
+| `OpenItems` | The list has an `OpenItems` section for this round, complete as defined below | `Workflows` | `OpenItems`, max 2, then `Stuck` | no |
+| `Workflows` | The list has a `Workflows` section for this round, complete as defined below | `Patterns` | `Workflows`, max 2, then `Stuck` | no |
+| `Patterns` | The list has a `Patterns` section for this round, complete as defined below | `Friction` if this is round 1 and a later pass exposed something new, else `File` | `Patterns`, max 2, then `Stuck` | no |
+| `File` | Every finding has the lines `File` adds (below), and the sub-issues command in section 3 lists every number marked `sub-issue` | `Brief` | `File`, max 2, then `Stuck`; with no gh or access, `Stuck` at once | no |
+| `Brief` | The list has a `brief:` link for every artifact named in a `feeds:`, or `brief: none` when no artifact is named | `Report` | `Brief`, max 2, then `Stuck` | no |
+| `Report` | The report has a row for every finding in the list, and names the artifacts with no evidence, or says none | `[*]` | `Report`, max 2, then `Stuck` | no |
+| `Stuck` | The operator answers | The state the operator names, `[*]` if they end the run, else `FindStory` | stay and wait | yes |
+
+**The findings list** is one scratch file for this session, outside the repo. Paraphrase only: no
+secrets or personal details.
+
+- Each pass adds a section named after its state and round, such as `Friction, round 1`. It is
+  complete when every finding in it has a root cause and a `feeds:`, or when it holds only `none`.
+- `File` adds an `issue:` line to each finding: `#<n> sub-issue`, `#<n> backlog`, `hand-off`, or
+  `not filed: <why>`. A filed finding that feeds an artifact also gets a `comment:` line, the link of
+  its `feeds:` comment. `feeds: none yet` names no artifact.
+- After `Stuck`, skip each state whose check already holds.
+
+**At `Stuck`,** report the state you stopped in, what you tried, the last error, the one thing you
+need, and the findings not yet filed. Print those findings in full.
+
+## 1. Find the story (`FindStory`)
 
 The story is the issue the operator named, else the open `story` issue the
 session worked under. None found: never ask and never invent one; file plain Backlog issues and say so in the report. Read its
 artifact checklist now: it is what each item below is filed against.
 
-## 2. Run the passes
+Without `gh` or access, record the story the session names, else `none`, and
+still run the passes, so that `Stuck` has findings to print.
+
+## 2. Run the passes (`Friction`, `OpenItems`, `Workflows`, `Patterns`, `Brief`)
 
 **This is the last act of a session: the operator runs it, then closes the
-session.** Never prompt, never stop between passes, never wait for an answer;
-decide, do the work and report at the end. Scope is **this session**. Run the
-passes in order, each with one question and one kind of output; a pass that
-finds nothing says so in the report. How to read the transcript (and a light
-event-log method for long sessions) is in
+session.** Stop only at the gate, `Stuck`. For everything the flow covers, never
+prompt, never stop between passes, never wait for an answer; decide, do the work
+and report at the end. Scope is **this session**. Run passes 1-4 in order, then
+file (section 3), then run pass 5. Each has one question and one kind of output;
+a pass that finds nothing says so in the report. How to read the transcript (and
+a light event-log method for long sessions) is in
 [reference/mining.md](reference/mining.md).
 
 | # | Pass | Asks | Output |
@@ -55,16 +114,17 @@ the story; `none yet` if no artifact fits, which is a candidate for a new one).
 Drop one-offs that won't recur and anything already tracked (search the
 story's sub-issues first). Verify every fact (path, version, URL) against the
 live source before it goes into an issue or an artifact. Repeat 1-4 once if a
-later pass exposed something new; then go on.
+later pass exposed something new; then go on to `File`.
 
-**Pass 5, the brief.** The next agent starts cold, so each brief stands alone:
+**Pass 5, the brief,** runs after `File`, because it links to the filed
+sub-issues. The next agent starts cold, so each brief stands alone:
 the artifact's goal in two lines, the evidence (links to the filed sub-issues
 and what happened, as paraphrase), a proposed outline or first section, open
 decisions with a recommendation each, the repo, branch and validation to use,
 and the traps hit this session. Open items from pass 2 go into the hand-off
 report with owner and next step.
 
-## 3. File
+## 3. File (`File`)
 
 One sub-issue per item (passes 1, 3, 4; pass 2 items go to the hand-off or their own issue), opened in Backlog under the story, no secrets or
 personal details:
@@ -79,9 +139,17 @@ Body: `target` (file, skill or tool), `feeds` (the artifact's sub-issue),
 passes 2-4), `pass`, `cost` (time or dollars), `what`, optional `suggestion`. Comment `feeds: #<artifact>` on the artifact's sub-issue too. Off-topic items that don't
 belong to the story become plain Backlog issues; never follow them.
 
-Without `gh` or access, print the list for the operator and stop.
+Write the `issue:` line as soon as an issue exists. On a retry, create
+only the issues, sub-issue links and comments that are missing. Then check the
+sub-issues (skip this when the story is `none`):
 
-## 4. Close out
+```sh
+gh api --paginate repos/<owner>/<repo>/issues/<story>/sub_issues --jq '.[].number'
+```
+
+Without `gh` or access, go to `Stuck`: it prints the list for the operator.
+
+## 4. Close out (`Report`)
 
 Report a short table: finding, pass, feeds artifact, sub-issue, plus which
 artifacts still have no evidence and the candidate skills. List anything
