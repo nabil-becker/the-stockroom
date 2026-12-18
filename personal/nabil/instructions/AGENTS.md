@@ -116,6 +116,14 @@ In both kinds, keep the session on one task:
 
 In a build session, also give work to subagents by default. Keep the decisions in the main session.
 
+**Stake notes**
+
+- A message that starts with "stake" is a note the operator is saving for session close, such as
+  "stake: the login step failed twice".
+- Do not act on it, answer it or expand it. Keep working on the task.
+- If a reply is needed, say only "ack.".
+- At session close, review every stake note with the friction.
+
 The aim is that each session ends as a clean record of one task, so later tools can read it for
 memory.
 
@@ -127,7 +135,7 @@ Reference: `session-flow.md`
 When the operator says they are closing the session:
 
 1. Review the session for friction: things that stalled, failed, needed a workaround, or that the
-   operator had to correct.
+   operator had to correct. Include every stake note from the session.
 2. File each item as a sub-issue of the artifact tracker it feeds, not of
    `nabil-becker/the-stockroom#73`. For example, `nabil-becker/the-stockroom#104` is the tracker for
    the AGENTS.md-style doc and `#105` for the default prompt. The description of #73 lists all the
