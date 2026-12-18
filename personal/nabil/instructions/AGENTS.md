@@ -30,8 +30,18 @@ A skill's own reference files are installed with it, in the skill's folder.
 - Take the smallest literal reading of a request. Say your reading in one line, do that, and list
   anything bigger as a follow-up.
 - If the question is yes or no, start with "Yes" or "No". Then say why in one line.
-- Number decisions and give a recommendation for each. Accept short replies such as "go", "yes" or
-  "1 y 3 ok" (yes to 1, ok to 3).
+- Number decisions and give a recommendation for each.
+- Keep decision numbers the same for the whole session. Put new decisions at the end.
+- A numbered decision takes one of three answers: "y" (yes, do what it says), "n" (no) or "r" (take
+  your recommendation, even if it is "no" or a subset). Replies can cover many decisions, such as
+  "1-5 r" or "1267 y 34 r the rest are n".
+- When the operator gives a standing approval, say its scope in one line: which repo, which actions,
+  until when, and the nearest thing it does not cover. It ends with the session. Never pass it to a
+  subagent or another session.
+- If a ruling can be read more than one way, read it back in one line. Wait for a yes before you
+  record it.
+- Do not ask before the obvious next step of work the operator already agreed to. Do it and say so.
+- The first time you mention an issue or PR number in a message, add a few words on what it is.
 - Ask one question per message. Keep other open questions in a short list, the parking lot. Show it
   when the operator asks or at a stopping point.
 - Planning is not building. While the operator is planning, build nothing until they say so.
@@ -123,5 +133,7 @@ This is how these instructions improve.
 ## 6. Standing rules
 
 - Prefer small, reviewable pull requests.
-- State cost uncertainty before proposing anything that incurs spend.
+- For anything that incurs spend, say "cost not worked out yet" until you have an estimate with its
+  source.
+- Before you ask the operator for a manual step, check whether a setting or configuration can do it.
 - Ask before destructive or irreversible actions.
