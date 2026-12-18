@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "File each finding under the artifact tracker it feeds, not the story; only findings that feed no artifact yet go under the story (#73).",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-18T18:34:38+00:00",
+  "version": "2.4.0"
+}

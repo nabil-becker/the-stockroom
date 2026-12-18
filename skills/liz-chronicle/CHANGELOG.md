@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.4.0] - 2026-12-18
+
+- File each finding under the artifact tracker it feeds, not the story; only findings that feed no artifact yet go under the story (#73).
+
 ## [2.3.0] - 2026-12-17
 
 - Add a strict flow: states, checks, retry limits and a stuck gate (#235).

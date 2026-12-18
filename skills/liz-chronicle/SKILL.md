@@ -1,9 +1,9 @@
 ---
 name: liz-chronicle
-description: "Cap off a session with a loop of passes (friction, open items, workflows, patterns) over its transcript, and file each finding as a sub-issue of the open story, tagged with the artifact it feeds, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md, skills) are built from real use. Use when the operator says \"chronicle\", \"mine my sessions\", \"process mine\", \"learn from this session\", \"improve from this chat\", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command."
+description: "Cap off a session with a loop of passes (friction, open items, workflows, patterns) over its transcript, and file each finding as a sub-issue of the artifact tracker it feeds, under the open story, so the story's artifacts (AGENTS.md-style doc, prompt, lexicon, CONTRIBUTING.md, skills) are built from real use. Use when the operator says \"chronicle\", \"mine my sessions\", \"process mine\", \"learn from this session\", \"improve from this chat\", or at the end of work on a story such as nabil-becker/the-stockroom#73. Harness-agnostic: works without a `chronicle` command."
 allowed-tools: Read, Grep, Glob, Bash
 metadata:
-  version: "2.3.0"
+  version: "2.4.0"
   tier: experience
   runs: job
   uses: "liz-friction"
@@ -56,7 +56,7 @@ stateDiagram-v2
 | `OpenItems` | The list has an `OpenItems` section for this round, complete as defined below | `Workflows` | `OpenItems`, max 2, then `Stuck` | no |
 | `Workflows` | The list has a `Workflows` section for this round, complete as defined below | `Patterns` | `Workflows`, max 2, then `Stuck` | no |
 | `Patterns` | The list has a `Patterns` section for this round, complete as defined below | `Friction` if this is round 1 and a later pass exposed something new, else `File` | `Patterns`, max 2, then `Stuck` | no |
-| `File` | Every finding has the lines `File` adds (below), and the sub-issues command in section 3 lists every number marked `sub-issue` | `Brief` | `File`, max 2, then `Stuck`; with no gh or access, `Stuck` at once | no |
+| `File` | Every finding has the lines `File` adds (below), and the sub-issues command in section 3 lists every number marked `sub-issue` under its parent | `Brief` | `File`, max 2, then `Stuck`; with no gh or access, `Stuck` at once | no |
 | `Brief` | The list has a `brief:` link for every artifact named in a `feeds:`, or `brief: none` when no artifact is named | `Report` | `Brief`, max 2, then `Stuck` | no |
 | `Report` | The report has a row for every finding in the list, and names the artifacts with no evidence, or says none | `[*]` | `Report`, max 2, then `Stuck` | no |
 | `Stuck` | The operator answers | The state the operator names, `[*]` if they end the run, else `FindStory` | stay and wait | yes |
@@ -66,7 +66,7 @@ secrets or personal details.
 
 - Each pass adds a section named after its state and round, such as `Friction, round 1`. It is
   complete when every finding in it has a root cause and a `feeds:`, or when it holds only `none`.
-- `File` adds an `issue:` line to each finding: `#<n> sub-issue`, `#<n> backlog`, `hand-off`, or
+- `File` adds an `issue:` line to each finding: `#<n> sub-issue of #<parent>`, `#<n> backlog`, `hand-off`, or
   `not filed: <why>`. A filed finding that feeds an artifact also gets a `comment:` line, the link of
   its `feeds:` comment. `feeds: none yet` names no artifact.
 - After `Stuck`, skip each state whose check already holds.
@@ -78,7 +78,9 @@ need, and the findings not yet filed. Print those findings in full.
 
 The story is the issue the operator named, else the open `story` issue the
 session worked under. None found: never ask and never invent one; file plain Backlog issues and say so in the report. Read its
-artifact checklist now: it is what each item below is filed against.
+artifact checklist now: it is what each item below is filed against. The story's description names
+each artifact's tracker issue (on #73: #104 AGENTS.md-style doc, #105 default prompt, #106 Lexicon, and
+so on).
 
 Without `gh` or access, record the story the session names, else `none`, and
 still run the passes, so that `Stuck` has findings to print.
@@ -112,7 +114,7 @@ told you.
 For every finding, one line of root cause and `feeds: <artifact>` (as listed in
 the story; `none yet` if no artifact fits, which is a candidate for a new one).
 Drop one-offs that won't recur and anything already tracked (search the
-story's sub-issues first). Verify every fact (path, version, URL) against the
+sub-issues of the story and of its trackers first). Verify every fact (path, version, URL) against the
 live source before it goes into an issue or an artifact. Repeat 1-4 once if a
 later pass exposed something new; then go on to `File`.
 
@@ -126,12 +128,15 @@ report with owner and next step.
 
 ## 3. File (`File`)
 
-One sub-issue per item (passes 1, 3, 4; pass 2 items go to the hand-off or their own issue), opened in Backlog under the story, no secrets or
-personal details:
+One sub-issue per item (passes 1, 3, 4; pass 2 items go to the hand-off or their own issue), opened in Backlog, no secrets or
+personal details. Its parent is the tracker it feeds, as named in the story's description, not the
+story. A finding that feeds several trackers goes under the first one in its `feeds:` line. Only a
+finding that feeds no artifact yet (`feeds: none yet`: a `Tooling gap:`, `workflow candidate:` or
+`<skill-name>:` finding) goes directly under the story.
 
 ```sh
 gh issue create -R <owner>/<repo> --title "<target>: <what>" --label agent_source --body "<body>"
-gh api repos/<owner>/<repo>/issues/<story>/sub_issues -F sub_issue_id=$(gh api repos/<owner>/<repo>/issues/<new> --jq .id)
+gh api repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=$(gh api repos/<owner>/<repo>/issues/<new> --jq .id)
 ```
 
 Body: `target` (file, skill or tool), `feeds` (the artifact's sub-issue),
@@ -141,10 +146,17 @@ belong to the story become plain Backlog issues; never follow them.
 
 Write the `issue:` line as soon as an issue exists. On a retry, create
 only the issues, sub-issue links and comments that are missing. Then check the
-sub-issues (skip this when the story is `none`):
+sub-issues of each parent you filed under (skip this when the story is `none`):
 
 ```sh
-gh api --paginate repos/<owner>/<repo>/issues/<story>/sub_issues --jq '.[].number'
+gh api --paginate repos/<owner>/<repo>/issues/<parent>/sub_issues --jq '.[].number'
+```
+
+Each parent (the story or a tracker) is groomed on its own when it passes about 80 sub-issues, as the
+story's description says. A finding under the story that now has a tracker moves there:
+
+```sh
+gh api -X POST repos/<owner>/<repo>/issues/<tracker>/sub_issues -F sub_issue_id=<id> -F replace_parent=true
 ```
 
 Without `gh` or access, go to `Stuck`: it prints the list for the operator.
