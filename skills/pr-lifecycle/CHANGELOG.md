@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.0] - 2026-12-17
+
+- Add a strict flow: states, checks, retry limits, a merge gate for slow-lane PRs and a stuck gate (#234).
+
 ## [1.0.1] - 2026-12-17
 
 - Declare the skill's tier and the skills it uses (#208).
