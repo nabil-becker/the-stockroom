@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.0] - 2026-12-18
+
+- Count repeats: search open and closed sub-issues, comment on an open match, reopen a closed one-off; file a first-time one-off, then close it as not planned (#73).
+- File each finding under the artifact tracker it feeds, not the story; only findings that feed no artifact yet go under the story (#73).
+
 ## [2.3.0] - 2026-12-17
 
 - Add a strict flow: states, checks, retry limits and a stuck gate (#235).
