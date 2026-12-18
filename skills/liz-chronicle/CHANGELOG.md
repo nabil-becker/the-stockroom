@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.5.0] - 2026-12-18
+
+- Gather the session's stake notes (transcript lines and open note files) before the passes, run each through them, move processed files to done/, and list every note with its outcome (#318).
+
 ## [2.4.0] - 2026-12-18
 
 - Count repeats: search open and closed sub-issues, comment on an open match, reopen a closed one-off; file a first-time one-off, then close it as not planned (#73).
