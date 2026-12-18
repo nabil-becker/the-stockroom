@@ -62,8 +62,9 @@ Reference: `how-to-answer.md`
 - In an ERD, show how new pieces fit the whole existing model, not the new pieces alone.
 - In chat, use no long tables and no ASCII diagrams. Put them on a board (a page with diagrams).
 - After you make or update a board, walk the operator through it: what changed and where to look.
-- A board presents the managed docs and never replaces them. Asked for the standard docs, write the
-  files under `docs/architecture/` first, then make the board from them.
+- A board is a working view of the conversation. Anything meant to last follows the repo's rules and
+  goes in its committed docs. A board only presents it. For example, asked for the standard docs,
+  write the files under `docs/architecture/` first, then make the board from them.
 
 **When to make a board**
 
