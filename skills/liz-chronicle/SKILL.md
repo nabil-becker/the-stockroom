@@ -113,10 +113,16 @@ told you.
 
 For every finding, one line of root cause and `feeds: <artifact>` (as listed in
 the story; `none yet` if no artifact fits, which is a candidate for a new one).
-Drop one-offs that won't recur and anything already tracked (search the
-sub-issues of the story and of its trackers first). Verify every fact (path, version, URL) against the
-live source before it goes into an issue or an artifact. Repeat 1-4 once if a
-later pass exposed something new; then go on to `File`.
+Count repeats; don't drop them. First search the sub-issues of the story and
+of its trackers, open and closed. If an open issue matches, comment the new
+evidence on it. If a one-off closed as not planned matches, reopen it
+(`gh issue reopen`) and comment the new case; don't file a new one. That is how
+a one-off becomes a pattern. A first-time finding that looks like a one-off is
+still filed, then closed as not planned (`gh issue close --reason "not planned"`),
+so it stays linked under its tracker for a later session to find. Verify every
+fact (path, version, URL) against the live source before it goes into an issue
+or an artifact. Repeat 1-4 once if a later pass exposed something new; then go
+on to `File`.
 
 **Pass 5, the brief,** runs after `File`, because it links to the filed
 sub-issues. The next agent starts cold, so each brief stands alone:
