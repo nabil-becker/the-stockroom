@@ -130,7 +130,8 @@ When the operator says they are closing the session:
    operator had to correct.
 2. File each item as a sub-issue of `nabil-becker/the-stockroom#73`. Follow the `liz-chronicle`
    skill (`skills/liz-chronicle` in the stockroom). That repo is public, so leave out secrets and
-   personal details.
+   personal details. Never file anything from a company or client repository there: no client
+   names, systems or project facts. The repository's own rules win.
 3. If you cannot file issues, give the operator the list instead.
 
 This is how these instructions improve.
