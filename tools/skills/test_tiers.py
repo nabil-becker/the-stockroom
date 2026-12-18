@@ -8,6 +8,25 @@ from pathlib import Path
 import tiers
 
 
+FLOW = """## Flow
+
+```mermaid
+stateDiagram-v2
+    [*] --> Work
+    Work --> [*]: tests pass
+    Work --> Stuck: 2 tries failed
+    Stuck --> Work: operator answers
+```
+
+| State | Done when | Next | On failure | Gate |
+|---|---|---|---|---|
+| `Work` | the tests exit 0 | `[*]` | `Work`, max 2, then `Stuck` | no |
+| `Stuck` | the operator answers | `Work` | stay | yes |
+
+## After
+"""
+
+
 class TiersTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -18,11 +37,12 @@ class TiersTest(unittest.TestCase):
         (self.root / tiers.INDEX).write_text(f"# Skills\n\n{tiers.BEGIN}{tiers.END}\n\nAfter.\n")
         self.assertEqual(self.run_tool("index")[0], 0)
 
-    def skill(self, name, tier=None, uses=None, parent="skills", body=""):
+    def skill(self, name, tier=None, uses=None, parent="skills", body="", runs=None):
         path = self.root / parent / name / "SKILL.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"---\nname: {name}\ndescription: A skill.\nmetadata:\n  version: \"1.0.0\"\n"
                         + (f"  tier: {tier}\n" if tier else "") + (f'  uses: "{uses}"\n' if uses else "")
+                        + (f"  runs: {runs}\n" if runs else "")
                         + f"---\n\n{body}\n")
 
     def run_tool(self, command="check"):
@@ -82,6 +102,42 @@ class TiersTest(unittest.TestCase):
         self.skill("mine", "experience", "base", parent="personal/me/skills")
         self.assertEqual(self.run_tool("index")[0], 0)
         self.assertIn("(../personal/me/skills/mine/SKILL.md)", (self.root / tiers.INDEX).read_text())
+
+    def job(self, flow, tier="experience"):
+        self.skill("view", tier, "base", body=flow, runs="job")
+
+    def test_accepts_a_complete_flow(self):
+        self.job(FLOW.replace("the tests exit 0", "`task test \\| tail` exits 0"))
+        code, out = self.run_tool()
+        self.assertEqual(code, 0, out)
+
+    def test_refuses_an_incomplete_flow(self):
+        for old, new, message in [
+            ("## Flow", "## Steps", "no `## Flow` section"),
+            ("stateDiagram-v2", "flowchart TD", "no Mermaid stateDiagram-v2"),
+            (" On failure |", " Failure |", "columns must be: state, done when, next, on failure, gate"),
+            ("the tests exit 0", "", "state Work: fill in every column"),
+            (", max 2,", ",", "state Work: on failure needs a retry limit"),
+            ("| no |", "| maybe |", "state Work: gate is maybe"),
+            ("| yes |", "| no |", "the flow has no gate"),
+            ("then `Stuck`", "then `Lost`", "state Work: goes to Lost, which is not in the table"),
+            ("    Work --> Stuck", "    Work --> Review", "differ on: Review"),
+        ]:
+            with self.subTest(message):
+                self.assertIn(old, FLOW)
+                self.job(FLOW.replace(old, new, 1))
+                self.refused("skills/view/SKILL.md: ")
+                self.refused(message)
+
+    def test_a_skill_that_runs_no_job_needs_no_flow(self):
+        self.skill("view", "experience", "base", body="One pass.")
+        self.assertEqual(self.run_tool()[0], 0)
+
+    def test_refuses_runs_on_a_primitive_or_with_another_value(self):
+        self.skill("base", "primitive", body=FLOW, runs="job")
+        self.refused("only an experience skill runs a job")
+        self.skill("base", "primitive", runs="nightly")
+        self.refused("metadata.runs is nightly")
 
 
 if __name__ == "__main__":
