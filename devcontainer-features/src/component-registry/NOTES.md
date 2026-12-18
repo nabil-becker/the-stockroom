@@ -221,6 +221,53 @@ container sees) and set `COMPONENT_REGISTRY_DIRS` in the git-ignored `.env` or f
 with no list of its own then resolves your layers alone.
 
 
+### Per-person variables in a source (2.7.0)
+
+One committed entry can point at each person's own layer
+([ADR-0102](../../docs/adr/0102-a-source-s-url-path-and-remote-may-name-a-per-person-variable-and-only-component-registry-var-variables-are-read.md)):
+in a source's `url`, `path` and `remote`, `${COMPONENT_REGISTRY_VAR_<NAME>}` is replaced by that
+setting.
+
+```yaml
+# .devcontainer/registry.yml (committed)
+layers:
+  - id: my-own
+    at: /Corp
+    sources:
+      - kind: git
+        url: "https://git.example.invalid/people/${COMPONENT_REGISTRY_VAR_HANDLE}/registry.git"
+        branch: main
+```
+
+```sh
+# .env (git-ignored), or the environment, the task variable or .devcontainer/.env
+COMPONENT_REGISTRY_VAR_HANDLE=alice
+```
+
+- **Only that prefix.** `NAME` is upper-case letters, digits and `_`. A `${...}` naming any other
+  variable (`${HOME}`, `${GH_TOKEN}`), a malformed name, `${NAME:-default}` or an unclosed `${`
+  refuses the list with `file:line` (exit 2): never silently empty, and no other variable is read,
+  so a committed list cannot put a secret into a URL, a log or `explain`. A `$NAME` without braces
+  is plain text.
+- **Only `url`, `path` and `remote`.** A `${` in `branch`, `tag` or `commit`, or
+  `${COMPONENT_REGISTRY_VAR_...}` in any other source key, refuses the list.
+- **Read like `COMPONENT_REGISTRY_WHOAMI`.** The task variable, the root `.env`,
+  `.devcontainer/.env`, then the environment; never a committed file. It is its own setting, not
+  part of the who-you-are path.
+- **One path segment.** Letters, digits, `.`, `_` and `-`; not `.` or `..`, no `/`. Anything else
+  refuses the list, naming the variable and where it came from, never the value.
+- **Unset (or empty).** That source is `not fetched (COMPONENT_REGISTRY_VAR_HANDLE is not set)`
+  (state `not-fetched` in `layers.tsv`) and resolve goes on with the other layers; with
+  `required: true` on the layer or source, resolve fails and keeps the old view.
+- **Shown.** `dcf-registry version` lists each source with a variable, expanded and where the value
+  came from, or not fetched and why; `explain` adds `, url https://... (expanded from
+  COMPONENT_REGISTRY_VAR_HANDLE in .env)` to the layer's line (a URL's `user:password@` shown as
+  `***@`).
+- **Copies.** The pin holds the expanded value, so a changed value fetches the new layer and drops
+  the old copy.
+- **Upgrade order.** 2.6.0 and older pass the text to the source literally and the fetch fails;
+  bump the Feature pin before a committed list uses a variable.
+
 ### The `http` source
 
 `registry-source-http` reads one `.layer` file of at most 1 MiB, saved in the layer copy under the
@@ -963,7 +1010,7 @@ a reader sees the old view or the new one, never half of each:
 | `agent-names` | (1.6.0) the agents whose definitions were resolved for every pattern (`COMPONENT_REGISTRY_AGENTS`) |
 | `templates/own/<vendor>/<layer>/<file>.j2`, `templates/ns/<ns>/<vendor>/<layer>/<file>.j2` | (1.11.0) every template candidate that is used or overridden, by layer, each layer folder linking to the lower layers of its group (what `extends` reads) |
 | `meta/templates.tsv` | (1.11.0) every template candidate: state, component, namespace, vendor, file, layer, rank, version, `source:path`, for, output, lock, extends, why |
-| `layers.tsv`, `whoami`, `resolved` | each source's version and state (`fetched`, `unchanged`, `offline`, `missing`), who it was resolved for, when |
+| `layers.tsv`, `whoami`, `resolved` | each source's version and state (`fetched`, `unchanged`, `offline`, `missing`, 2.7.0 `not-fetched`), its note, and (2.7.0) the expanded fields and where each per-person variable came from; who it was resolved for, when |
 
 ## State
 

@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Per-person variables in a source (ADR 0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI, one path segment); no other variable is read; unset leaves the source not fetched while resolve goes on (a required one fails); version and explain show the expanded source.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-18T15:46:20+00:00",
+  "version": "2.7.0"
+}

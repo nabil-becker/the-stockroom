@@ -1,7 +1,7 @@
 
 # Component registry (component-registry)
 
-A registry for agentic components, shaped like the Windows Registry (ADR-0063). Layers from any number of sources (a git branch, tag or commit; one .layer file over http(s) with bearer, header or basic log-in, the secret through dcf-secret and never over plain http without allow-insecure; a folder or mounted file share; a folder in the cloud folder, from the cloud-folder Feature; the rows of a SQLite or PostgreSQL table or query, rendered into a .layer file, the password through dcf-secret into the client's environment only) are fetched into local layer copies (version first, so an unchanged layer is skipped; offline, the last good copy is used and said) and merged by value type into one resolved view for who you are (COMPONENT_REGISTRY_WHOAMI, a path such as /Corp/MyDepartment/team/me): value replaces, list combines (!item takes out), text stacks in layer order (under a heading per layer, or none with the layer key heading: false), a skill's name and description values go into its SKILL.md front matter, ref points at another path; the higher layer wins, the more specific scope inside a layer, a locked key beats both, and a permission key comes from a component's lowest layer only. dcf-registry resolve and dcf-registry explain <path> [--uses] [--color auto|always|never] (task component-registry:resolve, :explain); release 1 resolves skills, and dcf-registry handover gives them to a CLI's adapter (agent-adapter-<cli> skills; Claude Code: its personal skills folder, live in running sessions), which the participant component (claude-code participants: true) does at every agent's start; a view is kept per who-you-are path, so agents with different paths each get their own skills (split, shared or off per agent), and /registry-refresh refreshes the calling agent. From 1.6.0 it also resolves agent definitions (agents/<name>: model and skills only, which replace the agents list's; the registry never sets an agent's identity, lease, folder, args or permissions), which the participant component reads at each agent's start. From 1.7.0 a layer can carry namespace: <name> (a public or community source): its components become <name>:<component>, merge only with layers of the same namespace and never reach the Operator's own; a namespaced skill is handed over as <name>--<skill>. From 1.11.0 (ADR-0077) each vendor's files are rendered from Jinja templates by minijinja-cli (one pinned static binary, checked against its sha256 at build) at every hand-over: templates are components (templates/<vendor>/<file>.j2 in a layer) that a higher layer replaces whole, changes one block of with extends, or adds to, under the same layer precedence, locks and namespaces; the built-in base layer ships Claude Code's and (2.1.0) Copilot CLI's SKILL.md template, which reproduces the resolved skill byte for byte; dcf-registry render previews and explain templates/<vendor> says whose template won. From 2.3.0 (ADR-0097) a source with format: skills is a folder of Agent Skills (each SKILL.md checked against the specification, a bad one skipped with a warning), delivered under their own names. A built-in base layer ships the utility skills /registry-refresh, /registry-explain and /registry-remember (appends to the layer marked writable: true). The layer list is .devcontainer/registry.yml (option registryFile, COMPONENT_REGISTRY_FILE) and, from 2.5.0 (ADR-0099), the drop-ins in .devcontainer/registry.d/ and the folders in COMPONENT_REGISTRY_DIRS, so personal layers stay out of a committed file. From 2.6.0 (ADR-0100) the list's outputs: merge a text file (such as AGENTS.md) from the layers that apply and write it into the home (under $HOME, $COPILOT_HOME, $CLAUDE_CONFIG_DIR, $XDG_*_HOME or $COMPONENT_REGISTRY_OUTPUT_*), at each resolve for your own path, never over a file the registry did not write; explain outputs says why. Layer copies and the resolved view live owner-only in a named volume at COMPONENT_REGISTRY_STATE_DIR=/var/lib/devcontainer-features/component-registry, made usable by component-registry-setup at start. Bash, awk and sed, and minijinja-cli, the one download at build.
+A registry for agentic components, shaped like the Windows Registry (ADR-0063). Layers from any number of sources (a git branch, tag or commit; one .layer file over http(s) with bearer, header or basic log-in, the secret through dcf-secret and never over plain http without allow-insecure; a folder or mounted file share; a folder in the cloud folder, from the cloud-folder Feature; the rows of a SQLite or PostgreSQL table or query, rendered into a .layer file, the password through dcf-secret into the client's environment only) are fetched into local layer copies (version first, so an unchanged layer is skipped; offline, the last good copy is used and said) and merged by value type into one resolved view for who you are (COMPONENT_REGISTRY_WHOAMI, a path such as /Corp/MyDepartment/team/me): value replaces, list combines (!item takes out), text stacks in layer order (under a heading per layer, or none with the layer key heading: false), a skill's name and description values go into its SKILL.md front matter, ref points at another path; the higher layer wins, the more specific scope inside a layer, a locked key beats both, and a permission key comes from a component's lowest layer only. dcf-registry resolve and dcf-registry explain <path> [--uses] [--color auto|always|never] (task component-registry:resolve, :explain); release 1 resolves skills, and dcf-registry handover gives them to a CLI's adapter (agent-adapter-<cli> skills; Claude Code: its personal skills folder, live in running sessions), which the participant component (claude-code participants: true) does at every agent's start; a view is kept per who-you-are path, so agents with different paths each get their own skills (split, shared or off per agent), and /registry-refresh refreshes the calling agent. From 1.6.0 it also resolves agent definitions (agents/<name>: model and skills only, which replace the agents list's; the registry never sets an agent's identity, lease, folder, args or permissions), which the participant component reads at each agent's start. From 1.7.0 a layer can carry namespace: <name> (a public or community source): its components become <name>:<component>, merge only with layers of the same namespace and never reach the Operator's own; a namespaced skill is handed over as <name>--<skill>. From 1.11.0 (ADR-0077) each vendor's files are rendered from Jinja templates by minijinja-cli (one pinned static binary, checked against its sha256 at build) at every hand-over: templates are components (templates/<vendor>/<file>.j2 in a layer) that a higher layer replaces whole, changes one block of with extends, or adds to, under the same layer precedence, locks and namespaces; the built-in base layer ships Claude Code's and (2.1.0) Copilot CLI's SKILL.md template, which reproduces the resolved skill byte for byte; dcf-registry render previews and explain templates/<vendor> says whose template won. From 2.3.0 (ADR-0097) a source with format: skills is a folder of Agent Skills (each SKILL.md checked against the specification, a bad one skipped with a warning), delivered under their own names. A built-in base layer ships the utility skills /registry-refresh, /registry-explain and /registry-remember (appends to the layer marked writable: true). The layer list is .devcontainer/registry.yml (option registryFile, COMPONENT_REGISTRY_FILE) and, from 2.5.0 (ADR-0099), the drop-ins in .devcontainer/registry.d/ and the folders in COMPONENT_REGISTRY_DIRS, so personal layers stay out of a committed file. From 2.6.0 (ADR-0100) the list's outputs: merge a text file (such as AGENTS.md) from the layers that apply and write it into the home (under $HOME, $COPILOT_HOME, $CLAUDE_CONFIG_DIR, $XDG_*_HOME or $COMPONENT_REGISTRY_OUTPUT_*), at each resolve for your own path, never over a file the registry did not write; explain outputs says why. From 2.7.0 (ADR-0102) a source's url, path and remote may name ${COMPONENT_REGISTRY_VAR_<NAME>}, a per-person setting read like COMPONENT_REGISTRY_WHOAMI (one path segment; no other variable is ever read); unset, that source is not fetched and resolve goes on. Layer copies and the resolved view live owner-only in a named volume at COMPONENT_REGISTRY_STATE_DIR=/var/lib/devcontainer-features/component-registry, made usable by component-registry-setup at start. Bash, awk and sed, and minijinja-cli, the one download at build.
 
 ## Example Usage
 
@@ -240,6 +240,53 @@ container sees) and set `COMPONENT_REGISTRY_DIRS` in the git-ignored `.env` or f
 `COMPONENT_REGISTRY_DIRS=/home/vscode/.config/component-registry/registry.d`. A company repository
 with no list of its own then resolves your layers alone.
 
+
+### Per-person variables in a source (2.7.0)
+
+One committed entry can point at each person's own layer
+([ADR-0102](../../docs/adr/0102-a-source-s-url-path-and-remote-may-name-a-per-person-variable-and-only-component-registry-var-variables-are-read.md)):
+in a source's `url`, `path` and `remote`, `${COMPONENT_REGISTRY_VAR_<NAME>}` is replaced by that
+setting.
+
+```yaml
+# .devcontainer/registry.yml (committed)
+layers:
+  - id: my-own
+    at: /Corp
+    sources:
+      - kind: git
+        url: "https://git.example.invalid/people/${COMPONENT_REGISTRY_VAR_HANDLE}/registry.git"
+        branch: main
+```
+
+```sh
+# .env (git-ignored), or the environment, the task variable or .devcontainer/.env
+COMPONENT_REGISTRY_VAR_HANDLE=alice
+```
+
+- **Only that prefix.** `NAME` is upper-case letters, digits and `_`. A `${...}` naming any other
+  variable (`${HOME}`, `${GH_TOKEN}`), a malformed name, `${NAME:-default}` or an unclosed `${`
+  refuses the list with `file:line` (exit 2): never silently empty, and no other variable is read,
+  so a committed list cannot put a secret into a URL, a log or `explain`. A `$NAME` without braces
+  is plain text.
+- **Only `url`, `path` and `remote`.** A `${` in `branch`, `tag` or `commit`, or
+  `${COMPONENT_REGISTRY_VAR_...}` in any other source key, refuses the list.
+- **Read like `COMPONENT_REGISTRY_WHOAMI`.** The task variable, the root `.env`,
+  `.devcontainer/.env`, then the environment; never a committed file. It is its own setting, not
+  part of the who-you-are path.
+- **One path segment.** Letters, digits, `.`, `_` and `-`; not `.` or `..`, no `/`. Anything else
+  refuses the list, naming the variable and where it came from, never the value.
+- **Unset (or empty).** That source is `not fetched (COMPONENT_REGISTRY_VAR_HANDLE is not set)`
+  (state `not-fetched` in `layers.tsv`) and resolve goes on with the other layers; with
+  `required: true` on the layer or source, resolve fails and keeps the old view.
+- **Shown.** `dcf-registry version` lists each source with a variable, expanded and where the value
+  came from, or not fetched and why; `explain` adds `, url https://... (expanded from
+  COMPONENT_REGISTRY_VAR_HANDLE in .env)` to the layer's line (a URL's `user:password@` shown as
+  `***@`).
+- **Copies.** The pin holds the expanded value, so a changed value fetches the new layer and drops
+  the old copy.
+- **Upgrade order.** 2.6.0 and older pass the text to the source literally and the fetch fails;
+  bump the Feature pin before a committed list uses a variable.
 
 ### The `http` source
 
@@ -983,7 +1030,7 @@ a reader sees the old view or the new one, never half of each:
 | `agent-names` | (1.6.0) the agents whose definitions were resolved for every pattern (`COMPONENT_REGISTRY_AGENTS`) |
 | `templates/own/<vendor>/<layer>/<file>.j2`, `templates/ns/<ns>/<vendor>/<layer>/<file>.j2` | (1.11.0) every template candidate that is used or overridden, by layer, each layer folder linking to the lower layers of its group (what `extends` reads) |
 | `meta/templates.tsv` | (1.11.0) every template candidate: state, component, namespace, vendor, file, layer, rank, version, `source:path`, for, output, lock, extends, why |
-| `layers.tsv`, `whoami`, `resolved` | each source's version and state (`fetched`, `unchanged`, `offline`, `missing`), who it was resolved for, when |
+| `layers.tsv`, `whoami`, `resolved` | each source's version and state (`fetched`, `unchanged`, `offline`, `missing`, 2.7.0 `not-fetched`), its note, and (2.7.0) the expanded fields and where each per-person variable came from; who it was resolved for, when |
 
 ## State
 
@@ -1165,6 +1212,37 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 ## Changes
 
+### [2.7.0] - 2026-12-18
+
+- Per-person variables in a source (ADR 0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI, one path segment); no other variable is read; unset leaves the source not fetched while resolve goes on (a required one fails); version and explain show the expanded source.
+
+### [2.7.0] - 2026-12-18
+
+#### Added
+
+- Per-person variables in a source (ADR-0102). In a source's `url`, `path` and `remote`,
+  `${COMPONENT_REGISTRY_VAR_<NAME>}` is replaced by that setting, read like
+  `COMPONENT_REGISTRY_WHOAMI` (the task variable, the root `.env`, `.devcontainer/.env`, the
+  environment; never a committed file). The value must be one path segment (letters, digits, `.`,
+  `_`, `-`; not `.` or `..`). So one committed entry points at each person's own layer.
+- A variable that is not set leaves its source `not fetched (COMPONENT_REGISTRY_VAR_X is not set)`
+  (state `not-fetched` in `layers.tsv`) and resolve goes on; a `required: true` layer or source
+  fails resolve as before.
+- `layers.tsv` gains two columns, `expanded` and `vars`; `explain` shows the expanded source and
+  where each value came from on the layer's line, and `dcf-registry version` lists every source
+  with a variable.
+
+#### Changed
+
+- A `${` in `branch`, `tag` or `commit`, `${COMPONENT_REGISTRY_VAR_...}` in any other source key
+  than `url`, `path` and `remote`, a `${...}` naming a variable without the prefix, a malformed name
+  or an unclosed `${` in those three now refuse the layer list with `file:line` (exit 2). A value
+  that is not one path segment is refused, naming the variable and where it came from, never the
+  value.
+
+Action: none for an existing list without `${`. Bump the Feature pin to 2.7.0 before a committed
+list uses a variable: 2.6.0 and older pass the text literally and the fetch fails.
+
 ### [2.6.0] - 2026-12-04
 
 #### Added
@@ -1185,40 +1263,6 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 Action: none. To use outputs, put them in a `registry.d` drop-in while any container still runs
 2.4.0 or older (they refuse the key in `registry.yml`).
-
-### [2.5.0] - 2026-12-04
-
-#### Added
-
-- The layer list may be several files (ADR-0099). After the `registryFile`, every `*.yml` and
-  `*.yaml` file directly in `registry.d/` beside it (`.devcontainer/registry.d/`) is read, in byte
-  order of their names, then those of each folder in `COMPONENT_REGISTRY_DIRS` (new setting,
-  colon-separated). Their layers are appended, so a later file's layers are higher; every merge
-  rule is unchanged. A `registryFile` that is a folder is the whole list; drop-ins without the main
-  file are a list.
-- Personal drop-ins are named `*.local.yml` and git-ignored (`.git/info/exclude`, or a committed
-  `.gitignore` line when the repository's owner agrees); see the notes.
-
-#### Changed
-
-- A layer id used twice across files is refused with both files and lines named. Messages about
-  the list name the file a layer came from; `explain` adds `listed in <file>:<line>` to each layer,
-  `version` lists every file read, and `layer-list` prints one file per line.
-
-Action: none. Without a `registry.d` folder or `COMPONENT_REGISTRY_DIRS` nothing changes.
-
-### [2.4.0] - 2026-12-04
-
-#### Changed
-
-- Where no mount backs the state folder `/var/lib/devcontainer-features/component-registry` (Envbuilder, so Coder, ignores Feature
-  `mounts`), the vendored `dcf-persist` now links it to
-  `~/.local/state/devcontainer-features/component-registry` (mode 700) when the home folder is on a
-  volume, so logins and settings survive a restart, and reports the backing as `home`
-  (ADR-0098). A mount is never touched; `DCF_PERSIST_FALLBACK=0` turns it off.
-
-Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature hook, add
-`dcf-persist /var/lib/devcontainer-features/component-registry` to the repo's `postStartCommand`.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/component-registry/CHANGELOG.md).
 

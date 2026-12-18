@@ -70,6 +70,7 @@
 #         - { kind: git, url: https://github.com/acme/skills, commit: <sha>, path: my-skill, format: skills }   # 2.3.0: Agent Skills folders, not *.layer files
 #         - { kind: cloud-folder, remote: registry/mine }   # a folder under the cloud folder
 #         - { kind: path, path: .registry-mine }   # repo-relative or absolute folder
+#         - { kind: git, url: "https://git.example.invalid/people/${COMPONENT_REGISTRY_VAR_HANDLE}/registry.git", branch: main }   # 2.7.0 (ADR-0102): a per-person variable
 #         - { kind: db, driver: postgres, host: db.example.invalid, database: registry, user: reader, table: registry_rows, auth: { secret: registry/db } }   # 1.5.0
 #         - { kind: db, driver: sqlite, path: registry.db, query: "SELECT section, key, type, data, locked FROM rows" }
 #
@@ -77,6 +78,10 @@
 #     - file: AGENTS.md           # in each layer copy; merged from the layers that apply
 #       to: $COPILOT_HOME/copilot-instructions.md   # ~/ or $HOME, $COPILOT_HOME, ... (see "Outputs")
 #       layers: [company, personal]                 # optional filter; heading: false optional
+#
+# Per-person variables (2.7.0, ADR-0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote
+# only, read like COMPONENT_REGISTRY_WHOAMI and one path segment; any other ${...} is refused, never
+# read. Unset, that source is not fetched (a required one fails resolve).
 #
 # Only that subset of YAML is read (comments, plain and quoted scalars, block entries, one-line
 # { } maps); unknown keys are refused with file:line. The parser is awk (NFR-7).
@@ -144,7 +149,7 @@ SHARE_DIR="${COMPONENT_REGISTRY_SHARE_DIR:-/usr/local/share/component-registry-f
 # resolved in this release; lines of the others are reported, not merged.
 KINDS="skills agents prompts settings lexicon"
 ACTIVE_KINDS="skills agents"
-declare -A S_KIND S_REQ S_LINE S_ARGS S_PIN S_FMT
+declare -A S_KIND S_REQ S_LINE S_ARGS S_PIN S_FMT S_UNSET S_VARS S_SHOW
 # The built-in base layer: the Feature's utility skills, rank 0, below every listed layer.
 BASE_ID=component-registry
 BASE_DIR="${COMPONENT_REGISTRY_BASE_DIR:-$SHARE_DIR/base}"
@@ -520,6 +525,78 @@ AWK
 NS_RE='^[a-z0-9]+(-[a-z0-9]+)*$'
 NS_RESERVED="$BASE_ID anthropic-skills"
 
+# 2.7.0 (ADR-0102): per-person variables in a source. ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path
+# and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI: the task variable,
+# the root .env, .devcontainer/.env, the environment; never a committed file), which must be one
+# path segment. No other variable is read, so a committed layer list cannot pull a secret into a
+# URL, a log or explain.
+VAR_PREFIX=COMPONENT_REGISTRY_VAR_
+# valid_segment <value>: letters, digits, . _ -; not empty, . or ..
+valid_segment() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] && [ "$1" != . ] && [ "$1" != .. ]; }
+# mask_userinfo <url>: user:password@ in a URL shown as ***@ (a committed URL should hold none)
+mask_userinfo() { sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@#\1***@#' <<< "$1"; }
+
+# expand_source <k> <at>: expands the variables in source k's url, path and remote (S_ARGS). Sets
+# S_UNSET[k] (the first variable that is not set: the source is not fetched), S_VARS[k] (where each
+# value came from) and S_SHOW[k] (the expanded fields, for version and explain). Prints nothing on
+# stdout; each refusal is warned with <at> and counted in EXP_ERRS.
+expand_source() {
+  local k="$1" at="$2" line key val out='' new rest name s src
+  EXP_ERRS=0 S_UNSET[$k]='' S_VARS[$k]='' S_SHOW[$k]=''
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    key="${line%%=*}" val="${line#*=}"
+    case "$val" in *"\${"*) ;; *) out+="$line"$'\n'; continue ;; esac
+    case "$key" in
+      url | path | remote) ;;
+      branch | tag | commit)
+        warn "$at: $key cannot hold \${...}: only url, path and remote expand \${$VAR_PREFIX<NAME>} (a per-person $key is not supported)"
+        EXP_ERRS=$((EXP_ERRS + 1)); out+="$line"$'\n'; continue ;;
+      *)
+        case "$val" in *"\${$VAR_PREFIX"*)
+          warn "$at: $key cannot hold \${$VAR_PREFIX...}: only url, path and remote expand it"
+          EXP_ERRS=$((EXP_ERRS + 1)) ;;
+        esac
+        out+="$line"$'\n'; continue ;;
+    esac
+    new='' rest="$val"
+    while [[ "$rest" == *"\${"* ]]; do
+      new+="${rest%%\$\{*}" rest="${rest#*\$\{}"
+      if [[ "$rest" =~ ^([A-Za-z0-9_]*)\} ]]; then name="${BASH_REMATCH[1]}"; rest="${rest#"$name"\}}"
+      else
+        warn "$at: $key has a \${ that is not \${$VAR_PREFIX<NAME>} closed by }; the source is refused"
+        EXP_ERRS=$((EXP_ERRS + 1)); new=''; break
+      fi
+      if [[ "$name" != "$VAR_PREFIX"* ]]; then
+        warn "$at: $key names \${$name}, which has no $VAR_PREFIX prefix; only \${$VAR_PREFIX<NAME>} is expanded, never another variable. The source is refused"
+        EXP_ERRS=$((EXP_ERRS + 1)); new=''; break
+      fi
+      if ! [[ "$name" =~ ^${VAR_PREFIX}[A-Z0-9_]+$ ]]; then
+        warn "$at: $key names \${$name}: after $VAR_PREFIX a name holds upper-case letters, digits and _ only. The source is refused"
+        EXP_ERRS=$((EXP_ERRS + 1)); new=''; break
+      fi
+      s="$(setting "$name")"
+      if [ -z "$s" ]; then
+        [ -n "${S_UNSET[$k]}" ] || S_UNSET[$k]="$name"
+        new+="\${$name}"; continue
+      fi
+      src="${s#*$'\t'}" s="${s%%$'\t'*}"
+      if ! valid_segment "$s"; then
+        # the value is never echoed: it is a person's setting and may be pasted by mistake
+        warn "$at: $name (from $src) must be one path segment: letters, digits, . _ and -, not . or .. and no /"
+        EXP_ERRS=$((EXP_ERRS + 1)); new=''; break
+      fi
+      new+="$s"
+      [[ "; ${S_VARS[$k]}; " == *"; $src; "* ]] || S_VARS[$k]+="${S_VARS[$k]:+; }$src"
+    done
+    new+="$rest"
+    out+="$key=$new"$'\n'
+    S_SHOW[$k]+="${S_SHOW[$k]:+, }$key $(mask_userinfo "$new")"
+  done <<< "${S_ARGS[$k]}"
+  S_ARGS[$k]="$out"
+  return 0
+}
+
 # load_list: parse and check every file of the layer list (list_files), lowest first, into NL and the
 # arrays L_ID, L_AT, L_REQ, L_LINE, L_FILE (2.5.0: the file the layer came from), L_NSRC, L_NS and,
 # keyed "<n>.<m>", S_KIND, S_REQ, S_LINE, S_ARGS (key=value lines handed to the source); 2.6.0
@@ -533,7 +610,7 @@ load_list() {
     die 2 "no layer list at $RF_ABS (from $RF_SOURCE) and no *.yml or *.yaml file in $RD_ABS; write one (see the component-registry Feature notes) or set COMPONENT_REGISTRY_FILE to its path relative to $ROOT."
   fi
   NO=0; O_FILE=() O_TO=() O_LAYERS=() O_HD=() O_LINE=() O_LFILE=()
-  NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_FILE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=() S_FMT=()
+  NL=0; L_ID=() L_AT=() L_WR=() L_HD=() L_NS=() L_NSL=() L_AL=() L_ALL=() L_REQ=() L_LINE=() L_FILE=() L_NSRC=() S_KIND=() S_REQ=() S_LINE=() S_ARGS=() S_PIN=() S_FMT=() S_UNSET=() S_VARS=() S_SHOW=()
   for ((f = 0; f < ${#LF_ABS[@]}; f++)); do
     show="${LF_SHOW[f]}" off="$NL" ooff="$NO" eok=1
     # the registryFile itself keeps its rule (a layers: list); a drop-in may be empty
@@ -612,6 +689,8 @@ load_list() {
       v="${S_KIND[$k]:-}"
       if [ -z "$v" ]; then warn "$at has no kind"; errs=$((errs + 1)); continue; fi
       [[ "$v" =~ ^[a-z0-9-]+$ ]] || { warn "$at: kind '$v' may hold only lower-case letters, digits and -"; errs=$((errs + 1)); continue; }
+      # 2.7.0 (ADR-0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote
+      expand_source "$k" "$at"; errs=$((errs + EXP_ERRS))
       # The kinds this release installs are checked here, so a mistake names its line.
       case "$v" in
         http)
@@ -1943,14 +2022,14 @@ cmd_resolve() {
   stage="$STATE_DIR/views/$stamp"
   mkdir -p "$stage/meta" "$stage/skills"
   : > "$TMP/manifest"
-  printf 'rank\tlayer\tat\tsource\tkind\tversion\tstate\tfetched\tnote\tnamespace\taliases\tlist\n' > "$stage/layers.tsv"
+  printf 'rank\tlayer\tat\tsource\tkind\tversion\tstate\tfetched\tnote\tnamespace\taliases\tlist\texpanded\tvars\n' > "$stage/layers.tsv"
   # The built-in base layer first (rank 0): the utility skills, read where the Feature installed
   # them, never fetched.
   TSRC=()
   if [ -d "$BASE_DIR" ]; then
     v="$(cat "$SHARE_DIR/version" 2>/dev/null || echo unknown)"
     TSRC+=("0"$'\t'"$BASE_ID"$'\t'"/"$'\t'"1"$'\t'"$v"$'\t'"$BASE_DIR"$'\t'"-")
-    printf '0\t%s\t/\t1\tbuiltin\t%s\tbuiltin\t-\tthe Feature'"'"'s utility skills, %s\t-\t-\t-\n' "$BASE_ID" "$v" "$BASE_DIR" >> "$stage/layers.tsv"
+    printf '0\t%s\t/\t1\tbuiltin\t%s\tbuiltin\t-\tthe Feature'"'"'s utility skills, %s\t-\t-\t-\t-\t-\n' "$BASE_ID" "$v" "$BASE_DIR" >> "$stage/layers.tsv"
     while IFS= read -r f; do
       [ -n "$f" ] && printf '0\t%s\t/\t1\t%s\t%s\t%s\t-\n' "$BASE_ID" "$v" "$BASE_DIR" "$f" >> "$TMP/manifest"
     done < <(cd "$BASE_DIR" && find . -maxdepth 1 -type f -name '*.layer' | sed 's|^\./||' | LC_ALL=C sort)
@@ -1959,9 +2038,20 @@ cmd_resolve() {
     id="${L_ID[n]}"
     for ((m = 1; m <= L_NSRC[n]; m++)); do
       k="$n.$m"; kind="${S_KIND[$k]}"
-      fetch_source "$n" "$m"
+      if [ -n "${S_UNSET[$k]:-}" ]; then
+        # 2.7.0 (ADR-0102): a per-person variable it needs is not set; the copy is left alone
+        SRC_STATE=not-fetched SRC_VER='' SRC_AT='' SRC_NOTE="${S_UNSET[$k]} is not set"
+      else
+        fetch_source "$n" "$m"
+      fi
       dir="$STATE_DIR/copies/$id/$m"
       case "$SRC_STATE" in
+        not-fetched)
+          if [ "${S_REQ[$k]}" = true ]; then
+            warn "layer $id source $m ($kind) is required and was not fetched ($SRC_NOTE; set it like COMPONENT_REGISTRY_WHOAMI, in $ROOT/.env or the environment)"; failed=1
+          else
+            warn "layer $id source $m ($kind): not fetched ($SRC_NOTE)"
+          fi ;;
         fetched) say "layer $id source $m ($kind): fetched $SRC_VER" ;;
         unchanged) say "layer $id source $m ($kind): unchanged at $SRC_VER" ;;
         offline) warn "layer $id source $m ($kind): unreachable, using the last good copy ($SRC_VER, fetched $SRC_AT): $SRC_NOTE" ;;
@@ -1973,8 +2063,8 @@ cmd_resolve() {
           fi ;;
       esac
       v="${L_AL[n]:-}"; v="${v% }"
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$id" "${L_AT[n]}" "$m" "$kind" "${SRC_VER:--}" "$SRC_STATE" "${SRC_AT:--}" "${SRC_NOTE:--}" "${L_NS[n]:--}" "${v:--}" "${L_FILE[n]}:${L_LINE[n]}" | tr -d '\r' >> "$stage/layers.tsv"
-      [ "$SRC_STATE" = missing ] && continue
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$id" "${L_AT[n]}" "$m" "$kind" "${SRC_VER:--}" "$SRC_STATE" "${SRC_AT:--}" "${SRC_NOTE:--}" "${L_NS[n]:--}" "${v:--}" "${L_FILE[n]}:${L_LINE[n]}" "$([ -n "${S_VARS[$k]:-}" ] && printf '%s' "${S_SHOW[$k]}" || printf -)" "${S_VARS[$k]:--}" | tr -d '\r' >> "$stage/layers.tsv"
+      case "$SRC_STATE" in missing | not-fetched) continue ;; esac
       TSRC+=("$n"$'\t'"$id"$'\t'"${L_AT[n]}"$'\t'"$m"$'\t'"$SRC_VER"$'\t'"$dir"$'\t'"${L_NS[n]:--}")
       if [ "${S_FMT[$k]:-layer}" = skills ]; then skills_rows "$n" "$m" "$dir"; continue; fi
       oldreg=''
@@ -2345,7 +2435,7 @@ cmd_explain() {
   while IFS= read -r s; do
     id="$(printf '%s' "$s" | awk '{ print $2 }')"
     pline "$(lcolour "$id")" "$s"
-  done < <(awk -F'\t' 'NR > 1 { printf "  %s %s at %s, source %s (%s): %s, %s%s%s%s%s\n", $1, $2, $3, $4, $5, $7, $6, ($7 == "offline" ? ", the last good copy from " $8 : ""), ($10 != "" && $10 != "-" ? ", namespace " $10 : ""), ($11 != "" && $11 != "-" ? ", aliases " $11 : ""), ($12 != "" && $12 != "-" ? ", listed in " $12 : "") }' "$VIEW/layers.tsv")
+  done < <(awk -F'\t' 'NR > 1 { printf "  %s %s at %s, source %s (%s): %s%s%s%s%s%s\n", $1, $2, $3, $4, $5, ($7 == "not-fetched" ? "not fetched (" $9 ")" : $7 ", " $6), ($7 == "offline" ? ", the last good copy from " $8 : ""), ($13 != "" && $13 != "-" ? ", " $13 " (expanded from " $14 ")" : ""), ($10 != "" && $10 != "-" ? ", namespace " $10 : ""), ($11 != "" && $11 != "-" ? ", aliases " $11 : ""), ($12 != "" && $12 != "-" ? ", listed in " $12 : "") }' "$VIEW/layers.tsv")
   while IFS=$'\t' read -r k t s; do
     [ -n "$NP_KEY" ] && [ "$k" != "$NP_KEY" ] && continue
     printf '\n%s:%s = %s%s\n' "$k" "$t" "$s" "$nsl"
@@ -2403,6 +2493,23 @@ cmd_version() {
     [ -n "$s" ] && echo "more lists: $s/*.yml, *.yaml (from $RX_SOURCE)$([ -d "$s" ] || echo ', no such folder')"
   done <<< "$RX_DIRS"
   if [ "${#LF_ABS[@]}" -gt 0 ]; then echo "files read, lowest first:"; printf '  %s\n' "${LF_SHOW[@]}"; else echo "files read: none"; fi
+  # 2.7.0 (ADR-0102): each source with a per-person variable, expanded (in a subshell: a bad list
+  # is one line and never stops version)
+  if [ "${#LF_ABS[@]}" -gt 0 ]; then
+    ( load_list 2>/dev/null
+      hdr=0
+      for ((n = 1; n <= NL; n++)); do
+        for ((m = 1; m <= L_NSRC[n]; m++)); do
+          k="$n.$m"
+          [ -n "${S_VARS[$k]:-}${S_UNSET[$k]:-}" ] || continue
+          [ "$hdr" = 1 ] || { echo "sources with per-person variables (COMPONENT_REGISTRY_VAR_*):"; hdr=1; }
+          if [ -n "${S_UNSET[$k]:-}" ]; then echo "  layer ${L_ID[n]} source $m (${S_KIND[$k]}): not fetched (${S_UNSET[$k]} is not set)"
+          else echo "  layer ${L_ID[n]} source $m (${S_KIND[$k]}): ${S_SHOW[$k]} (expanded from ${S_VARS[$k]})"
+          fi
+        done
+      done
+      exit 0 ) || echo "sources: the layer list has problems; dcf-registry resolve says which"
+  fi
   s="$(setting COMPONENT_REGISTRY_WHOAMI)"
   if [ -n "$s" ]; then echo "who you are: ${s%%$'\t'*} (from ${s#*$'\t'})"; else echo "who you are: not set (COMPONENT_REGISTRY_WHOAMI)"; fi
   if [ -f "$STATE_DIR/view/whoami" ]; then echo "resolved view: for $(cat "$STATE_DIR/view/whoami") at $(cat "$STATE_DIR/view/resolved")"; else echo "resolved view: none yet"; fi
