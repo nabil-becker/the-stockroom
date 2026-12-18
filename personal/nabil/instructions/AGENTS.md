@@ -128,10 +128,14 @@ When the operator says they are closing the session:
 
 1. Review the session for friction: things that stalled, failed, needed a workaround, or that the
    operator had to correct.
-2. File each item as a sub-issue of `nabil-becker/the-stockroom#73`. Follow the `liz-chronicle`
-   skill (`skills/liz-chronicle` in the stockroom). That repo is public, so leave out secrets and
-   personal details. Never file anything from a company or client repository there: no client
-   names, systems or project facts. The repository's own rules win.
+2. File each item as a sub-issue of the artifact tracker it feeds, not of
+   `nabil-becker/the-stockroom#73`. For example, `nabil-becker/the-stockroom#104` is the tracker for
+   the AGENTS.md-style doc and `#105` for the default prompt. The description of #73 lists all the
+   trackers. An item that feeds no artifact yet (a tooling gap, a workflow candidate or a skill fix)
+   goes directly under #73. Follow the `liz-chronicle` skill (`skills/liz-chronicle` in the
+   stockroom). That repo is public, so leave out secrets and personal details. Never file anything
+   from a company or client repository there: no client names, systems or project facts. The
+   repository's own rules win.
 3. If you cannot file issues, give the operator the list instead.
 
 This is how these instructions improve.
