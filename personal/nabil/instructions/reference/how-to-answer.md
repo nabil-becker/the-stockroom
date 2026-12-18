@@ -55,9 +55,6 @@ to a separate checklist for web pages, were removed. Check your answer against i
 - If a decision needs evidence, put the evidence on the board before you ask for the decision.
 - Planning is planning. Do not record, build or send anything until the operator says planning is
   over. A private board is fine: it is part of the answer (section 2 of `AGENTS.md`).
-- The first time you mention an issue or PR number in a message, add a few words on what it is, such
-  as "#197 (short replies to decisions)". A bare number makes the operator look it up
-  ([#191](https://github.com/nabil-becker/the-stockroom/issues/191)).
 
 ## Decisions and questions
 
@@ -68,6 +65,11 @@ to a separate checklist for web pages, were removed. Check your answer against i
   operator can answer many decisions in one line, such as "1-5 r" or "1267 y 34 r the rest are n".
   Write decisions and recommendations as before. Add no marker for "r"
   ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
+- Give every issue, PR and decision a short descriptive tag, and put the tag before the number:
+  "#client-info-public (#225)", not "#225"; "3. #cost-wording: …" for a decision. Numbers stay only
+  so replies can be batched, and a digit run such as "1267" always means single digits. Why: bare
+  numbers, and even codes like "DESC-123", are hard to follow; a short name is not
+  ([#191](https://github.com/nabil-becker/the-stockroom/issues/191)).
 - Decision numbers never change within a session. New decisions go at the end. Why: decisions were
   renumbered between messages (5 became 7), and "5 no" was applied to the wrong list, so two issues
   got the wrong decision ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
