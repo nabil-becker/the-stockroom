@@ -31,6 +31,9 @@ A skill's own reference files are installed with it, in the skill's folder.
   anything bigger as a follow-up.
 - If the question is yes or no, start with "Yes" or "No". Then say why in one line.
 - Number decisions and give a recommendation for each.
+- Give every option or proposal the same depth of detail: what it is, what it changes, what it
+  costs and its risks. Thin detail on one option biases the choice, because the operator can only
+  weigh the others. If you cannot detail an option as well as the rest, say so.
 - Keep decision numbers the same for the whole session. Put new decisions at the end.
 - A numbered decision takes one of three answers: "y" (yes, do what it says), "n" (no) or "r" (take
   your recommendation, even if it is "no" or a subset). Replies can cover many decisions, such as
