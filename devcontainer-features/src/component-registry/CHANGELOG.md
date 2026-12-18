@@ -7,6 +7,37 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.7.0] - 2026-12-18
+
+- Per-person variables in a source (ADR 0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI, one path segment); no other variable is read; unset leaves the source not fetched while resolve goes on (a required one fails); version and explain show the expanded source.
+
+## [2.7.0] - 2026-12-18
+
+### Added
+
+- Per-person variables in a source (ADR-0102). In a source's `url`, `path` and `remote`,
+  `${COMPONENT_REGISTRY_VAR_<NAME>}` is replaced by that setting, read like
+  `COMPONENT_REGISTRY_WHOAMI` (the task variable, the root `.env`, `.devcontainer/.env`, the
+  environment; never a committed file). The value must be one path segment (letters, digits, `.`,
+  `_`, `-`; not `.` or `..`). So one committed entry points at each person's own layer.
+- A variable that is not set leaves its source `not fetched (COMPONENT_REGISTRY_VAR_X is not set)`
+  (state `not-fetched` in `layers.tsv`) and resolve goes on; a `required: true` layer or source
+  fails resolve as before.
+- `layers.tsv` gains two columns, `expanded` and `vars`; `explain` shows the expanded source and
+  where each value came from on the layer's line, and `dcf-registry version` lists every source
+  with a variable.
+
+### Changed
+
+- A `${` in `branch`, `tag` or `commit`, `${COMPONENT_REGISTRY_VAR_...}` in any other source key
+  than `url`, `path` and `remote`, a `${...}` naming a variable without the prefix, a malformed name
+  or an unclosed `${` in those three now refuse the layer list with `file:line` (exit 2). A value
+  that is not one path segment is refused, naming the variable and where it came from, never the
+  value.
+
+Action: none for an existing list without `${`. Bump the Feature pin to 2.7.0 before a committed
+list uses a variable: 2.6.0 and older pass the text literally and the fetch fails.
+
 ## [2.6.0] - 2026-12-04
 
 ### Added
