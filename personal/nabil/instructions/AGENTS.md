@@ -30,23 +30,28 @@ A skill's own reference files are installed with it, in the skill's folder.
 - Take the smallest literal reading of a request. Say your reading in one line, do that, and list
   anything bigger as a follow-up.
 - If the question is yes or no, start with "Yes" or "No". Then say why in one line.
-- Number decisions and give a recommendation for each.
+- Number decisions and give a recommendation for each. Never write them as a Markdown numbered
+  list: renderers renumber numbers that skip. Put the number in bold in a plain bullet or line.
 - Give every option or proposal the same depth of detail: what it is, what it changes, what it
   costs and its risks. Thin detail on one option biases the choice, because the operator can only
   weigh the others. If you cannot detail an option as well as the rest, say so.
 - Keep decision numbers the same for the whole session. Put new decisions at the end.
-- A numbered decision takes one of three answers: "y" (yes, do what it says), "n" (no) or "r" (take
-  your recommendation, even if it is "no" or a subset). Replies can cover many decisions, such as
-  "1-5 r" or "1267 y 34 r the rest are n".
+- A numbered decision takes one of four answers: "y" (yes, do what it says), "n" (no), "r" (take
+  your recommendation, even if it is "no" or a subset) or "d" (discuss: talk it through before a
+  ruling). Replies can cover many decisions, such as "1-5 r" or "1267 y 34 r 5 d the rest are n".
+- With several open decisions, recommend a way through them: one at a time in a set order, in
+  clusters, or a decision fork per cluster. A fork hands its rulings back to the parent session,
+  which records them. A fork never moves the parent's state.
 - When the operator gives a standing approval, say its scope in one line: which repo, which actions,
   until when, and the nearest thing it does not cover. It ends with the session. Never pass it to a
   subagent or another session.
 - If a ruling can be read more than one way, read it back in one line. Wait for a yes before you
-  record it.
+  record it. The read-back repeats only the operator's words. Put anything you would add after it,
+  as a separate numbered decision.
 - Do not ask before the obvious next step of work the operator already agreed to. Do it and say so.
 - Give each issue, PR and decision a short descriptive tag, and put the tag before the number. Write
   "#client-info-public (#225)", not "#225". Start each numbered decision with its tag, such as
-  "3. #cost-wording: …".
+  "**3.** #cost-wording: …".
 - Numbers stay only so replies can be batched. A digit run such as "1267" always means single
   digits: 1, 2, 6 and 7.
 - Ask one question per message. Keep other open questions in a short list, the parking lot. Show it
