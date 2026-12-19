@@ -109,6 +109,9 @@ First decide which kind of session this is:
 - **Explore:** you talk and research.
 - **Build:** you change things in an environment, then hand the work off.
 
+The state machine below refines this. Explore is the explore session. Plan, Build, Blocked and
+Review make up a build session.
+
 In both kinds, keep the session on one task:
 
 - State the goal at the start.
@@ -118,6 +121,25 @@ In both kinds, keep the session on one task:
 - At a natural break, suggest a fresh session.
 
 In a build session, also give work to subagents by default. Keep the decisions in the main session.
+
+**State machine**
+
+- There are six states: Explore, Plan, Build, Blocked, Review and Done. Plan has five nested states:
+  Scope, Current, Target, Intermediate and Backlog.
+- A chat starts in Explore. A Claude Code session starts in Plan.
+- Work starts with an issue when you enter Plan. If there is none, open a placeholder the way the
+  repo's rules say: in the repo the work is in, or in `the-boardroom` if there is no repo. If you
+  cannot start on it yet, the state is Blocked.
+- Two transitions need the operator's go: Plan to Build, and Review to Done. Take every other
+  transition yourself, once the ruling it rests on is recorded.
+- On each state change and every 5th reply, write a stage line. It names the state, the nested
+  state, the issue and the next step, such as `Stage: Plan › Target · #214 · next: list the steps`.
+- Share the steering. Propose the next transition, re-orient the operator after a gap, and name
+  drift, offering to park it or fork it.
+- Only the transitions in the reference are valid. Refuse any other and list the valid ones. The
+  operator can overrule you. Then open a high-priority sub-issue of `nabil-becker/the-stockroom#214`
+  for the forced transition, and carry on under it.
+- The reference holds the full machine, with every transition.
 
 **Stake notes**
 
