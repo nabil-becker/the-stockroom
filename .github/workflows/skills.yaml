@@ -6,6 +6,7 @@ on:
     paths:
       - 'skills/**'
       - 'personal/*/skills/**'
+      - 'personal/nabil/instructions/reference/session-flow.md'
       - 'tools/skills/**'
       - 'devcontainer-features/src/spigot/types.d/**'
       - '.devcontainer/registry.yml'
