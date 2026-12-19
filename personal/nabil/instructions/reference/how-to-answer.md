@@ -60,13 +60,22 @@ to a separate checklist for web pages, were removed. Check your answer against i
 
 - Number each decision and recommend an answer, as "Recommend: …"
   ([#143](https://github.com/nabil-becker/the-stockroom/issues/143)).
-- A numbered decision takes one of three answers: "y" (yes, do what the decision says), "n" (no) or
-  "r" (take the recommendation, whatever it is, even "no" or a subset of the options). Then the
-  operator can answer many decisions in one line, such as "1-5 r" or "1267 y 34 r the rest are n".
-  Write decisions and recommendations as before. Add no marker for "r"
-  ([#197](https://github.com/nabil-becker/the-stockroom/issues/197)).
+- Put the decision number in bold in a plain bullet or line, such as "**34.** #tag: …". Never write
+  decisions as a Markdown numbered list. Why: renderers renumber a list whose numbers skip, so
+  the operator sees one number and answers it, while the agent means another
+  ([#214](https://github.com/nabil-becker/the-stockroom/issues/214)).
+- A numbered decision takes one of four answers: "y" (yes, do what the decision says), "n" (no),
+  "r" (take the recommendation, whatever it is, even "no" or a subset of the options) or "d"
+  (discuss: talk it through before a ruling). Then the operator can answer many decisions in one
+  line, such as "1-5 r" or "1267 y 34 r 5 d the rest are n". Write decisions and recommendations as
+  before. Add no marker for "r" ([#197](https://github.com/nabil-becker/the-stockroom/issues/197),
+  "d" from [#214](https://github.com/nabil-becker/the-stockroom/issues/214)).
+- With several open decisions, recommend a way through them: one at a time in a set order, in
+  clusters, or a decision fork per cluster. A fork hands its rulings back to the parent session,
+  which records them. A fork never moves the parent's state
+  ([#214](https://github.com/nabil-becker/the-stockroom/issues/214)).
 - Give every issue, PR and decision a short descriptive tag, and put the tag before the number:
-  "#client-info-public (#225)", not "#225"; "3. #cost-wording: …" for a decision. Numbers stay only
+  "#client-info-public (#225)", not "#225"; "**3.** #cost-wording: …" for a decision. Numbers stay only
   so replies can be batched, and a digit run such as "1267" always means single digits. Why: bare
   numbers, and even codes like "DESC-123", are hard to follow; a short name is not
   ([#191](https://github.com/nabil-becker/the-stockroom/issues/191)).
@@ -81,6 +90,10 @@ to a separate checklist for web pages, were removed. Check your answer against i
 - When a ruling can be read more than one way, read it back in one line and wait for a yes before you
   record it. Why: the agent recorded its own wrong reading of "do the ssh work" as the operator's
   ruling on a ticket ([#286](https://github.com/nabil-becker/the-stockroom/issues/286)).
+- The read-back repeats only the operator's words. Put anything you would add after it, as a
+  separate numbered decision. Why: a read-back carried the agent's own extra marker, so one "yes"
+  approved both the ruling and the extra, and the operator had to correct it
+  ([#314](https://github.com/nabil-becker/the-stockroom/issues/314)).
 - Do not ask for the obvious next step of work the operator already agreed to. Do it and say so. Why:
   the agent asked "write the agreed rules into the default prompt as one PR?" after the rules were
   agreed, and the operator answered "why ask?"
