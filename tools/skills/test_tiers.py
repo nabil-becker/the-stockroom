@@ -139,6 +139,77 @@ class TiersTest(unittest.TestCase):
         self.skill("base", "primitive", runs="nightly")
         self.refused("metadata.runs is nightly")
 
+    def test_refuses_a_flow_with_a_dead_end(self):
+        for old, new, message in [
+            ("    Stuck --> Work: operator answers\n", "    Stuck --> Lost\n", "state Lost has no exit"),
+            ("    Stuck --> Work: operator answers\n", "    Stuck --> Stuck: operator answers\n",
+             "state Stuck has no path to the end"),
+            ("    Work --> [*]: tests pass\n", "", "the diagram has no end"),
+        ]:
+            with self.subTest(message):
+                self.assertIn(old, FLOW)
+                self.job(FLOW.replace(old, new, 1))
+                self.refused(message)
+
+    def test_checks_the_state_machines_outside_skills(self):
+        path = self.root / tiers.MACHINES[0]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(MACHINE)
+        self.assertEqual(self.run_tool()[0], 0)
+        path.write_text(MACHINE.replace("    Review --> Done\n", ""))
+        self.refused(f"{tiers.MACHINES[0]}: state Review has no exit")
+
+
+MACHINE = """## Flow
+
+```mermaid
+stateDiagram-v2
+    [*] --> Plan
+    state Plan {
+        [*] --> Scope
+        Scope --> Target
+        Target --> Scope: going back
+    }
+    Target --> Build
+    Build --> Review
+    Plan --> Blocked
+    Blocked --> Plan
+    Review --> Done
+    Done --> [*]
+```
+
+## After
+"""
+
+
+class DeadEndsTest(unittest.TestCase):
+    def check(self, diagram):
+        return tiers.dead_ends(diagram)
+
+    def test_reads_nested_states_flat(self):
+        edges = tiers.flat_edges(MACHINE.split("stateDiagram-v2\n")[1])
+        self.assertIn(("Scope", "Blocked"), edges)  # out of Plan leaves from each state inside it
+        self.assertIn(("Target", "Blocked"), edges)
+        self.assertIn(("Blocked", "Scope"), edges)  # into Plan enters at its start
+        self.assertNotIn("Plan", {state for edge in edges for state in edge})
+
+    def test_accepts_a_complete_machine(self):
+        self.assertEqual(self.check(MACHINE.split("stateDiagram-v2\n")[1].split("```")[0]), [])
+
+    def test_a_nested_end_takes_the_composite_exits(self):
+        self.assertEqual(self.check("[*] --> A\nstate A {\n[*] --> X\nX --> [*]\n}\nA --> B\nB --> [*]\n"), [])
+
+    def test_refuses_each_kind_of_dead_end(self):
+        for diagram, message in [
+            ("[*] --> A\nA --> [*]\nB --> A\n", "state B cannot be reached from the start"),
+            ("[*] --> A\nA --> [*]\nA --> B\n", "state B has no exit"),
+            ("[*] --> A\nA --> [*]\nA --> B\nB --> C\nC --> B\n", "state B has no path to the end"),
+            ("[*] --> A\nstate A {\nX --> Y\n}\nA --> [*]\n", "A has no start state"),
+            ("A --> [*]\n", "the diagram has no start"),
+        ]:
+            with self.subTest(message):
+                self.assertTrue(any(message in problem for problem in self.check(diagram)), message)
+
 
 if __name__ == "__main__":
     unittest.main()
