@@ -1,0 +1,22 @@
+{
+  "pinned_version": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": {
+      "workshop-secrets-mcp": {
+        "mcpVersion": "2.2.0",
+        "baoAddr": "https://bao.example.test",
+        "k8sRole": "other-role"
+      }
+    },
+    "remoteUser": "vscode"
+  },
+  "no_taskfile": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": {
+      "workshop-secrets-mcp": {
+        "installTaskfile": false
+      }
+    },
+    "remoteUser": "vscode"
+  }
+}

@@ -34,7 +34,8 @@
       "component-registry": {},
       "facilitator": {},
       "copilot": {},
-      "open-model-agent": {}
+      "open-model-agent": {},
+      "workshop-secrets-mcp": {}
     },
     "remoteUser": "vscode"
   }

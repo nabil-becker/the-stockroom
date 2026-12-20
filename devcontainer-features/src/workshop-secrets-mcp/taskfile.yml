@@ -1,0 +1,16 @@
+# Tasks contributed by the workshop-secrets-mcp Feature (namespace: workshop-secrets-mcp).
+version: '3'
+
+tasks:
+  version:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Show the MCP SDK version in the Feature venv (/opt/workshop-secrets-mcp) and the OpenBao address and Kubernetes role the server will use.'
+    cmds:
+      - /opt/workshop-secrets-mcp/bin/python -c "import importlib.metadata as m; print('mcp', m.version('mcp'))"
+      - cat /opt/workshop-secrets-mcp/options.env
+
+  check:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Try the OpenBao login the server would use (Kubernetes ServiceAccount first, then AppRole files) and print how it went: the path, the policies, the lease. Never prints a token. Needs the bao CLI and a reachable OpenBao.'
+    cmds:
+      - /opt/workshop-secrets-mcp/bin/python /opt/workshop-secrets-mcp/workshop_secrets_mcp.py --check
