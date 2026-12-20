@@ -83,6 +83,11 @@ jobs:
       matrix:
         feature: ${{ fromJSON(needs.changes.outputs.features) }}
         image: [debian:latest, ubuntu:latest, 'mcr.microsoft.com/devcontainers/base:debian']
+        # Upstream copilot-cli skips apt-get update on debian:latest since 2026-12-19
+        # (the image ships InRelease files but no package lists). Put back: #366.
+        exclude:
+          - feature: copilot
+            image: debian:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm install -g @devcontainers/cli
