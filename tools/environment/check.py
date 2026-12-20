@@ -47,6 +47,7 @@ VERSION_OPTIONS = {
     "ghcr.io/devcontainers/features/node": ("version", "nvmVersion", "npmVersion", "pnpmVersion"),
     "ghcr.io/devcontainers/features/powershell": ("version",),
     "ghcr.io/devcontainers-extra/features/yamllint": ("version",),
+    "ghcr.io/nabil-becker/devcontainer-features/argocd": ("version",),
     "ghcr.io/nabil-becker/devcontainer-features/claude-code": ("version",),
     "ghcr.io/nabil-becker/devcontainer-features/cloud-folder": ("rcloneVersion",),
     "ghcr.io/nabil-becker/devcontainer-features/component-registry": (),
@@ -59,6 +60,7 @@ VERSION_OPTIONS = {
     "ghcr.io/nabil-becker/devcontainer-features/openbao": ("version",),
     "ghcr.io/nabil-becker/devcontainer-features/sign-packet": (),
     "ghcr.io/nabil-becker/devcontainer-features/ssh-agent": (),
+    "ghcr.io/nabil-becker/devcontainer-features/velero": ("version",),
 }
 # Options whose default makes the image depend on the day it was built.
 REQUIRED = {"ghcr.io/devcontainers/features/common-utils": {"upgradePackages": False}}

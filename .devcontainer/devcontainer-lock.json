@@ -35,6 +35,11 @@
       "resolved": "ghcr.io/devcontainers/features/powershell@sha256:34cd20ddd57ab8cc11cba8af7cc21314fbb28855d4dca50168f9a9bae2de51a7",
       "integrity": "sha256:34cd20ddd57ab8cc11cba8af7cc21314fbb28855d4dca50168f9a9bae2de51a7"
     },
+    "ghcr.io/nabil-becker/devcontainer-features/argocd:1.2.0": {
+      "version": "1.2.0",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/argocd@sha256:9713609da09f57dc10228b12225dcb5a9a6c6c01a61b83d0fdb15f37b43ab903",
+      "integrity": "sha256:9713609da09f57dc10228b12225dcb5a9a6c6c01a61b83d0fdb15f37b43ab903"
+    },
     "ghcr.io/nabil-becker/devcontainer-features/claude-code:1.16.0": {
       "version": "1.16.0",
       "resolved": "ghcr.io/nabil-becker/devcontainer-features/claude-code@sha256:e2690127cff30a71b0366f3aeda3e6fb171324e000c908f8719240ba33e89108",
@@ -97,6 +102,11 @@
       "version": "1.6.0",
       "resolved": "ghcr.io/nabil-becker/devcontainer-features/ssh-agent@sha256:43d6ed93bbf8c7f39a43caafd3215294387e0c5759f6850b47da654d253b7af8",
       "integrity": "sha256:43d6ed93bbf8c7f39a43caafd3215294387e0c5759f6850b47da654d253b7af8"
+    },
+    "ghcr.io/nabil-becker/devcontainer-features/velero:1.0.6": {
+      "version": "1.0.6",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/velero@sha256:b6a526f82a57b63b3ba592b4a938595309f918fd206fff0c6857d74deaac8ae9",
+      "integrity": "sha256:b6a526f82a57b63b3ba592b4a938595309f918fd206fff0c6857d74deaac8ae9"
     }
   }
 }
