@@ -106,6 +106,10 @@ class SecretsError(ToolError):
     value into the model's context."""
 
 
+class SecretNotFound(SecretsError):
+    """OpenBao answered that nothing is stored at the path."""
+
+
 class OpenBao:
     """Minimal OpenBao client over the bao CLI, logged in with the
     Kubernetes ServiceAccount when there is one, else with AppRole."""
@@ -130,6 +134,9 @@ class OpenBao:
         except FileNotFoundError:
             raise SecretsError("The bao CLI is not installed (add the openbao Feature).") from None
         if proc.returncode != 0:
+            # bao exits 2 for every failure; only "not found" leaves stdout empty and says so on stderr.
+            if not proc.stdout.strip() and proc.stderr.startswith("No value found at "):
+                raise SecretNotFound(f"No secret at that path: bao {args[0]} {args[1] if len(args) > 1 else ''}")
             # Only the verb and the exit code: bao's own output is never repeated.
             raise SecretsError(f"OpenBao request failed: bao {args[0]} {args[1] if len(args) > 1 else ''} (exit {proc.returncode})")
         return json.loads(proc.stdout) if proc.stdout.strip() else None
@@ -370,11 +377,12 @@ def describe_secret(path: str) -> dict[str, Any]:
 
 @server.tool()
 def secret_exists(path: str, field: str | None = None) -> bool:
-    """Whether a secret (and optionally one of its fields) exists. Field checks only work for injectable secrets."""
+    """Whether a secret (and optionally one of its fields) exists. Field checks only work for injectable secrets.
+    A failed login or an unreachable OpenBao is an error, not False."""
     p = _normalize(path)
     try:
         bao.kv_metadata(p)
-    except SecretsError:
+    except SecretNotFound:
         return False
     if field is None:
         return True
