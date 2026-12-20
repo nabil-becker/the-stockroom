@@ -1,0 +1,37 @@
+{
+  "id": "workshop-secrets-mcp",
+  "version": "1.0.0",
+  "name": "Secrets MCP server (use OpenBao secrets without seeing them)",
+  "description": "An MCP server that lets an agent use OpenBao secrets without seeing them. Installs the server and its own Python venv (pinned MCP SDK) in /opt/workshop-secrets-mcp. Tools: list_secrets, describe_secret, secret_exists, check_access and run_with_secret, which injects values from secret/agent/ into a command's environment or temp files and masks them in the output; no tool ever returns a value. Logs in to OpenBao with the pod's Kubernetes ServiceAccount when there is one (role k8sRole), else with AppRole files. Needs the bao CLI (the openbao Feature). Keeps no volume: an audit log and the optional AppRole files go in /var/lib/devcontainer-features/workshop-secrets-mcp. Plus the Feature Taskfile.",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/workshop-secrets-mcp",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
+  "options": {
+    "baoAddr": {
+      "type": "string",
+      "default": "https://openbao.lab.thelizardslut.fans",
+      "description": "The OpenBao address the server talks to. Override per container with BAO_ADDR in containerEnv or the MCP config's env, no rebuild."
+    },
+    "k8sRole": {
+      "type": "string",
+      "default": "coder-workspace",
+      "description": "The OpenBao Kubernetes auth role used for the ServiceAccount login. Override per container with WORKSHOP_MCP_K8S_ROLE."
+    },
+    "mcpVersion": {
+      "type": "string",
+      "default": "2.3.0",
+      "description": "The exact version of the MCP Python SDK installed into the venv (pip mcp==<version>). The server is written against the 2.x API (MCPServer): change it deliberately and run the unit tests."
+    },
+    "installTaskfile": {
+      "type": "boolean",
+      "default": true,
+      "description": "Also install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under the <id>: namespace of a root Taskfile that includes /usr/local/share/go-task/features.yml (see the go-task Feature)."
+    }
+  },
+  "containerEnv": {
+    "WORKSHOP_MCP_DIR": "/var/lib/devcontainer-features/workshop-secrets-mcp"
+  },
+  "installsAfter": [
+    "ghcr.io/nabil-becker/devcontainer-features/go-task",
+    "ghcr.io/devcontainers/features/common-utils"
+  ]
+}

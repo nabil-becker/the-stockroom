@@ -1,0 +1,28 @@
+# Commands run_with_secret refuses, for every secret (see NOTES.md).
+#
+# gitignore-style: one pattern per line, '#' comments. A plain pattern
+# EXCLUDES matching commands; '!pattern' re-includes them; the last match
+# wins; no match means allowed. Globs: * ? [...]. A pattern containing '/'
+# matches the full path, otherwise the command's base name - checked against
+# both the name the agent passed and the real binary behind it (so /bin/sh,
+# a symlink to dash, is caught by 'dash' or 'sh').
+#
+# A secret's own "commands" custom metadata (same syntax; commas may separate
+# patterns) is read after this file, so it can override it, e.g. to allow
+# only git and gh for one secret:
+#   bao kv metadata put -mount=secret -custom-metadata='commands=*,!git,!gh' agent/github
+#
+# Empty = every command allowed (the operator's default, 2026-10-09).
+# Excluding is best-effort, not a sandbox: a command can still run others
+# (env sh -c ..., python -c ...). Keeping the credentials under
+# secret/agent/ narrow is the real protection.
+#
+# To use your own file, set WORKSHOP_MCP_COMMAND_RULES to its path.
+#
+# Examples (uncomment to use):
+# sh
+# bash
+# dash
+# zsh
+# env
+# python*
