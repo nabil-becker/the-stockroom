@@ -56,6 +56,10 @@ d = m.describe_secret("agent/github")
 check("agent secret shows field names", d["injectable"] is True and d["fields"] == ["token"] and d["command_rules"] == "none (all commands allowed)")
 check("locked secret shows its command rules", m.describe_secret("agent/locked")["command_rules"] == ["*", "!printenv"])
 check("secret_exists true/false", m.secret_exists("agent/github", "token") and not m.secret_exists("agent/nope"))
+real_addr = m.bao.addr
+m.bao.addr = "http://127.0.0.1:1"
+check("secret_exists: an unreachable OpenBao is an error, not False", refused(m.secret_exists, "agent/github") is not None)
+m.bao.addr = real_addr
 check("check_access", m.check_access("agent/github")["injectable"] and not m.check_access("cluster/x")["injectable"])
 
 r = m.run_with_secret(
