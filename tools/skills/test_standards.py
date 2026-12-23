@@ -1,15 +1,18 @@
-"""The seven liz-std-* skills carry the same definition of stack, target state and change marking.
-Each skill is delivered on its own, so each holds a copy; this keeps the copies the same."""
+"""The seven document standards (liz-std-*) carry the same definition of stack, target state and change
+marking. Each skill is delivered on its own, so each holds a copy; this keeps the copies the same."""
 import re
 import unittest
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[2] / "skills"
+# These liz-std-* skills hold a policy, the metamodel and the principles, not a standard for a document.
+# A new liz-std-* skill fails the count until it gets a copy or is named here.
+NOT_DOCUMENT_STANDARDS = {"liz-std-change-flow", "liz-std-metamodel", "liz-std-principles"}
 
 
 class StandardsTest(unittest.TestCase):
     def test_the_shared_definition_is_identical(self):
-        paths = sorted(SKILLS.glob("liz-std-*/SKILL.md"))
+        paths = sorted(p for p in SKILLS.glob("liz-std-*/SKILL.md") if p.parent.name not in NOT_DOCUMENT_STANDARDS)
         self.assertEqual(len(paths), 7)
         copies = {}
         for path in paths:
