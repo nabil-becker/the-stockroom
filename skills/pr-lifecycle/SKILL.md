@@ -3,7 +3,7 @@ name: pr-lifecycle
 description: "Checklist for the GitHub task/PR lifecycle: worktree and branch, small PR with a conventional title, local validation, opening the PR, watching CI, the agent merge and ready-for-review policy, and cleanup afterwards. Use when starting, opening, fixing, merging or finishing a change in a GitHub repository. Repo-specific steps for nabil-becker/the-stockroom are in references/the-stockroom.md."
 metadata:
   version: "1.1.0"
-  tier: experience
+  tier: state-machine
   runs: job
 ---
 

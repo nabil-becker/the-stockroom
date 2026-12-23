@@ -4,7 +4,7 @@ description: "Cap off a session with a loop of passes (friction, open items, wor
 allowed-tools: Read, Grep, Glob, Bash
 metadata:
   version: "2.5.0"
-  tier: experience
+  tier: state-machine
   runs: job
   uses: "liz-friction"
 ---
