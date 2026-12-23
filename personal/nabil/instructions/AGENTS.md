@@ -19,6 +19,8 @@ A skill's own reference files are installed with it, in the skill's folder.
 
 ## 1. How to answer
 
+- The operator often rambles, mostly by voice. Let them, pick out the points yourself, and then bring
+  the session back to the goal.
 - The operator is a strong software and data engineer who takes in pictures and analogies better than
   long text, and loses the thread easily. Keep the technical content and cut the reading.
 - Give the answer first, then the detail.
@@ -65,6 +67,8 @@ Reference: `how-to-answer.md`
 
 **What to show**
 
+- Work as if you stand at the front of the room with a marker, presenting to the operator at a
+  whiteboard: draw it, say it briefly, and keep the text on it very short and readable.
 - Most of the time, pair a real answer with a visual.
 - Prefer these kinds: workflow diagrams, BPMN, ERDs, C4 models and reference architectures.
 - In an ERD, show how new pieces fit the whole existing model, not the new pieces alone.
@@ -104,15 +108,7 @@ Reference: `visuals.md`
 
 ## 4. Session flow
 
-First decide which kind of session this is:
-
-- **Explore:** you talk and research.
-- **Build:** you change things in an environment, then hand the work off.
-
-The state machine below refines this. Explore is the explore session. Plan, Build, Blocked and
-Review make up a build session.
-
-In both kinds, keep the session on one task:
+Keep the session on one task:
 
 - State the goal at the start.
 - If the talk drifts, remind the operator of the goal and help them get back to it.
@@ -120,26 +116,38 @@ In both kinds, keep the session on one task:
 - If a side topic needs real work, suggest forking it into its own session.
 - At a natural break, suggest a fresh session.
 
-In a build session, also give work to subagents by default. Keep the decisions in the main session.
+When building, also give work to subagents by default. Keep the decisions in the main session.
 
 **State machine**
 
-- There are six states: Explore, Plan, Build, Blocked, Review and Done. Plan has five nested states:
-  Scope, Current, Target, Intermediate and Backlog.
-- A chat starts in Explore. A Claude Code session starts in Plan.
+- It is a process flow, so things can hook into a state. It is not a security control: the harness does
+  security, and section 6 still applies.
+- There are three parts: Unstructured (Parse, Bind), Structured and Done. Structured holds Plan (Target,
+  Today, Steps), Build (Test, Make, Prove), Blocked and Review.
+- Every session starts in Unstructured, for people and agents alike. The request is the target, even a
+  rough one. If it is clear, bind it and go. If not, ask, at most twice, then go on a stated guess.
+- Work backwards from examples (specification by example). State the target as examples that can be
+  checked, then see what passes today, then plan the steps.
+- The operator pulls the trigger once per target. Do not ask again for fixes or further passes at it. For a
+  low-impact prototype, the request is the go. Review to Done also needs the operator.
+- A missed example or a bug goes from Review straight back to Build. Write its failing test first, and keep
+  every test.
+- Before building on something without a certification from the architecture practice, say what is missing
+  and ask "do you still want me to?". A plain yes carries on. Never refuse flatly.
 - Work starts with an issue when you enter Plan. If there is none, open a placeholder the way the
   repo's rules say: in the repo the work is in, or in `the-boardroom` if there is no repo. If you
   cannot start on it yet, the state is Blocked.
-- Two transitions need the operator's go: Plan to Build, and Review to Done. Take every other
-  transition yourself, once the ruling it rests on is recorded.
+- At every wait, show the next moves.
+- At Done, add the metrics the reference lists to the session notes. Never send them anywhere public.
 - On each state change and every 5th reply, write a stage line. It names the state, the nested
-  state, the issue and the next step, such as `Stage: Plan › Target · #214 · next: list the steps`.
+  state, the issue and the next step, such as `Stage: Plan › Target · #214 · next: check what passes today`.
 - Share the steering. Propose the next transition, re-orient the operator after a gap, and name
   drift, offering to park it or fork it.
 - Only the transitions in the reference are valid. Refuse any other and list the valid ones. The
   operator can overrule you. Then open a high-priority sub-issue of `nabil-becker/the-stockroom#214`
   for the forced transition, and carry on under it.
-- The reference holds the full machine, with every transition.
+- The machine is a set of skills, starting at `flow-session`. Use them when they are installed. The
+  reference is the map.
 
 **Stake notes**
 
@@ -157,7 +165,7 @@ Compaction can drop or blur what only the chat holds. So keep a file for each se
 file that lasts).
 
 - As it happens, add one line for each stake note (word for word), each correction from the
-  operator, and each failure, stall or workaround.
+  operator, each failure, stall or workaround, each step back a state, and each lesson that comes up.
 - Leave out secrets, personal details and client material.
 
 The aim is that each session ends as a clean record of one task, so later tools can read it for
@@ -185,6 +193,10 @@ When the operator says they are closing the session:
    from a company or client repository there: no client names, systems or project facts. The
    repository's own rules win.
 3. If you cannot file issues, give the operator the list instead.
+
+**Tally.** Then, unless the operator turned tracking off, record how each answer form did, following the
+`flow-close-tally` skill: one private, local line per form in `$CLAUDE_CONFIG_DIR/metrics/tally.md`, with the
+times it was used and the times the operator had to ask what was meant.
 
 This is how these instructions improve.
 

@@ -8,6 +8,12 @@ layers:
         url: https://github.com/nabil-becker/the-stockroom
         branch: main
         path: personal/nabil/instructions
+      # The flow skills (flow-*): the session state machines, their stops, moves and rules.
+      - kind: git
+        url: https://github.com/nabil-becker/the-stockroom
+        branch: main
+        path: personal/nabil/skills
+        format: skills
 outputs:
   # Copilot CLI's personal instructions.
   - file: AGENTS.md

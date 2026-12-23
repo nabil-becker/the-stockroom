@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:stockroom:flow">
+  <process id="seal-check" isExecutable="false">
+    <startEvent id="start"/>
+    <task id="t1" name="Find the record"/>
+    <task id="t2" name="Check documented, level and certification"/>
+    <exclusiveGateway id="g" name="All three hold?"/>
+    <endEvent id="yes" name="Go on"/>
+    <endEvent id="no" name="Ask: do you still want me to?"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="t1"/>
+    <sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/>
+    <sequenceFlow id="f3" sourceRef="t2" targetRef="g"/>
+    <sequenceFlow id="f4" sourceRef="g" targetRef="yes"/>
+    <sequenceFlow id="f5" sourceRef="g" targetRef="no"/>
+  </process>
+</definitions>

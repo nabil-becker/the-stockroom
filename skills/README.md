@@ -108,6 +108,9 @@ program takes. It cuts across every tier and is not a tier.
 
 | Skill | Uses |
 |---|---|
+| [`flow-blocked-ask`](../personal/nabil/skills/flow-blocked-ask/SKILL.md) | `flow-structured` |
+| [`flow-plan-go`](../personal/nabil/skills/flow-plan-go/SKILL.md) | `flow-plan` |
+| [`flow-review-next`](../personal/nabil/skills/flow-review-next/SKILL.md) | `flow-structured` |
 | [`liz-analysis-package`](liz-analysis-package/SKILL.md) | - |
 | [`liz-support`](liz-support/SKILL.md) | `liz-friction` |
 | [`liz-view-c4`](liz-view-c4/SKILL.md) | `liz-std-c4`, `archify-artifact` |
@@ -123,6 +126,11 @@ program takes. It cuts across every tier and is not a tier.
 
 | Skill | Uses |
 |---|---|
+| [`flow-build`](../personal/nabil/skills/flow-build/SKILL.md) | `pr-lifecycle`, `flow-regression-test` |
+| [`flow-plan`](../personal/nabil/skills/flow-plan/SKILL.md) | `flow-example-to-check`, `flow-seal-check` |
+| [`flow-session`](../personal/nabil/skills/flow-session/SKILL.md) | `flow-unstructured`, `flow-structured`, `flow-close-tally` |
+| [`flow-structured`](../personal/nabil/skills/flow-structured/SKILL.md) | `flow-plan`, `flow-build`, `flow-seal-check` |
+| [`flow-unstructured`](../personal/nabil/skills/flow-unstructured/SKILL.md) | - |
 | [`liz-chronicle`](liz-chronicle/SKILL.md) | `liz-friction` |
 | [`liz-ledger-review`](liz-ledger-review/SKILL.md) | - |
 | [`pr-lifecycle`](pr-lifecycle/SKILL.md) | - |
@@ -131,12 +139,19 @@ program takes. It cuts across every tier and is not a tier.
 
 | Skill | Uses |
 |---|---|
+| [`flow-close-tally`](../personal/nabil/skills/flow-close-tally/SKILL.md) | `flow-tally-record` |
+| [`flow-example-to-check`](../personal/nabil/skills/flow-example-to-check/SKILL.md) | `flow-regression-test` |
+| [`flow-seal-check`](../personal/nabil/skills/flow-seal-check/SKILL.md) | `flow-seal-record`, `flow-low-impact` |
 
 ### Primitive
 
 | Skill | Uses |
 |---|---|
 | [`archify-artifact`](archify-artifact/SKILL.md) | - |
+| [`flow-low-impact`](../personal/nabil/skills/flow-low-impact/SKILL.md) | - |
+| [`flow-regression-test`](../personal/nabil/skills/flow-regression-test/SKILL.md) | - |
+| [`flow-seal-record`](../personal/nabil/skills/flow-seal-record/SKILL.md) | - |
+| [`flow-tally-record`](../personal/nabil/skills/flow-tally-record/SKILL.md) | - |
 | [`liz-doc-control`](liz-doc-control/SKILL.md) | - |
 | [`liz-friction`](liz-friction/SKILL.md) | - |
 | [`liz-publish`](liz-publish/SKILL.md) | - |
