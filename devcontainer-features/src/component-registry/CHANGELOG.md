@@ -7,6 +7,10 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.8.0] - 2026-12-23
+
+- dcf-registry outdated and dcf-registry update (task component-registry:outdated, :update): outdated lists, for each git source, the pin, the version read, the newest tag in the same major and overall and a status, like devcontainer outdated; update moves tag and commit pins in the layer list to a newer version in place (--major, --dry-run, --refresh, a layer filter). registry-source-git gains a latest verb. refresh never moved a pinned tag or commit; these show and move them. No action needed.
+
 ## [2.7.0] - 2026-12-18
 
 - Per-person variables in a source (ADR 0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI, one path segment); no other variable is read; unset leaves the source not fetched while resolve goes on (a required one fails); version and explain show the expanded source.

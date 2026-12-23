@@ -1241,6 +1241,10 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 ## Changes
 
+### [2.8.0] - 2026-12-23
+
+- dcf-registry outdated and dcf-registry update (task component-registry:outdated, :update): outdated lists, for each git source, the pin, the version read, the newest tag in the same major and overall and a status, like devcontainer outdated; update moves tag and commit pins in the layer list to a newer version in place (--major, --dry-run, --refresh, a layer filter). registry-source-git gains a latest verb. refresh never moved a pinned tag or commit; these show and move them. No action needed.
+
 ### [2.7.0] - 2026-12-18
 
 - Per-person variables in a source (ADR 0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI, one path segment); no other variable is read; unset leaves the source not fetched while resolve goes on (a required one fails); version and explain show the expanded source.
@@ -1271,27 +1275,6 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 Action: none for an existing list without `${`. Bump the Feature pin to 2.7.0 before a committed
 list uses a variable: 2.6.0 and older pass the text literally and the fetch fails.
-
-### [2.6.0] - 2026-12-04
-
-#### Added
-
-- Text file outputs (ADR-0100). A top-level `outputs:` in the layer list (any of its files; a
-  drop-in may hold only outputs) names a `file` in each layer copy and a target `to`, such as
-  `AGENTS.md` to `$COPILOT_HOME/copilot-instructions.md`. `resolve` merges the file from every
-  applying layer, lowest first, under `## Layer <id>` like stacked text (`heading: false` drops
-  it; `layers: [..]` filters; namespaced layers only when named). A file that is not text (a
-  symlink, a NUL byte, invalid UTF-8, over 256 KiB) is skipped and said.
-- `to` starts with `~/` or `$HOME`, `$COPILOT_HOME`, `$CLAUDE_CONFIG_DIR`, `$XDG_<X>_HOME` or
-  `$COMPONENT_REGISTRY_OUTPUT_<X>`; no `..`, no hidden folder. A bad or unset target skips that
-  output, said, never fatal.
-- The registry writes a target only when it is absent or it wrote it and nobody changed it since
-  (`outputs.tsv` in the state folder); a person's own or edited file is left. An unchanged file
-  no layer gives any more is removed. Only a resolve for your own path writes.
-- `dcf-registry explain outputs` shows each output, its target, state and contributing layers.
-
-Action: none. To use outputs, put them in a `registry.d` drop-in while any container still runs
-2.4.0 or older (they refuse the key in `registry.yml`).
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/component-registry/CHANGELOG.md).
 
