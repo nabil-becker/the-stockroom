@@ -30,6 +30,14 @@
 #                                               one path to every CLI adapter on PATH; --session the
 #                                               agent whose session that is (an adapter's list);
 #                                               else every recorded hand-over, each path resolved once
+#   dcf-registry outdated [<layer-id>...]       (2.8.0) like `devcontainer outdated`: for each git source,
+#                                               the pin, the version read, the newest in the same major
+#                                               (WANTED), the newest overall (LATEST) and a status;
+#                                               read-only; a branch row says when the copy is behind
+#   dcf-registry update [<layer-id>...] [--major] [--dry-run] [--refresh]
+#                                               (2.8.0) move each tag or commit pin to WANTED (--major:
+#                                               to LATEST) by editing the layer list in place;
+#                                               --refresh then runs refresh
 #   dcf-registry render <vendor> <folder> [--as <path>]
 #                                               (1.11.0, ADR-0077) render that vendor's winning
 #                                               templates from the view into a new folder: what a
@@ -2744,6 +2752,158 @@ cmd_refresh() {
   return "$fail"
 }
 
+# ---------------------------------------------------------------- outdated ----
+# 2.8.0: outdated and update. Like `devcontainer outdated`: which pins of the layer list have
+# something newer. Only git sources have a pin to move; a branch is never edited (refresh already
+# follows it), its row says when the copy is behind the remote.
+
+# outdated_scan [layer-id...]: fills OD, one TSV row per git source (key, layer, source number,
+# pin type, pin, current, wanted, latest, status): status is current, update (wanted differs),
+# major (only a newer major exists), behind (a branch moved: refresh takes it), unversioned (a tag
+# that is not a version), unset (a ${VAR} is not set) or error (a note follows in column 10).
+outdated_scan() {
+  local n m k t ref cur w l st note out rc ids="$*" a
+  OD=()
+  for ((n = 1; n <= NL; n++)); do
+    if [ -n "$ids" ] && [[ " $ids " != *" ${L_ID[n]} "* ]]; then continue; fi
+    for ((m = 1; m <= L_NSRC[n]; m++)); do
+      k="$n.$m"
+      [ "${S_KIND[$k]}" = git ] || continue
+      t='' ref='' cur='' w='' l='' st='' note=''
+      for a in branch tag commit; do
+        ref="$(sed -n "s/^$a=//p" <<< "${S_ARGS[$k]}")"
+        [ -z "$ref" ] || { t="$a"; break; }
+      done
+      if [ -n "${S_UNSET[$k]:-}" ]; then
+        OD+=("$k"$'\t'"${L_ID[n]}"$'\t'"$m"$'\t'"$t"$'\t'"$ref"$'\t-\t-\t-\tunset\t'"${S_UNSET[$k]} is not set"); continue
+      fi
+      source_args "$k"
+      out="$(registry-source-git latest "${L_ID[n]}" "${SARGS[@]}" 2>"$TMP/err")"; rc=$?
+      if [ "$rc" -ne 0 ]; then
+        OD+=("$k"$'\t'"${L_ID[n]}"$'\t'"$m"$'\t'"$t"$'\t'"$ref"$'\t-\t-\t-\terror\t'"$(grep -m 1 . "$TMP/err")"); continue
+      fi
+      out="$(tail -n 1 <<< "$out")" w="${out%%$'\t'*}" l="${out#*$'\t'}"
+      case "$t" in
+        tag)
+          cur="$ref"
+          if [ "$w" = - ]; then st=unversioned
+          elif [ "$w" != "$ref" ]; then st=update
+          elif [ "$l" != "$ref" ]; then st=major
+          else st=current; fi ;;
+        commit)
+          cur="${ref:0:7}"
+          if [[ "$w" == "$ref"* ]]; then st=current; else st=update; fi
+          w="${w:0:7}" l="${l:0:7}" ;;
+        branch)
+          cur="$(meta_get "$STATE_DIR/copies/${L_ID[n]}/$m.meta" version)"
+          if [ "$cur" = "$w" ]; then st=current; else st=behind; fi
+          [ -n "$cur" ] && cur="${cur:0:7}" || cur=none
+          w="${w:0:7}" l="${l:0:7}" ;;
+      esac
+      OD+=("$k"$'\t'"${L_ID[n]}"$'\t'"$m"$'\t'"$t"$'\t'"$ref"$'\t'"$cur"$'\t'"$w"$'\t'"$l"$'\t'"$st"$'\t')
+    done
+  done
+}
+
+cmd_outdated() {
+  local row k lay m t ref cur w l st note tbl nb=0 stale=0
+  local -a layers=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h | --help) echo "usage: dcf-registry outdated [<layer-id>...]"; return 0 ;;
+      -*) die 2 "outdated: unknown argument '$1' (outdated [<layer-id>...])" ;;
+      *) layers+=("$1"); shift ;;
+    esac
+  done
+  resolve_settings
+  load_list
+  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+  outdated_scan "${layers[@]+"${layers[@]}"}"
+  if [ "${#OD[@]}" -eq 0 ]; then say "no git source in the layer list: nothing has a pin to check"; return 0; fi
+  tbl="LAYER"$'\t'"SRC"$'\t'"PIN"$'\t'"CURRENT"$'\t'"WANTED"$'\t'"LATEST"$'\t'"STATUS"$'\n'
+  for row in "${OD[@]}"; do
+    IFS=$'\t' read -r k lay m t ref cur w l st note <<< "$row"
+    tbl+="$lay"$'\t'"$m"$'\t'"$t"$'\t'"$cur"$'\t'"$w"$'\t'"$l"$'\t'"$st${note:+ ($note)}"$'\n'
+    case "$st" in update | major) nb=$((nb + 1)) ;; behind) stale=$((stale + 1)) ;; esac
+  done
+  if command -v column >/dev/null 2>&1; then printf '%s' "$tbl" | column -t -s $'\t'; else printf '%s' "$tbl"; fi
+  [ "$nb" -eq 0 ] || say "$nb pin(s) can move: dcf-registry update [<layer-id>...] [--major] [--dry-run] edits the list"
+  [ "$stale" -eq 0 ] || say "$stale branch copy(ies) are behind: dcf-registry refresh takes them"
+  return 0
+}
+
+# The editor: in the lines of one source (from its first line to the next line indented no deeper
+# than its dash), the first `<key>: <old>` (bare or quoted, block or { } map) gets <new>.
+read -r -d '' EDIT_PIN <<'AWK'
+function rep(l,   p, pre, rest, q, lead, qt, o) {
+  p = index(l, key ":")
+  if (!p) return l
+  pre = substr(l, 1, p - 1)
+  if (pre !~ /(^|[ {,-])$/) return l
+  rest = substr(l, p + length(key) + 1)
+  q = rest; sub(/^ */, "", q); lead = substr(rest, 1, length(rest) - length(q))
+  qt = substr(q, 1, 1)
+  if (qt == "\"" || qt == "'") q = substr(q, 2); else qt = ""
+  if (substr(q, 1, length(old)) != old) return l
+  if (substr(q, length(old) + 1, 1) !~ /^([ ,}#"']|)$/) return l
+  changed = 1
+  return pre key ":" lead qt new substr(q, length(old) + 1)
+}
+{
+  if (NR == s) { match($0, /^ */); di = RLENGTH; act = 1 }
+  else if (NR > s && act && $0 !~ /^[ \t]*(#|$)/) { match($0, /^ */); if (RLENGTH <= di) act = 0 }
+  if (act && !changed) print rep($0); else print
+}
+END { exit(changed ? 0 : 3) }
+AWK
+
+cmd_update() {
+  local major=0 dry=0 refresh=0 row k lay m t ref cur w l st note n f file newv tmpf moved=0 skipped=0 i
+  local -a layers=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --major) major=1; shift ;;
+      --dry-run | -n) dry=1; shift ;;
+      --refresh) refresh=1; shift ;;
+      -h | --help) echo "usage: dcf-registry update [<layer-id>...] [--major] [--dry-run] [--refresh]"; return 0 ;;
+      -*) die 2 "update: unknown argument '$1' (update [<layer-id>...] [--major] [--dry-run] [--refresh])" ;;
+      *) layers+=("$1"); shift ;;
+    esac
+  done
+  resolve_settings
+  load_list
+  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+  outdated_scan "${layers[@]+"${layers[@]}"}"
+  for row in "${OD[@]+"${OD[@]}"}"; do
+    IFS=$'\t' read -r k lay m t ref cur w l st note <<< "$row"
+    case "$st" in
+      update) newv="$w"; [ "$major" = 0 ] || newv="$l" ;;
+      major) [ "$major" = 1 ] || { say "layer $lay source $m: $ref has a newer major ($l); --major moves to it"; skipped=$((skipped + 1)); continue; }; newv="$l" ;;
+      error) warn "layer $lay source $m: not checked: $note"; continue ;;
+      *) continue ;;
+    esac
+    # a commit pin keeps the length it had; the full id comes from the remote
+    if [ "$t" = commit ]; then
+      source_args "$k"; newv="$(registry-source-git latest "$lay" "${SARGS[@]}" 2>/dev/null | tail -n 1 | cut -f1)"
+      [ -n "$newv" ] || continue
+      newv="${newv:0:${#ref}}"
+    fi
+    n="${k%%.*}" file=''
+    for ((i = 0; i < ${#LF_SHOW[@]}; i++)); do [ "${LF_SHOW[i]}" = "${L_FILE[n]}" ] && file="${LF_ABS[i]}"; done
+    if [ "$dry" = 1 ]; then say "would move layer $lay source $m: $t $ref -> $newv (${L_FILE[n]}:${S_LINE[$k]})"; moved=$((moved + 1)); continue; fi
+    tmpf="$TMP/edit.$k"
+    if awk -v s="${S_LINE[$k]}" -v key="$t" -v old="$ref" -v new="$newv" "$EDIT_PIN" "$file" > "$tmpf"; then
+      cat "$tmpf" > "$file"   # in place: keeps the file's mode and owner
+      say "moved layer $lay source $m: $t $ref -> $newv (${L_FILE[n]}:${S_LINE[$k]})"; moved=$((moved + 1))
+    else
+      warn "layer $lay source $m: could not find '$t: $ref' to edit at ${L_FILE[n]}:${S_LINE[$k]}; change it by hand"
+    fi
+  done
+  if [ "$moved" -eq 0 ]; then say "nothing to update$([ "$skipped" -eq 0 ] || echo "; $skipped pin(s) wait for --major")"; return 0; fi
+  if [ "$dry" = 1 ]; then say "dry run: nothing was written"; return 0; fi
+  if [ "$refresh" = 1 ]; then cmd_refresh; else say "run dcf-registry refresh (or /registry-refresh) to fetch the new versions"; fi
+}
+
 # remember (removed in 2.0.0): the registry does not write layers.
 cmd_remember() {
   warn "remember is removed in 2.0.0: edit your layer (the registry does not write layers)"
@@ -2759,8 +2919,10 @@ case "${1:-}" in
   forget) shift; cmd_forget "$@" ;;
   handovers) shift; cmd_handovers "$@" ;;
   refresh) shift; cmd_refresh "$@" ;;
+  outdated) shift; cmd_outdated "$@" ;;
+  update) shift; cmd_update "$@" ;;
   remember) shift; cmd_remember "$@" ;;
   render) shift; cmd_render "$@" ;;
   -h | --help | help | '') usage ;;
-  *) die 2 "unknown verb '$1' (resolve, explain, version, layer-list, handover, forget, handovers, refresh, remember, render)" ;;
+  *) die 2 "unknown verb '$1' (resolve, explain, version, layer-list, handover, forget, handovers, refresh, outdated, update, remember, render)" ;;
 esac

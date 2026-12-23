@@ -40,3 +40,15 @@ tasks:
     desc: 'Resolve now and hand the resolved skills over again (agent-adapter-<cli> skills): every recorded hand-over, each agent for its own path (each path resolved once); -- --session <id> the agent whose session that is, alone; -- --as <path> that path to every CLI adapter on PATH; with no record, the path the latest view was resolved for. Claude Code picks them up in running sessions, a CLI that cannot take them is named. What /registry-refresh runs (with the session id).'
     cmds:
       - '{{if .COMPONENT_REGISTRY_FILE}}COMPONENT_REGISTRY_FILE_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_FILE}} {{end}}{{if .COMPONENT_REGISTRY_DIRS}}COMPONENT_REGISTRY_DIRS_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_DIRS}} {{end}}{{if .COMPONENT_REGISTRY_WHOAMI}}COMPONENT_REGISTRY_WHOAMI_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_WHOAMI}} {{end}}dcf-registry refresh {{.CLI_ARGS}}'
+
+  outdated:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Read-only, like devcontainer outdated (2.8.0): for each git source of the layer list, the pin (tag, commit or branch), what was read, the newest version in the same major (WANTED), the newest overall (LATEST) and a status (current, update, major, behind, unversioned, error). -- <layer-id>... checks only those layers. A branch row says when its copy is behind and refresh would take it.'
+    cmds:
+      - '{{if .COMPONENT_REGISTRY_FILE}}COMPONENT_REGISTRY_FILE_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_FILE}} {{end}}{{if .COMPONENT_REGISTRY_DIRS}}COMPONENT_REGISTRY_DIRS_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_DIRS}} {{end}}dcf-registry outdated {{.CLI_ARGS}}'
+
+  update:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Move the tag and commit pins of the layer list to a newer version (2.8.0) by editing the list file in place: to WANTED (the newest in the same major); -- --major to LATEST; -- --dry-run says what would change; -- --refresh then runs refresh; -- <layer-id>... limits it to those layers. Review the diff and commit it; a branch is never edited.'
+    cmds:
+      - '{{if .COMPONENT_REGISTRY_FILE}}COMPONENT_REGISTRY_FILE_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_FILE}} {{end}}{{if .COMPONENT_REGISTRY_DIRS}}COMPONENT_REGISTRY_DIRS_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_DIRS}} {{end}}{{if .COMPONENT_REGISTRY_WHOAMI}}COMPONENT_REGISTRY_WHOAMI_TASK_VAR={{shellQuote .COMPONENT_REGISTRY_WHOAMI}} {{end}}dcf-registry update {{.CLI_ARGS}}'
