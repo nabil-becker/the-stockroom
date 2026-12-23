@@ -24,7 +24,7 @@ The host does not merge, and leaves to the Operator:
 1. changes to repository governance or CI permissions (`Set-RepoGovernance.ps1`, workflow
    `permissions:`, secrets, CODEOWNERS);
 2. a pull request the Operator asked to review;
-3. a version bump that reaches the consumers (the office, DSNP) before they are told.
+3. a version bump that reaches the consumers (the office, project ABC) before they are told.
 
 Starting releases stays the Operator's. The host's git job in ADR 0040 (commits, pushes, pull
 requests, keeping the checkout current) stays; only its merging part is superseded.

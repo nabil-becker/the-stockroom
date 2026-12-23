@@ -46,7 +46,7 @@ revision differs from the inventory it says why):
 ## Who this serves
 
 The Operator, through the host, who turned the OpenBao key file on before agents had their own user
-(ADR-0056 decisions 8 and 9) and rotates it once they do; the maintainers of the office and of DSNP,
+(ADR-0056 decisions 8 and 9) and rotates it once they do; the maintainers of the office and of project ABC,
 who adopt the `claude-code`, `gh`, `git`, `openbao`, `agents` and `cloud-folder` Features and today
 keep secrets in a container where every agent can read them; and the engineers whose agents run in
 those devcontainers, who must not lose a working session, a commit or a file to a permission error.
@@ -404,7 +404,7 @@ Later slices (kept from the first draft's tests, where one agent user still need
 | T10 | Which git commands the host and cons use write the git dir's `config`? (first draft U9) | the host's usual sequence with `config` write-denied; list each failure |
 | T11 | Does `claude attach` under `sudo -n -u agent` behave in the Operator's terminal? (U4) | attach to a resident from `task dc:shell` and from the launcher |
 | T12 | Does `rclone mount --allow-other --default-permissions` hold for `read` and `write`; what do `sync` and `host` modes give the agent user? (U5, review finding 16) | mount each way; read and write as `agent` |
-| T13 | What in the office and DSNP agent sessions uses `docker`, `sudo` or the Operator's logins? (U12) | their ledgers and transcripts searched; one session each with `runAs: agent` |
+| T13 | What in the office and project ABC agent sessions uses `docker`, `sudo` or the Operator's logins? (U12) | their ledgers and transcripts searched; one session each with `runAs: agent` |
 | T14 | Does `core.sharedRepository=group` leave Windows git working on the shared git dir? (U2) | `git status`, `commit`, `gc` from Windows git |
 
 ## 12. Later (kept so nothing is lost)
@@ -514,7 +514,7 @@ Reviewed cold against the proposal, `docs/principles/non-functional-requirements
 `dcf-persist.sh`, and the devhost's `share/bin/run-job.sh`, `lib.sh` and
 `share/python/session_cost.py` (1.14.1). The runtime facts of section 2 were not re-run (read-only
 review of the tree). Who it serves: the Operator, who rules on it and rotates the OpenBao key file
-after it; the maintainers of the office and DSNP, who adopt it opt-in; the engineers whose agents
+after it; the maintainers of the office and project ABC, who adopt it opt-in; the engineers whose agents
 must not lose work to a permission error.
 
 **Verdict:** fit with changes

@@ -95,13 +95,13 @@ The shutdown ADR check was decided, but nothing for it is built yet. Should it g
 
 ### 15. Names in the paper
 
-> Paper 3 says only "the Operator" for the Operator, and names the two other projects "the office" and "DSNP"? (Then no exception is needed.)
+> Paper 3 says only "the Operator" for the Operator, and names the two other projects "the office" and "project ABC"? (Then no exception is needed.)
 
-Names in the paper, carry names under an approved exception. Should paper 3 say only the operator for you and his name as the office? Indeed. Don't call it the office. Call it, I'm sorry, don't call it DSNP. Call it the office, and call it the software project 1.
+Names in the paper, carry names under an approved exception. Should paper 3 say only the operator for you and his name as the office? Indeed. Don't call it the office. Call it, I'm sorry, don't call it project ABC. Call it the office, and call it the software project 1.
 
 ### 16. Iteration 2 in one line
 
-> DSNP wrote no paper. Describe iteration 2 in one line from the records (it read paper 1 and was set up from it)?
+> project ABC wrote no paper. Describe iteration 2 in one line from the records (it read paper 1 and was set up from it)?
 
 Iteration 2 in the series, wrote no paper. Should paper 3 describe iteration 2 in one line from what the records say? Paper 3 describe iteration 2 in one line from what the records say. Read paper 1 was set up from it? Yeah, yes, that's fine, yeah.
 

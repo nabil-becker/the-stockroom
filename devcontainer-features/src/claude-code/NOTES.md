@@ -468,7 +468,7 @@ What the Feature adds in both cases:
   `/clear`), picks the variable the
   way `devcontainer:claude` does (the folder holding `.devcontainer` is the root:
   `HOST_SESSION`; a sub-folder: `HOST_SESSION_<its name, upper-cased, other characters _>`,
-  `rooms/solis` gives `HOST_SESSION_SOLIS`) and writes `session_id` into that line, only when it
+  `rooms/abc` gives `HOST_SESSION_ABC`) and writes `session_id` into that line, only when it
   differs, keeping `export`, quotes, comments and every other byte of the file. A UUID is
   required. A variable without a line is left alone (never adds one) unless
   `CLAUDE_HOST_PIN_CREATE=1` appends `VAR=<id>` to `.devcontainer/.env` (no file holds the variable). It always exits 0, notes go to stderr, so a
@@ -522,7 +522,7 @@ What the Feature adds in both cases:
       taskfile: ./.devcontainer/cli_bootstrap.ignore/devcontainer.yml
       vars:
         SESSIONS: |
-          solis|HOST_SESSION_SOLIS|rooms/solis|--model sonnet
+          abc|HOST_SESSION_ABC|rooms/abc|--model sonnet
           atlas|HOST_SESSION_ATLAS|rooms/atlas|
   ```
 

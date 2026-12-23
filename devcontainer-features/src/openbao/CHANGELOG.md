@@ -27,7 +27,7 @@ Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature 
 
 - **An SSH certificate authority in OpenBao**, for the two consumers that asked: AOF (the
   agentic-operating-framework's tooling agent; its packet-relay signs each stack instance's relay key
-  with it, rulings D94 and D95) and the KGO Office (one CA for its register writer keys, so a register
+  with it, rulings D94 and D95) and the ABC Office (one CA for its register writer keys, so a register
   trusts the CA once instead of every machine's key one by one). The CA's private key lives in OpenBao
   and never leaves it: no task and no `dcf-secret` name returns it. Verification is stock OpenSSH:
   `ssh-keygen -Y verify` against `cert-authority` lines, with expiry.

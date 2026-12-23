@@ -19,12 +19,12 @@ flowchart TB
   end
   registry["feature-registry<br/>ghcr.io"]
   office["consuming-repo: the office"]
-  dsnp["consuming-repo: DSNP"]
+  projectabc["consuming-repo: project ABC"]
   src -->|merged by PR| ci
   ci --> release
   release -->|publishes| registry
   registry -->|pulled by| office
-  registry -->|pulled by| dsnp
+  registry -->|pulled by| projectabc
   lf -.->|by local path, here only| src
   comp -.->|copied by task components:sync| src
   pr -->|decided, then built into| src
@@ -117,7 +117,7 @@ status lines were not (see Gaps).
 | The devhost does not start on `wslc` | `task test` needs `--privileged` docker-in-docker ([CLAUDE.md](../../CLAUDE.md)) |
 | Agents have no least-privilege boundary yet | [agent-linux-user](../proposals/agent-linux-user.md) accepted, not built |
 | `common:check` compares single files one level deep | a helper vendored into a subfolder would not be checked; `components:check` compares whole folders (`diff -r`) |
-| `agents` 3.0.0 (retirement) waits on its conditions | [facilitator-agent](../proposals/facilitator-agent.md) 7.2: claude-code carried the component for a release, the office and DSNP moved, the launcher shown on the component alone |
+| `agents` 3.0.0 (retirement) waits on its conditions | [facilitator-agent](../proposals/facilitator-agent.md) 7.2: claude-code carried the component for a release, the office and project ABC moved, the launcher shown on the component alone |
 | The participant component does not know the facilitator's keys | `components/participant` 1.0.0 reads `agents:` and `agents.yml` only and warns on `attachment`, `description`, `skills`; the facilitator reads `participants.yml` (alias `agents.yml`) itself |
 | dirctl 1.9.1 cannot switch mDNS off; a loopback-only Directory still dials out to daemons it finds on its network segment | facilitator 0.4.0 NOTES ("The Directory, and mDNS"): peering needs `directory.firewall` (iptables, `NET_ADMIN`) or a firewall outside |
 | The `openbao` Feature has no `openbao:pki:*` tasks (ADR-0069 decision 6): a hub's PKI is set up by hand with `bao` | facilitator 0.4.0 NOTES, step 3 |

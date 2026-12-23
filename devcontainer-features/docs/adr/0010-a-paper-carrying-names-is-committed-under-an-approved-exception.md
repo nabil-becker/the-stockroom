@@ -36,7 +36,7 @@ in an unlisted file, and fails against the guard without the exception code.
 
 The original would sit in the package folder, ignored by git, with its hash recorded; the
 committed copy would say "the Operator". It lost because the package would then be complete only
-on one machine, and the paper would no longer be kept as DSNP received it.
+on one machine, and the paper would no longer be kept as project ABC received it.
 
 ### Option 2: commit it unchanged, as an exception the Operator approves (chosen)
 

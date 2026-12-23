@@ -884,7 +884,7 @@ time: a record that holds the same key is skipped, one that holds another key is
 An SSH certificate authority whose private key lives in OpenBao and never leaves it. It was asked
 for by two consumers: AOF (the agentic-operating-framework's tooling agent), whose packet-relay
 signs each stack instance's relay key so that the receiving stack can trust it (rulings D94 and
-D95), and the KGO Office, which wants register writer keys (the signed ledgers and the backlog kept
+D95), and the ABC Office, which wants register writer keys (the signed ledgers and the backlog kept
 with `agentic-register`) to be trusted by one CA once per register instead of one key at a time. Both
 verify with stock OpenSSH: `ssh-keygen -Y verify` against `cert-authority` lines. The decisions and
 the options weighed are in [ADR 0059](../../docs/adr/0059-an-openbao-ssh-certificate-authority-signs-for-the-operator-only-with-roles-of-principal-patterns.md).

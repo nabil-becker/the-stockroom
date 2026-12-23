@@ -211,39 +211,39 @@ host "$work" HOST_SESSION=$A CLAUDE_HOST_LIVE_CHECK=0 --
 check 'CLAUDE_HOST_LIVE_CHECK=0 skips the check' "claude --session-id $A | cwd=$work | HOST_SESSION=$A" "$log"
 
 # CLAUDE_HOST_UPDATE_PIN (manual path, through claude-host-pin --replace)
-mkdir -p "$T/repo/.devcontainer" "$T/repo/rooms/solis"
+mkdir -p "$T/repo/.devcontainer" "$T/repo/rooms/abc"
 repo="$T/repo"
 envf="$repo/.devcontainer/.env"
-printf '# sessions\nHOST_SESSION=%s\nHOST_SESSION_SOLIS=%s\nOTHER=%s\n' "$C" "$A" "$A" > "$envf"
+printf '# sessions\nHOST_SESSION=%s\nHOST_SESSION_ABC=%s\nOTHER=%s\n' "$C" "$A" "$A" > "$envf"
 cp "$envf" "$T/env.before"
-agents "$B:$repo/rooms/solis@8"
-host "$repo/rooms/solis" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
+agents "$B:$repo/rooms/abc@8"
+host "$repo/rooms/abc" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
 check 'update pin: still refuses' "|1" "$log|$rc"
 check 'update pin: only the line holding the old id changed' "# sessions
 HOST_SESSION=$C
-HOST_SESSION_SOLIS=$B
+HOST_SESSION_ABC=$B
 OTHER=$A" "$(cat "$envf")"
 contains 'update pin: says so' "$out" "updated $envf"
 cp "$T/env.before" "$envf"
-host "$repo/rooms/solis" HOST_SESSION=$A -- 
+host "$repo/rooms/abc" HOST_SESSION=$A -- 
 check 'no update switch: .env untouched' "$(cat "$T/env.before")" "$(cat "$envf")"
-agents "$B:$repo/rooms/solis@none"
-host "$repo/rooms/solis" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
+agents "$B:$repo/rooms/abc@none"
+host "$repo/rooms/abc" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
 check 'update pin: an ended session is not a live id to write' "$(cat "$T/env.before")" "$(cat "$envf")"
-printf 'HOST_SESSION=%s\nHOST_SESSION_SOLIS="%s"\n' "$A" "$A" > "$envf"
-agents "$B:$repo/rooms/solis@8"
-host "$repo/rooms/solis" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
+printf 'HOST_SESSION=%s\nHOST_SESSION_ABC="%s"\n' "$A" "$A" > "$envf"
+agents "$B:$repo/rooms/abc@8"
+host "$repo/rooms/abc" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
 contains 'update pin: two lines hold the id, refuses' "$out" '2 lines'
-check 'update pin: two lines hold the id, file untouched' "$(printf 'HOST_SESSION=%s\nHOST_SESSION_SOLIS="%s"' "$A" "$A")" "$(cat "$envf")"
-host "$repo/rooms/solis" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 CLAUDE_HOST_PIN_VAR=HOST_SESSION_SOLIS -- 
-check 'update pin: CLAUDE_HOST_PIN_VAR picks the line, quotes kept' "$(printf 'HOST_SESSION=%s\nHOST_SESSION_SOLIS="%s"' "$A" "$B")" "$(cat "$envf")"
+check 'update pin: two lines hold the id, file untouched' "$(printf 'HOST_SESSION=%s\nHOST_SESSION_ABC="%s"' "$A" "$A")" "$(cat "$envf")"
+host "$repo/rooms/abc" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 CLAUDE_HOST_PIN_VAR=HOST_SESSION_ABC -- 
+check 'update pin: CLAUDE_HOST_PIN_VAR picks the line, quotes kept' "$(printf 'HOST_SESSION=%s\nHOST_SESSION_ABC="%s"' "$A" "$B")" "$(cat "$envf")"
 rm -f "$envf"; rmdir "$repo/.devcontainer"
-host "$repo/rooms/solis" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
+host "$repo/rooms/abc" HOST_SESSION=$A CLAUDE_HOST_UPDATE_PIN=1 -- 
 check 'update pin: no .env, nothing created' no "$([ -e "$repo/.devcontainer" ] && echo yes || echo no)"
 contains 'update pin: no .env, says so' "$out" 'no .env or .devcontainer/.env found'
 
 # HOST_SESSION in the environment that .env does not hold: warn which was used
-mkdir -p "$T/stale/.devcontainer"; printf 'HOST_SESSION=%s\nHOST_SESSION_SOLIS=%s\n' "$C" "$D" > "$T/stale/.devcontainer/.env"
+mkdir -p "$T/stale/.devcontainer"; printf 'HOST_SESSION=%s\nHOST_SESSION_ABC=%s\n' "$C" "$D" > "$T/stale/.devcontainer/.env"
 agents
 host "$T/stale" HOST_SESSION=$A -- 
 contains 'env differs from .env: warns' "$out" "HOST_SESSION in the environment ($A) differs from HOST_SESSION in $T/stale/.devcontainer/.env ($C); using the environment value"
@@ -261,7 +261,7 @@ check 'not a UUID: exit 2' 2 "$rc"
 
 # ------------------------------------------------------- claude-host-pin (hook)
 echo "# claude-host-pin"
-mkdir -p "$T/hk/.devcontainer" "$T/hk/rooms/solis" "$T/hk/rooms/no-line"
+mkdir -p "$T/hk/.devcontainer" "$T/hk/rooms/abc" "$T/hk/rooms/no-line"
 hk="$T/hk"; henv="$hk/.devcontainer/.env"
 # hook <cwd> <session_id> <source> [VAR=value ...]: run the hook with Claude Code's input JSON on stdin.
 hook() {
@@ -269,7 +269,7 @@ hook() {
   hout="$(printf '{"session_id":"%s","transcript_path":"/x/y.jsonl","cwd":"%s","hook_event_name":"SessionStart","source":"%s"}' "$i" "$c" "$src" |
     (cd "$c" && env -u CLAUDE_HOST_PIN_CREATE -u CLAUDE_HOST_ENV_FILE PATH="$bin:$PATH" "$@" claude-host-pin 2>&1))"; hrc=$?
 }
-body() { printf '# sessions, kept\n\nHOST_SESSION=%s  # root\nexport HOST_SESSION_SOLIS="%s"\nOTHER=value with spaces\nHOST_SESSION_SOLIS_X=%s\nlast=1' "$A" "$A" "$A" > "$henv"; }
+body() { printf '# sessions, kept\n\nHOST_SESSION=%s  # root\nexport HOST_SESSION_ABC="%s"\nOTHER=value with spaces\nHOST_SESSION_ABC_X=%s\nlast=1' "$A" "$A" "$A" > "$henv"; }
 body; before="$(grep -v '^HOST_SESSION=' "$henv" | cksum)"
 hook "$hk" "$B" clear
 check 'hook: root writes HOST_SESSION' "HOST_SESSION=$B  # root" "$(grep '^HOST_SESSION=' "$henv")"
@@ -277,12 +277,12 @@ check 'hook: exit 0' 0 "$hrc"
 check 'hook: every other byte kept (checksum of the other lines)' "$before" "$(grep -v '^HOST_SESSION=' "$henv" | cksum)"
 check 'hook: no trailing newline invented' "last=1" "$(tail -n 1 "$henv")"
 check 'hook: file still lacks a final newline' "1" "$(tail -c1 "$henv")"
-hook "$hk/rooms/solis" "$B" clear
-check 'hook: DIR mapping writes HOST_SESSION_SOLIS, quotes and export kept' "export HOST_SESSION_SOLIS=\"$B\"" "$(grep '^export HOST_SESSION_SOLIS=' "$henv")"
-check 'hook: HOST_SESSION_SOLIS_X (a longer name) untouched' "HOST_SESSION_SOLIS_X=$A" "$(grep '^HOST_SESSION_SOLIS_X' "$henv")"
+hook "$hk/rooms/abc" "$B" clear
+check 'hook: DIR mapping writes HOST_SESSION_ABC, quotes and export kept' "export HOST_SESSION_ABC=\"$B\"" "$(grep '^export HOST_SESSION_ABC=' "$henv")"
+check 'hook: HOST_SESSION_ABC_X (a longer name) untouched' "HOST_SESSION_ABC_X=$A" "$(grep '^HOST_SESSION_ABC_X' "$henv")"
 check 'hook: HOST_SESSION line unchanged by the sub-folder' "HOST_SESSION=$B  # root" "$(grep '^HOST_SESSION=' "$henv")"
 cp "$henv" "$T/hk.same"; touch -d '2020-01-01' "$henv"
-hook "$hk/rooms/solis" "$B" startup
+hook "$hk/rooms/abc" "$B" startup
 check 'hook: same id, file not rewritten' "$(stat -c %Y "$T/hk.same" >/dev/null; echo 2020-01-01)" "$(date -d @"$(stat -c %Y "$henv")" +%F)"
 hook "$hk/rooms/no-line" "$C" clear
 check 'hook: no line for the variable, nothing added' "$(cksum < "$T/hk.same")" "$(cksum < "$henv")"
@@ -301,7 +301,7 @@ hook "$hk" "not-a-uuid" clear
 check 'hook: an invalid id leaves the file alone' "$(cksum < "$T/hk.keep")" "$(cksum < "$henv")"
 
 # the root .env (Task's dotenv: ['.env', '.devcontainer/.env']; the first file defining a variable wins)
-mkdir -p "$T/rt/.devcontainer" "$T/rt/rooms/solis"
+mkdir -p "$T/rt/.devcontainer" "$T/rt/rooms/abc"
 rt="$T/rt"; renv="$rt/.env"; denv="$rt/.devcontainer/.env"
 printf 'DEVCONTAINER_DOCKER_PATH=x\nHOST_SESSION=%s # root\n' "$A" > "$renv"
 printf 'OTHER=1\n' > "$denv"
@@ -309,10 +309,10 @@ hook "$rt" "$B" clear
 check 'root .env: the hook writes HOST_SESSION into the root .env' "HOST_SESSION=$B # root" "$(grep '^HOST_SESSION=' "$renv")"
 check 'root .env: .devcontainer/.env untouched' 'OTHER=1' "$(cat "$denv")"
 contains 'root .env: the note names the file' "$hout" "in $renv"
-hook "$rt/rooms/solis" "$B" clear
-lacks 'root .env: no line for the sub-folder variable, nothing appended' "$(cat "$renv" "$denv")" HOST_SESSION_SOLIS
-hook "$rt/rooms/solis" "$B" clear CLAUDE_HOST_PIN_CREATE=1
-check 'root .env: PIN_CREATE appends to .devcontainer/.env, the documented home' "HOST_SESSION_SOLIS=$B" "$(tail -n 1 "$denv")"
+hook "$rt/rooms/abc" "$B" clear
+lacks 'root .env: no line for the sub-folder variable, nothing appended' "$(cat "$renv" "$denv")" HOST_SESSION_ABC
+hook "$rt/rooms/abc" "$B" clear CLAUDE_HOST_PIN_CREATE=1
+check 'root .env: PIN_CREATE appends to .devcontainer/.env, the documented home' "HOST_SESSION_ABC=$B" "$(tail -n 1 "$denv")"
 check 'root .env: PIN_CREATE leaves the root .env alone' "$(printf 'DEVCONTAINER_DOCKER_PATH=x\nHOST_SESSION=%s # root' "$B")" "$(cat "$renv")"
 # .devcontainer/.env alone still works
 rm -f "$renv"; printf 'HOST_SESSION=%s\n' "$A" > "$denv"
@@ -341,10 +341,10 @@ check 'CLAUDE_HOST_ENV_FILE: the root .env untouched' "HOST_SESSION=$A" "$(cat "
 
 # --replace uses the same lookup (run from inside the repo, as claude-host does)
 replace() { (cd "$1" && env -u CLAUDE_HOST_PIN_VAR -u CLAUDE_HOST_ENV_FILE PATH="$bin:$PATH" claude-host-pin --replace "$2" "$3" 2>&1); }
-printf 'HOST_SESSION=%s\n' "$A" > "$renv"; printf 'HOST_SESSION_SOLIS=%s\n' "$A" > "$denv"
-rout="$(replace "$rt/rooms/solis" "$A" "$B")"; rrc=$?
+printf 'HOST_SESSION=%s\n' "$A" > "$renv"; printf 'HOST_SESSION_ABC=%s\n' "$A" > "$denv"
+rout="$(replace "$rt/rooms/abc" "$A" "$B")"; rrc=$?
 check '--replace: both files hold the id, the root (first) is changed' "HOST_SESSION=$B" "$(cat "$renv")"
-check '--replace: the second file is not' "HOST_SESSION_SOLIS=$A" "$(cat "$denv")"
+check '--replace: the second file is not' "HOST_SESSION_ABC=$A" "$(cat "$denv")"
 contains '--replace: says which file' "$rout" "updated $renv"
 printf 'X=1\n' > "$renv"; printf 'HOST_SESSION=%s\n' "$A" > "$denv"
 replace "$rt" "$A" "$B" > /dev/null

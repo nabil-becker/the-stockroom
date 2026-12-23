@@ -16,7 +16,7 @@
 # (CLAUDE_HOST_ENV_FILE overrides: that one file). It picks the
 # variable like devcontainer:claude does (the folder with .devcontainer is the root:
 # HOST_SESSION; a sub-folder DIR: HOST_SESSION_<base of DIR, upper-cased, every other
-# character _>, rooms/solis -> HOST_SESSION_SOLIS) and writes session_id into that
+# character _>, rooms/abc -> HOST_SESSION_ABC) and writes session_id into that
 # line of the first file that holds one, only when it differs, keeping quotes, comments and
 # every other byte of the file. No such line in any file: nothing is added unless
 # CLAUDE_HOST_PIN_CREATE=1 (then VAR=<id> is appended to .devcontainer/.env). A session_id that is not a UUID is ignored. Exit 0 always;

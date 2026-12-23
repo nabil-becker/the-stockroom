@@ -411,7 +411,7 @@ a file, so the node's certificate key is a file in the volume, mode 600 (the exc
   the sending node its card of that node does not list, and only its own `refused.log` says so. So the sending node applies
   the same rule before it stores or queues anything: a write (and the opening of a group) is refused when a member on this
   node is not exposed through the policy the node of another member gets from this node, with the reason ("`you` is not
-  exposed through the policy `private`, the one `kgo-stockroom` gets from this node: expose `you` in `mesh.yml` or leave
+  exposed through the policy `private`, the one `abc-stockroom` gets from this node: expose `you` in `mesh.yml` or leave
   `you` out of the conversation"), to the writer (MCP tool error, CLI exit 1) and into this node's `refused.log` (`send write`,
   `send conversation`). The receiver's check stays as the second lock, for a forged or stale envelope. A person is not exposed
   by default, and nothing adds one to a group: it is a member only when named.

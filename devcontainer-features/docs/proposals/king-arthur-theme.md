@@ -150,5 +150,5 @@ Guards: the voice must not enter the machine-read parts (entry field names, `Cor
 2. Is "the Operator" kept in committed text, with the King only a synonym in chat voice?
 3. Secretary: Seneschal or Steward? Tester: Armourer or Watch? Stake: keep, or Petition?
 4. The journalist back (see the open backlog item on its proposal): is it the bard, and does it exist alongside the scribe or replace part of its job?
-5. Do the consumers (the office and DSNP) take the theme, or only this repository?
+5. Do the consumers (the office and project ABC) take the theme, or only this repository?
 6. Should the voice appear in notices the Operator reads (the quiet notice) or only in documents?

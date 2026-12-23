@@ -3,7 +3,7 @@
 draft 2026-11-06
 
 Status: a read-only inventory, not a design. It serves the Operator, through the host, and the
-maintainers of the office and DSNP whose agents run in devcontainers. It was asked for by the
+maintainers of the office and project ABC whose agents run in devcontainers. It was asked for by the
 Operator's direction of 2026-11-06: **least privilege first, MVP**. Configure what already exists
 (each agent CLI's own OS sandbox, server-side GitHub rules, narrow tokens, OpenBao policies,
 separate Linux users) before building anything; custom brokers (draft #187,
@@ -52,7 +52,7 @@ fits each.
 | `/mnt/cloud-folder` | `vscode` 700, FUSE without `allow_other` | read and write the ledger mirror and shared records; only `vscode` (not root) can open it |
 | `/var/lib/devcontainer-features/agents` | 1777, `leases/` 777 | forge or steal a lease (ADR-0036 accepted that) |
 | The checkout `/workspaces/devcontainer-features` | 9p (drvfs) bind, shows `root` 777; `.git` is a 74-byte pointer file, 777 | write any file, including `Taskfile.yml`, `.githooks/`, `.claude/settings.json` (644 `vscode`), the skills |
-| `/git-dirs` (every repository's git dir, the office's and DSNP's too) | 9p, `root` 777 | write `config` and `hooks/` of any repository; the workstation's git then runs them (a `core.fsmonitor`, `core.hooksPath`, a merge driver) |
+| `/git-dirs` (every repository's git dir, the office's and project ABC's too) | 9p, `root` 777 | write `config` and `hooks/` of any repository; the workstation's git then runs them (a `core.fsmonitor`, `core.hooksPath`, a merge driver) |
 | This repository's git `config` (keys listed, values hidden) | holds `core.hookspath` and branch settings; no `merge.*.driver` key appeared in `git config --list` on 2026-11-06 (the broker review reported one; it may be gone, or in a config this listing does not read) | runs work-tree code at the next git call, on the workstation too |
 | Managed settings for Claude Code | `/etc/claude-code/` does not exist here; `~/.claude` does not exist; user settings carry only `voice`, `theme`, `autoMode` and similar, no `permissions`, no `sandbox` | nothing is denied at the user level; the project's `.claude/settings.json` allows `task *`, read-only git, `devhost-*` and denies `Read(./.env*)` only |
 | Sandbox ingredients | `/usr/bin/bwrap` present and `bwrap --ro-bind / / true` exits 0 as `vscode` here; `socat` present; Claude Code 2.1.311 | Claude Code's sandbox can start in this devhost (confirmed); it is **not turned on** (no `sandbox` key in any settings file seen) |
@@ -114,10 +114,10 @@ metrics to `$DEVHOST_STATE`. Its own limits are per job, passed as `--allowedToo
 | tester | run the suite (`task lint`, `task test`, which may need docker-in-docker) with a timeout, `DEVHOST_JOB_CHILD=1` | runs `bash -c "$cmd"` as `vscode` with docker and sudo available, no model | the suite's code is the checkout's code: whatever an agent put there runs with root-equivalent powers | the Claude sandbox does not apply (no model, a plain `bash`): run the suite under `bwrap` (present, works here) with the checkout read-write and the credentials hidden, or leave `docker` for the tester only (T4); `sandbox.excludedCommands` is for Claude's own Bash tool, not this | the docker socket is root; there is no native control for "docker for the tester only" short of a separate user in a `docker` group, or rootless docker |
 | backup (the OpenBao snapshot job, if enabled) | read `raft/`, write the backup target | AppRole `backup` 700 | not in the Operator's brief; listed because it is in `approle/` | its AppRole policy | none new |
 
-### 3.4 An agent from the agents Feature's list, as the office or DSNP would run it
+### 3.4 An agent from the agents Feature's list, as the office or project ABC would run it
 
 (The list is `.devcontainer/agents.yml`, one entry per agent: `name`, `cli`, `kind`, `folder`,
-`args`; here only `host`. The office and DSNP add their own, with their own `folder`.)
+`args`; here only `host`. The office and project ABC add their own, with their own `folder`.)
 
 | | |
 |---|---|
@@ -376,5 +376,5 @@ keys (not values), `.devcontainer/agents.yml`, `local-features/devhost/share/bin
 `lib.sh` and the four jobs' tool flags, `docs/proposals/agent-linux-user.md` (its architecture
 review) and `git show origin/docs/broker-pattern/1:docs/proposals/brokers.md` (its review). Not
 confirmed: Claude's documented defaults and precedence (the documentation was not looked up), everything
-about Codex, the office's and DSNP's own settings, and the GitHub rules and token set of any
+about Codex, the office's and project ABC's own settings, and the GitHub rules and token set of any
 repository (not read; the proposals name them).
