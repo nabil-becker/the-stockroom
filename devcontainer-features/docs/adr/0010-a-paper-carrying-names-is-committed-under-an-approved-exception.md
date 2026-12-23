@@ -62,3 +62,4 @@ outside the repository breaks the "everything the way of working needs is in the
 | Date | Change |
 |---|---|
 | 2026-10-19 | First draft, accepted by the Operator in the session. |
+| 2026-12-23 | The paper and its derived copy were removed from this repository. The exception rule stays for any later paper. |

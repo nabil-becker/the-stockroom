@@ -84,17 +84,12 @@ Reference: `how-to-answer.md`
 
 | Where you are | Use |
 |---|---|
-| KGO (the KGO Workshop web host is reachable) | The `kgo-workshop-publish` skill |
 | The home workshop | The `liz-publish` skill |
 | Anywhere else | Native artifacts, if your environment has them |
 
-- On KGO this is the operator's standing yes, even if native artifacts are there. Say once per
-  session that the page is posted under the operator's own sign-in, then go ahead.
-- Use a private native artifact on KGO if the Workshop cannot be reached, if the page must last more
-  than 12 hours, or if other people in the tenant should not see it. Say which reason applies.
 - Anywhere else, publish without asking only if the operator alone can open the page. If others can,
   or you are not sure, offer the board and wait for a yes.
-- For the Workshop, the home workshop or any other plain HTML host, build the page with the
+- For the home workshop or any other plain HTML host, build the page with the
   `archify-artifact` skill. Do not write the HTML by hand.
 - If a tool the operator named is missing, say so and ask before you use something else.
 

@@ -106,7 +106,6 @@ Personalization cuts across both tiers; it is not a tier.
 | Skill | Uses |
 |---|---|
 | [`archify-artifact`](archify-artifact/SKILL.md) | - |
-| [`kgo-workshop-publish`](kgo-workshop-publish/SKILL.md) | - |
 | [`liz-doc-control`](liz-doc-control/SKILL.md) | - |
 | [`liz-friction`](liz-friction/SKILL.md) | - |
 | [`liz-publish`](liz-publish/SKILL.md) | - |

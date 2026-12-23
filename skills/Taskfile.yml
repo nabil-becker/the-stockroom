@@ -17,7 +17,6 @@ tasks:
     desc: Run the skills' script tests (node --test; no network, no archify download).
     cmds:
       - node --test */scripts/*.test.mjs
-      - python3 -m unittest discover -s kgo-workshop-publish/tests
       - python3 -m unittest discover -s liz-publish/tests
       - python3 -m unittest discover -s spigot/tests
       - python3 -m unittest discover -s ../tools/skills
