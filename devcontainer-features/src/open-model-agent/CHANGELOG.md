@@ -6,6 +6,25 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- Options to point opencode at a gateway that serves role names (agentgateway, LiteLLM):
+  `providerId` (default `open-model`), `smallModel` (opencode's `small_model`, for titles and
+  summaries) and `apiKeyFile` (key read from a file at run time, such as a mounted Secret; wins
+  over `apiKeyEnv`). The check task reports the provider, both models and whether the key is
+  there, never its value, and sends the key to the endpoint through stdin, not the command line.
+
+### Changed
+
+- `onlyThisProvider` (default `true`) enables only this Feature's provider. Before, opencode also
+  offered its built-in providers to any key in the environment and its own free hosted models,
+  which send prompts to a third party.
+
+Action: none for most. To keep opencode's other providers (`/connect`), set
+`onlyThisProvider: false`.
+
 ## [0.1.1] - 2026-12-04
 
 ### Changed

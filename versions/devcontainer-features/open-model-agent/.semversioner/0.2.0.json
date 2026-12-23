@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Point opencode at a gateway: providerId, smallModel, apiKeyFile and onlyThisProvider (default true, enables only this provider)",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-23T06:27:16+00:00",
+  "version": "0.2.0"
+}
