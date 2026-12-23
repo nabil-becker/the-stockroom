@@ -2762,10 +2762,10 @@ cmd_refresh() {
 # major (only a newer major exists), behind (a branch moved: refresh takes it), unversioned (a tag
 # that is not a version), unset (a ${VAR} is not set) or error (a note follows in column 10).
 outdated_scan() {
-  local n m k t ref cur w l st note out rc want="$*" a
+  local n m k t ref cur w l st note out rc ids="$*" a
   OD=()
   for ((n = 1; n <= NL; n++)); do
-    if [ -n "$want" ] && [[ " $want " != *" ${L_ID[n]} "* ]]; then continue; fi
+    if [ -n "$ids" ] && [[ " $ids " != *" ${L_ID[n]} "* ]]; then continue; fi
     for ((m = 1; m <= L_NSRC[n]; m++)); do
       k="$n.$m"
       [ "${S_KIND[$k]}" = git ] || continue
@@ -2806,7 +2806,7 @@ outdated_scan() {
 }
 
 cmd_outdated() {
-  local row k lay m t ref cur w l st note nb=0 stale=0
+  local row k lay m t ref cur w l st note tbl nb=0 stale=0
   local -a layers=()
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -2820,14 +2820,13 @@ cmd_outdated() {
   TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
   outdated_scan "${layers[@]+"${layers[@]}"}"
   if [ "${#OD[@]}" -eq 0 ]; then say "no git source in the layer list: nothing has a pin to check"; return 0; fi
-  {
-    printf 'LAYER\tSRC\tPIN\tCURRENT\tWANTED\tLATEST\tSTATUS\n'
-    for row in "${OD[@]}"; do
-      IFS=$'\t' read -r k lay m t ref cur w l st note <<< "$row"
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$lay" "$m" "$t" "$cur" "$w" "$l" "$st${note:+ ($note)}"
-      case "$st" in update | major) nb=$((nb + 1)) ;; behind) stale=$((stale + 1)) ;; esac
-    done
-  } | { if command -v column >/dev/null 2>&1; then column -t -s $'\t'; else cat; fi; }
+  tbl="LAYER"$'\t'"SRC"$'\t'"PIN"$'\t'"CURRENT"$'\t'"WANTED"$'\t'"LATEST"$'\t'"STATUS"$'\n'
+  for row in "${OD[@]}"; do
+    IFS=$'\t' read -r k lay m t ref cur w l st note <<< "$row"
+    tbl+="$lay"$'\t'"$m"$'\t'"$t"$'\t'"$cur"$'\t'"$w"$'\t'"$l"$'\t'"$st${note:+ ($note)}"$'\n'
+    case "$st" in update | major) nb=$((nb + 1)) ;; behind) stale=$((stale + 1)) ;; esac
+  done
+  if command -v column >/dev/null 2>&1; then printf '%s' "$tbl" | column -t -s $'\t'; else printf '%s' "$tbl"; fi
   [ "$nb" -eq 0 ] || say "$nb pin(s) can move: dcf-registry update [<layer-id>...] [--major] [--dry-run] edits the list"
   [ "$stale" -eq 0 ] || say "$stale branch copy(ies) are behind: dcf-registry refresh takes them"
   return 0
@@ -2886,7 +2885,8 @@ cmd_update() {
     # a commit pin keeps the length it had; the full id comes from the remote
     if [ "$t" = commit ]; then
       source_args "$k"; newv="$(registry-source-git latest "$lay" "${SARGS[@]}" 2>/dev/null | tail -n 1 | cut -f1)"
-      [ -n "$newv" ] && newv="${newv:0:${#ref}}" || continue
+      [ -n "$newv" ] || continue
+      newv="${newv:0:${#ref}}"
     fi
     n="${k%%.*}" file=''
     for ((i = 0; i < ${#LF_SHOW[@]}; i++)); do [ "${LF_SHOW[i]}" = "${L_FILE[n]}" ] && file="${LF_ABS[i]}"; done
