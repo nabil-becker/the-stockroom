@@ -87,9 +87,12 @@ Personalization cuts across both tiers; it is not a tier.
 
 | Skill | Uses |
 |---|---|
+| [`liz-analysis-package`](liz-analysis-package/SKILL.md) | - |
 | [`liz-chronicle`](liz-chronicle/SKILL.md) | `liz-friction` |
 | [`liz-ledger-review`](liz-ledger-review/SKILL.md) | - |
+| [`liz-support`](liz-support/SKILL.md) | `liz-friction` |
 | [`liz-view-c4`](liz-view-c4/SKILL.md) | `liz-std-c4`, `archify-artifact` |
+| [`liz-view-change-flow`](liz-view-change-flow/SKILL.md) | `liz-std-change-flow` |
 | [`liz-view-data-flows`](liz-view-data-flows/SKILL.md) | `liz-std-data-flows`, `archify-artifact` |
 | [`liz-view-data-model`](liz-view-data-model/SKILL.md) | `liz-std-data-model`, `archify-artifact` |
 | [`liz-view-lifecycles`](liz-view-lifecycles/SKILL.md) | `liz-std-lifecycles`, `archify-artifact` |
@@ -108,10 +111,13 @@ Personalization cuts across both tiers; it is not a tier.
 | [`liz-friction`](liz-friction/SKILL.md) | - |
 | [`liz-publish`](liz-publish/SKILL.md) | - |
 | [`liz-std-c4`](liz-std-c4/SKILL.md) | - |
+| [`liz-std-change-flow`](liz-std-change-flow/SKILL.md) | - |
 | [`liz-std-data-flows`](liz-std-data-flows/SKILL.md) | `liz-doc-control` |
 | [`liz-std-data-model`](liz-std-data-model/SKILL.md) | `liz-doc-control` |
 | [`liz-std-lifecycles`](liz-std-lifecycles/SKILL.md) | `liz-doc-control` |
+| [`liz-std-metamodel`](liz-std-metamodel/SKILL.md) | - |
 | [`liz-std-network`](liz-std-network/SKILL.md) | `liz-doc-control` |
+| [`liz-std-principles`](liz-std-principles/SKILL.md) | - |
 | [`liz-std-state`](liz-std-state/SKILL.md) | `liz-doc-control` |
 | [`liz-std-workflows`](liz-std-workflows/SKILL.md) | `liz-doc-control` |
 | [`spigot`](spigot/SKILL.md) | - |

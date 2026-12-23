@@ -1,0 +1,7 @@
+; The component-registry layer for skills/liz-analysis-package (devcontainer-features ADR-0063, ADR-0079).
+; Consumers pin this item's tag with `path: skills/liz-analysis-package`, so this folder is the layer root.
+; Not a Practice primitive: nothing is locked, so a stack or personal layer may replace it
+; (`[skills/liz-analysis-package] @replace`). The repository's ANALYSIS.md supplies its specifics.
+[skills/liz-analysis-package]
+body:text = @file SKILL.md
+files:value = @dir resources
