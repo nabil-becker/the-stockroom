@@ -1,0 +1,4 @@
+{
+  "type": "minor",
+  "description": "dcf-registry outdated and dcf-registry update (task component-registry:outdated, :update): outdated lists, for each git source, the pin, the version read, the newest tag in the same major and overall and a status, like devcontainer outdated; update moves tag and commit pins in the layer list to a newer version in place (--major, --dry-run, --refresh, a layer filter). registry-source-git gains a latest verb. refresh never moved a pinned tag or commit; these show and move them. No action needed."
+}

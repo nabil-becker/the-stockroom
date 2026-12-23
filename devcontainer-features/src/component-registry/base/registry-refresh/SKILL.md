@@ -15,6 +15,11 @@ The session id says which agent is asking, so its own registry path is refreshed
 have its own); a CLI that leaves `${CLAUDE_SESSION_ID}` as it is, or a session no agent started,
 refreshes every agent the registry has handed skills to.
 
+Refresh fetches only what the layer list points at: a layer pinned to a tag or commit never moves
+by itself. If the person expects newer content and nothing changed, run `dcf-registry outdated`
+(read-only; shows newer tags and commits) and offer `dcf-registry update [--major]`, which edits the
+pins in the list, then run refresh again.
+
 Then tell them, in at most three short lines:
 
 - In Claude Code the changed skill files are picked up in this running session (the output says

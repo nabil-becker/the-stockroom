@@ -485,6 +485,35 @@ so a published skill repository is used as it is, with no `.layer` file written 
       format: skills
 ```
 
+## Checking for newer pins and moving them (2.8.0)
+
+`refresh` only fetches what the list points at: a `branch` follows its branch, but a `tag` or
+`commit` is pinned and never moves by itself. Two verbs close that gap, shaped like
+`devcontainer outdated`:
+
+```text
+dcf-registry outdated [<layer-id>...]                            read-only
+dcf-registry update [<layer-id>...] [--major] [--dry-run] [--refresh]   edits the list file
+```
+
+`outdated` prints one row per `git` source: the pin, what was read (CURRENT), the newest tag in the
+pinned major (WANTED), the newest overall (LATEST) and a status:
+
+- `update`: WANTED differs from the pin. `major`: only a newer major exists (`update --major`).
+- `behind`: a branch moved since the copy was read; `refresh` takes it, no edit needed.
+- `unversioned`: a tag that is not a version (`stable`); nothing to compare.
+- `error`: the remote could not be read (the reason follows).
+
+A tag counts as a version when it is `1.2.3` or `v1.2.3` (any number of parts, no pre-release); only
+tags of the pinned tag's own shape are compared. A commit pin has no order, so it is compared with
+the commit the remote's default branch names now.
+
+`update` rewrites the `tag:` or `commit:` value in place (block or `{ }` form, quoted or not; the
+commit keeps the length it had), then says to run `refresh`; `--refresh` does that for you. Review
+and commit the edit. A value it cannot find on the source's lines is reported, not guessed. Other
+source kinds are not versioned by a ref and are skipped; the source's own `latest` verb
+(`registry-source-git latest`) prints `wanted<TAB>latest` for one pin.
+
 ## A layer's content: `.layer` files
 
 One or more `*.layer` files at the root of the layer's copy, read in name order, line by line.

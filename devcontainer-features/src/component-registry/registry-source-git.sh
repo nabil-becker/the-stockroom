@@ -9,6 +9,13 @@
 #                                         contents as the layer root
 #   registry-source-git version <layer> url=<url> (branch=|tag=|commit=)<ref> [auth.*=...]
 #                                         the commit the ref names now (git ls-remote)
+#   registry-source-git latest <layer> url=<url> (branch=|tag=|commit=)<ref> [auth.*=...]
+#                                         (2.8.0) what the pin could move to, one line: <wanted> TAB <latest>.
+#                                         tag: the newest tag of the same shape (v1.2.3 or 1.2.3, no
+#                                         pre-release); wanted stays in the pinned major, latest may
+#                                         cross it; a tag of another shape (stable, 2026-01) gives - TAB -.
+#                                         commit: the commit the remote's default branch names now, both
+#                                         columns. branch: the commit the branch names now, both columns.
 #   registry-source-git supports          the verbs it implements
 #
 # path=<folder> (optional): a folder of the repository, relative, no .. and not absolute. Only that
@@ -30,11 +37,12 @@ die() { local rc="$1"; shift; printf 'registry-source-git: %s\n' "$*" >&2; exit 
 
 verb="${1:-}"; [ $# -gt 0 ] && shift
 case "$verb" in
-  supports) printf 'fetch\nversion\nsupports\n'; exit 0 ;;
+  supports) printf 'fetch\nversion\nlatest\nsupports\n'; exit 0 ;;
   fetch) [ $# -ge 2 ] || die 2 "usage: fetch <layer> <dest> url=<url> branch=|tag=|commit=<ref>"; layer="$1" dest="$2"; shift 2 ;;
   version) [ $# -ge 1 ] || die 2 "usage: version <layer> url=<url> branch=|tag=|commit=<ref>"; layer="$1"; shift ;;
-  '') die 2 "usage: registry-source-git fetch|version|supports ..." ;;
-  *) die 3 "verb '$verb' is not supported (fetch, version, supports)" ;;
+  latest) [ $# -ge 1 ] || die 2 "usage: latest <layer> url=<url> branch=|tag=|commit=<ref>"; layer="$1"; shift ;;
+  '') die 2 "usage: registry-source-git fetch|version|latest|supports ..." ;;
+  *) die 3 "verb '$verb' is not supported (fetch, version, latest, supports)" ;;
 esac
 
 url='' reftype='' ref='' atype=basic auser=git asecret='' fpath=''
@@ -102,7 +110,31 @@ remote_commit() {
   printf '%s\n' "$sha"
 }
 
+# newest_tag: the pinned tag's newer siblings, as "wanted<TAB>latest" (see the header)
+newest_tag() {
+  local prefix='' cur out cands major w l
+  case "$ref" in v*) prefix=v ;; esac
+  cur="${ref#"$prefix"}"
+  if ! [[ "$cur" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then printf -- '-\t-\n'; return 0; fi
+  out="$(git ls-remote --tags --refs "$url" 2>"$tmp/err")" || return 1
+  major="${cur%%.*}"
+  cands="$(printf '%s\n' "$out" | awk '{ sub("refs/tags/", "", $2); print $2 }' | grep -E "^${prefix}[0-9]+(\.[0-9]+)*\$" || true)"
+  cands+=$'\n'"$ref"
+  l="$(printf '%s\n' "$cands" | grep . | sort -uV | tail -n 1)"
+  w="$(printf '%s\n' "$cands" | grep -E "^${prefix}${major}(\.|\$)" | sort -uV | tail -n 1)"
+  printf '%s\t%s\n' "$w" "$l"
+}
+
 case "$verb" in
+  latest)
+    case "$reftype" in
+      tag) newest_tag || die 1 "layer $layer: cannot list tags of $url: $(grep -m 1 . "$tmp/err")" ;;
+      branch) sha="$(remote_commit)" || die 1 "layer $layer: cannot read $reftype $ref: $(grep -m 1 . "$tmp/err")"; printf '%s\t%s\n' "$sha" "$sha" ;;
+      commit)
+        sha="$(git ls-remote "$url" HEAD 2>"$tmp/err" | awk 'NR == 1 { print $1 }')"
+        [ -n "$sha" ] || die 1 "layer $layer: cannot read the default branch of $url: $(grep -m 1 . "$tmp/err")"
+        printf '%s\t%s\n' "$sha" "$sha" ;;
+    esac ;;
   version)
     remote_commit || die 1 "layer $layer: cannot read $reftype $ref: $(grep -m 1 . "$tmp/err")" ;;
   fetch)
