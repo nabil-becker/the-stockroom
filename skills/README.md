@@ -3,10 +3,12 @@
 The stockroom's skills use **onion architecture**: rings around a core, where dependencies only
 point inward. Each ring is a **tier**.
 
-| Tier | What it is | May use |
-|---|---|---|
-| **Experience** (outer) | What a person asks for: it shapes what they see, or runs a job start to finish | Experience, primitive |
-| **Primitive** (core) | One building block: one rule, standard or tool | Primitive |
+| Tier | What it is | Written as | May use |
+|---|---|---|---|
+| **Experience** (outer) | How it meets a person: what they see, how they are asked, how they are spoken to | the skill's text | any tier |
+| **State machine** | Where you are and which moves are allowed, for a job run start to finish | Mermaid `stateDiagram-v2` | state machine, transition, primitive |
+| **Transition** | The workflow of one move: what to do first, what next, which primitive to call | BPMN | transition, primitive |
+| **Primitive** (core) | One building block: one rule, standard or tool | the skill's text | primitive |
 
 A skill that wraps one tool, such as `archify-artifact`, is a primitive, because other skills build
 on it. Textbook onion architecture puts tools in the outer ring; only its dependency rule is used here.
@@ -14,13 +16,32 @@ on it. Textbook onion architecture puts tools in the outer ring; only its depend
 "Tier" says what a skill does. "Layer" keeps its component-registry meaning (ADR-0063): who owns a
 version of it.
 
+## Why it is organised this way
+
+This is not an application, but the organisation has a purpose. When you build, change or add a skill, these are
+the principles to hold to.
+
+| Principle | Why |
+|---|---|
+| **States are hooks.** Name where you are. | A state can start processes and raise events, which is what lets this scale. |
+| **Do not rebuild what is underneath.** | A skill fluid and configurable enough recreates the harness or model it abstracts (the inner-platform effect). |
+| **The request is the target.** Work backwards from examples. | Desired state is specification by example, as are tests, infrastructure as code and well-formed issues. |
+| **Out of the loop.** The agent builds; the person critiques. | Iterating on a working prototype is how the MVP is reached. |
+| **Always show the next moves.** | A known state has known ways out, so the person never has to guess. |
+| **A process flow, not a security control.** | The harness does security. |
+| **People over process.** Catch it, say why, ask. | A plain yes carries on. The catch builds trust that it will be caught next time, without stopping work. |
+| **Stop outside understood ground**, and allow an exception. | Where the practice is not documented or certified, the flow may not be valid. The friction gets it fixed. |
+| **Personalization is parameters.** | Another person changes the values, not the structure. |
+| **Crawl, walk, run.** | Write the state down before building anything that reacts to it. |
+| **Measure it.** Each skill says what can be tracked, and where that goes. | A metric is worthless without a flow that uses it, so name that flow too. Tracking is offered, not enforced, and values change only on a real signal. The destination is a setting, and is private. |
+
 ## Rules
 
 1. A skill may use skills in its own tier or further in. It never reaches outward.
 2. No loops: two skills never depend on each other, directly or through others.
 3. Each `SKILL.md` declares its tier, and the skills it uses, in its front matter.
 4. The index below lists every skill by tier.
-5. An experience skill that runs a job start to finish follows the [flow contract](#flow-contract).
+5. A state-machine skill that runs a job start to finish follows the [flow contract](#flow-contract).
 
 `task skills:check` enforces these, and CI runs it.
 
@@ -67,12 +88,12 @@ a check from a judgment, so review reads the "Done when" column.
 
 Add one between the two only when a real case needs it:
 
-- **Process:** two or more experience skills share the same flow.
 - **Infra or system:** one group of primitives clearly builds on another, so the core splits in two.
 
 ## Personalization
 
-Personalization cuts across both tiers; it is not a tier.
+Personalization is parameterization for people: the values a person sets, as parameters are the values a
+program takes. It cuts across every tier and is not a tier.
 
 1. It changes how a skill behaves, never its tier or what it may use.
 2. Personalize experience skills freely and primitives rarely. The owner of a primitive locks the
@@ -88,8 +109,6 @@ Personalization cuts across both tiers; it is not a tier.
 | Skill | Uses |
 |---|---|
 | [`liz-analysis-package`](liz-analysis-package/SKILL.md) | - |
-| [`liz-chronicle`](liz-chronicle/SKILL.md) | `liz-friction` |
-| [`liz-ledger-review`](liz-ledger-review/SKILL.md) | - |
 | [`liz-support`](liz-support/SKILL.md) | `liz-friction` |
 | [`liz-view-c4`](liz-view-c4/SKILL.md) | `liz-std-c4`, `archify-artifact` |
 | [`liz-view-change-flow`](liz-view-change-flow/SKILL.md) | `liz-std-change-flow` |
@@ -99,7 +118,19 @@ Personalization cuts across both tiers; it is not a tier.
 | [`liz-view-network`](liz-view-network/SKILL.md) | `liz-std-network`, `archify-artifact` |
 | [`liz-view-state`](liz-view-state/SKILL.md) | `liz-std-state`, `archify-artifact` |
 | [`liz-view-workflows`](liz-view-workflows/SKILL.md) | `liz-std-workflows`, `archify-artifact` |
+
+### State machine
+
+| Skill | Uses |
+|---|---|
+| [`liz-chronicle`](liz-chronicle/SKILL.md) | `liz-friction` |
+| [`liz-ledger-review`](liz-ledger-review/SKILL.md) | - |
 | [`pr-lifecycle`](pr-lifecycle/SKILL.md) | - |
+
+### Transition
+
+| Skill | Uses |
+|---|---|
 
 ### Primitive
 

@@ -4,7 +4,7 @@ description: Turns the Friction and open-decision lines of docs/ledger.md into B
 allowed-tools: Read, Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh issue create:*), Bash(gh issue comment:*), Bash(gh search issues:*), Bash(git remote get-url:*)
 metadata:
   version: "1.1.0"
-  tier: experience
+  tier: state-machine
   runs: job
 ---
 

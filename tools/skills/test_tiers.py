@@ -82,6 +82,15 @@ class TiersTest(unittest.TestCase):
         self.skill("base", "primitive", "view")
         self.refused("a primitive skill uses view")
 
+    def test_uses_points_inward_through_all_four_tiers(self):
+        self.skill("step", "transition", "base")
+        self.skill("machine", "state-machine", "step base")
+        self.skill("view", "experience", "machine")
+        self.assertEqual(self.run_tool("index")[0], 0)
+        self.assertIn("### State machine", (self.root / tiers.INDEX).read_text())
+        self.skill("step", "transition", "machine")
+        self.refused("a transition skill uses machine")
+
     def test_refuses_a_loop_through_others(self):
         self.skill("a", "primitive", "b")
         self.skill("b", "primitive", "c")
@@ -103,8 +112,9 @@ class TiersTest(unittest.TestCase):
         self.assertEqual(self.run_tool("index")[0], 0)
         self.assertIn("(../personal/me/skills/mine/SKILL.md)", (self.root / tiers.INDEX).read_text())
 
-    def job(self, flow, tier="experience"):
+    def job(self, flow, tier="state-machine"):
         self.skill("view", tier, "base", body=flow, runs="job")
+        self.run_tool("index")
 
     def test_accepts_a_complete_flow(self):
         self.job(FLOW.replace("the tests exit 0", "`task test \\| tail` exits 0"))
@@ -135,7 +145,7 @@ class TiersTest(unittest.TestCase):
 
     def test_refuses_runs_on_a_primitive_or_with_another_value(self):
         self.skill("base", "primitive", body=FLOW, runs="job")
-        self.refused("only an experience skill runs a job")
+        self.refused("only a state-machine skill runs a job")
         self.skill("base", "primitive", runs="nightly")
         self.refused("metadata.runs is nightly")
 
