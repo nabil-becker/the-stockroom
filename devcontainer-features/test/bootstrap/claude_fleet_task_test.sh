@@ -25,7 +25,7 @@ printf '%s' "$SESSIONS_B64" | base64 -d > "$FLEET_OUT/sessions"
 echo "$*" > "$FLEET_OUT/args"
 FAKE
 chmod +x "$T/bin/claude-fleet"
-sessions='solis|HOST_SESSION_SOLIS|rooms/solis|--model sonnet
+sessions='abc|HOST_SESSION_ABC|rooms/abc|--model sonnet
 atlas|HOST_SESSION_ATLAS|rooms/atlas|'
 cat > "$T/repo/Taskfile.yml" <<YAML
 version: '3'
@@ -34,7 +34,7 @@ includes:
     taskfile: '$yml'
     vars:
       SESSIONS: |
-        solis|HOST_SESSION_SOLIS|rooms/solis|--model sonnet
+        abc|HOST_SESSION_ABC|rooms/abc|--model sonnet
         atlas|HOST_SESSION_ATLAS|rooms/atlas|
 YAML
 printf "version: '3'\nincludes:\n  devcontainer: '%s'\n" "$yml" > "$T/repo/NoSessions.yml"

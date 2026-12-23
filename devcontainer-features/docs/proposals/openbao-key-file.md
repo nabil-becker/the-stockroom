@@ -5,7 +5,7 @@ The password-reset task (`task openbao:password`, openbao 1.4.0) stays the stopg
 
 Who this serves: the Operator, as the engineer who runs the `openbao` Feature in server mode in this
 devhost and today types two unseal shares after every start and a password every sitting; and the
-maintainers of the office and DSNP repositories, who adopt the `openbao` Feature and the launcher
+maintainers of the office and project ABC repositories, who adopt the `openbao` Feature and the launcher
 (`task devcontainer:*`) and would get the key file as an option they choose, never as a change of
 default.
 

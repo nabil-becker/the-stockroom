@@ -85,8 +85,8 @@ The theme is a label layer, as ADR 0004 sets for themes. The analogy shapes the 
 The earlier iterations are not reconstructed (the Operator, 2026-10-16). The series tells what happened:
 
 - **Iteration 1 (client engagement)** produced one document, the article "From Seed to Tree". It is kept exactly as it was used, never rewritten.
-- **Iteration 2 (DSNP)** was bootstrapped from that article almost at once, before any package existed: DSNP read it. The first package carries the article as DSNP received it.
-- **Iteration 3 (this repository)** was bootstrapped after DSNP's success. It started from no package and no article. Its way of working was ported by reading the two earlier repositories directly (commit `ff21f35`, 2026-10-15; `docs/iterations.md`, "Where this iteration's devhost comes from"). No record shows the article was read here.
+- **Iteration 2 (project ABC)** was bootstrapped from that article almost at once, before any package existed: project ABC read it. The first package carries the article as project ABC received it.
+- **Iteration 3 (this repository)** was bootstrapped after project ABC's success. It started from no package and no article. Its way of working was ported by reading the two earlier repositories directly (commit `ff21f35`, 2026-10-15; `docs/iterations.md`, "Where this iteration's devhost comes from"). No record shows the article was read here.
 - **This repository exports the first package:** the first foundation, the first seed. Its white paper names the concepts that came over from iterations 1 and 2, so the lineage is recorded once, in the paper, not in rebuilt payloads.
 - The other projects are only aligned on the story. They produce nothing for it.
 
@@ -96,11 +96,11 @@ The lineage as it happened, with the life label beside each plain name:
 flowchart LR
   I1["Iteration 1<br/>client engagement<br/>(first life, before seeds)"]
   A["Article<br/>From Seed to Tree"]
-  I2["Iteration 2<br/>DSNP<br/>(first life, before seeds)"]
+  I2["Iteration 2<br/>project ABC<br/>(first life, before seeds)"]
   I3["Iteration 3<br/>this repository<br/>(the first seed-bearing tree)"]
   P1["First package<br/>the first seed"]
   I1 -->|produced| A
-  A -->|"read by DSNP, no package"| I2
+  A -->|"read by project ABC, no package"| I2
   I1 -.->|"read directly"| I3
   I2 -.->|"read directly"| I3
   I3 -->|exports| P1

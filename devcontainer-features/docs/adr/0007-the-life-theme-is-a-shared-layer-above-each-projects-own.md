@@ -8,7 +8,7 @@
 
 ## Context
 
-The way of working is tried in a series of projects: the office, DSNP, and this repository, each
+The way of working is tried in a series of projects: the office, project ABC, and this repository, each
 an iteration. This repository will export the first iteration package, and the proposal
 (`docs/proposals/iteration-package.md`) needed words for the series itself: what an iteration
 hands on, what it produces, what changes the foundation and what proves a one-off. ADR-0004

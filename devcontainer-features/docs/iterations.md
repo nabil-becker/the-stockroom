@@ -22,7 +22,7 @@ of a pyramid; each project iteration defines that foundation further.
                     └────────────▲─────────────┘
           ┌──────────────────────┼──────────────────────┐
      white paper 1          white paper 2          white paper 3      … more
-     client engagement      DSNP                   devcontainer-features
+     client engagement      project ABC            devcontainer-features
      (the office)                                  (this repo)
           └──────────── each iteration builds on the last ────────────┘
 ```
@@ -30,7 +30,7 @@ of a pyramid; each project iteration defines that foundation further.
 | Iteration | Project | White paper |
 |---|---|---|
 | 1 | Client engagement (the office consumer) | written: "From Seed to Tree", not kept in this repository |
-| 2 | DSNP | none: bootstrapped from paper 1; the third paper names what came from it (ADR 0008) |
+| 2 | project ABC | none: bootstrapped from paper 1; the third paper names what came from it (ADR 0008) |
 | 3 | devcontainer-features (this repository) | when the Operator calls it; the first to export a package (`docs/proposals/iteration-package.md`) |
 
 ## Where this iteration's devhost comes from

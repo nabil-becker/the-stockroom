@@ -10,7 +10,7 @@
 
 Two consumers asked for an SSH certificate authority (openbao 1.6.0, pull request 184, backlog id
 `openbao-ssh-ca`). AOF's packet-relay signs each stack instance's relay key so that the receiving
-stack can trust it (AOF rulings D94 and D95). The KGO Office wants its register writer keys trusted
+stack can trust it (AOF rulings D94 and D95). The ABC Office wants its register writer keys trusted
 by one CA once per register, instead of every machine's key one by one. Both verify with stock
 OpenSSH: `ssh-keygen -Y verify` against `cert-authority` lines, with expiry. The CA's private key
 must live in OpenBao and never leave it (`src/openbao/NOTES.md`, "SSH certificate authority").
@@ -54,7 +54,7 @@ another), with an ed25519 CA generated inside OpenBao.
    variables). Ruled by the Operator.
 7. **Exact GUID forms.** A `<guid>` pattern token is exactly a lowercase 8-4-4-4-12 GUID with
    hex digits `0-9a-f`, nothing before or after it: no upper case, no short or long form. `<guid>`
-   and `*` are the pattern syntax of every role. As committed to AOF and the KGO Office (ca84a92).
+   and `*` are the pattern syntax of every role. As committed to AOF and the ABC Office (ca84a92).
 8. **No certificate names `operator`.** `ca:init` and `ca:role` refuse an `ALLOWED` that would admit
    the principal `operator` (`*`, `op*`, `operator`, in any capitalisation), and `sign` refuses it
    under any role, also a role made outside the task. The Operator's login is never a user a

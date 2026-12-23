@@ -12,7 +12,7 @@ or written into each skill (which commits a personal taste to a public repo).
 | Kind | Example | Who it binds | Where it lives today | Committed? |
 |---|---|---|---|---|
 | Project rule | PRs only, DCO sign-off, bump the Feature version | everyone | `CLAUDE.md`, `PROCESS.md` | yes |
-| Fact about the repo | consumers are the office and DSNP; `main` is protected | everyone, as information | `CLAUDE.md`, `README.md`, ADRs | yes |
+| Fact about the repo | consumers are the office and project ABC; `main` is protected | everyone, as information | `CLAUDE.md`, `README.md`, ADRs | yes |
 | **Preference** | name items by description; delegate to cons; show C4 diagrams in the terminal | one person (the Operator), wherever they work | auto-memory (this repo only) | **never** |
 
 Test: if a second engineer joined, would it bind them? Yes: project rule. No, it is how this person

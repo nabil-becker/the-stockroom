@@ -354,7 +354,7 @@ flowchart LR
   subgraph external-zone-reg["Feature registry (GHCR)"]
     feature-registry["ghcr.io/.../devcontainer-features/id"]
   end
-  consuming-repo["Consuming repos: office, DSNP"]
+  consuming-repo["Consuming repos: office, project ABC"]
   devhost -->|verify before commit| external-tests
   devhost -->|push branch, open PR| external-github
   external-github -->|runs| external-checks

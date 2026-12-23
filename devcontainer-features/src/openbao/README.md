@@ -910,7 +910,7 @@ time: a record that holds the same key is skipped, one that holds another key is
 An SSH certificate authority whose private key lives in OpenBao and never leaves it. It was asked
 for by two consumers: AOF (the agentic-operating-framework's tooling agent), whose packet-relay
 signs each stack instance's relay key so that the receiving stack can trust it (rulings D94 and
-D95), and the KGO Office, which wants register writer keys (the signed ledgers and the backlog kept
+D95), and the ABC Office, which wants register writer keys (the signed ledgers and the backlog kept
 with `agentic-register`) to be trusted by one CA once per register instead of one key at a time. Both
 verify with stock OpenSSH: `ssh-keygen -Y verify` against `cert-authority` lines. The decisions and
 the options weighed are in [ADR 0059](../../docs/adr/0059-an-openbao-ssh-certificate-authority-signs-for-the-operator-only-with-roles-of-principal-patterns.md).
@@ -1258,7 +1258,7 @@ Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature 
 
 - **An SSH certificate authority in OpenBao**, for the two consumers that asked: AOF (the
   agentic-operating-framework's tooling agent; its packet-relay signs each stack instance's relay key
-  with it, rulings D94 and D95) and the KGO Office (one CA for its register writer keys, so a register
+  with it, rulings D94 and D95) and the ABC Office (one CA for its register writer keys, so a register
   trusts the CA once instead of every machine's key one by one). The CA's private key lives in OpenBao
   and never leaves it: no task and no `dcf-secret` name returns it. Verification is stock OpenSSH:
   `ssh-keygen -Y verify` against `cert-authority` lines, with expiry.

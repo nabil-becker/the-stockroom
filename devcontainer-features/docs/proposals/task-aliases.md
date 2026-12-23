@@ -161,7 +161,7 @@ Smallest first. Each is its own change with `task docs`.
 | 3 | `--json`, the "aliases: N ok, M broken" line in `go-task:registered`, the report file | 1.3.1 |
 | 4 | The host folder: launcher variable, bind mount, third layer (this repository's devcontainer-cli Feature and bootstrap; with the personalization decision) | 1.4.0, and devcontainer-cli |
 
-Then the consumers adopt: the office and DSNP pin the new go-task, add the option and (optionally) a team file. A release is due after slice 2; the Operator starts it.
+Then the consumers adopt: the office and project ABC pin the new go-task, add the option and (optionally) a team file. A release is due after slice 2; the Operator starts it.
 
 ## 12. Open questions
 
@@ -170,7 +170,7 @@ Items 1 to 3 were decided on 2026-10-28 (section 1). Items 4 to 8 are settled wh
 1. **Theme words in a committed team file** (section 9): plain words only in the team file, theme words personal? Recommended yes.
 2. **Parser:** a YAML reader is needed and the base images have none. Recommended: `yq` (one pinned, verified Go binary, as `task` is), which also reads `task --list-all --json`. Alternatives: python3 (not on every base image) or a restricted line format (fragile). This is why `taskAliases` is off by default.
 3. **Default for `taskAliases`:** off (recommended, because of the extra download) or on.
-4. **Finding the workspace and the root Taskfile at start:** the post-start hook runs in the workspace folder; to confirm it is also the folder of the root Taskfile in both consumers (the office, DSNP).
+4. **Finding the workspace and the root Taskfile at start:** the post-start hook runs in the workspace folder; to confirm it is also the folder of the root Taskfile in both consumers (the office, project ABC).
 5. **Include aliases:** whether Task's JSON listing exposes them; if not, the generator reads the root Taskfile's `includes:` itself (section 7); also what Task does when a wrapper has the same name as an include alias (the slice 1 tests answer this).
 
    **Answered (slice 1, Task 3.54.0, tested in `test/go-task/unit/aliases_test.sh`).** (4) The generator resolves the team file against the root Taskfile's folder, read from the `location` of `task --list-all --json`, so it does not depend on the hook's working directory (it also works from a sub folder); that both consumers keep the root Taskfile in the workspace folder is not checked here (their repositories are outside this checkout). (5) The JSON listing does expose include aliases: with `includes: dc: {aliases: [dcx]}` the task `dc:up` lists `"aliases": ["dcx:up"]`, so the generator needs no `yq` read of `includes:`. A wrapper named like an included task (`dc:up`) or like a root task makes Task fail every run (exit 203, "Found multiple tasks"), so those are refused; a wrapper named like a task alias (`rl`, `dcx:up`) does not fail but silently takes the name over from the alias, so it is refused too. Nested flatten (`features.yml` flattening the aliases file) works. Also found: a call's `vars:` do not override a static `vars:` default of the target in Task 3.54 (`{{.P | default ...}}` in the target does take them); NOTES says so.

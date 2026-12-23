@@ -11,7 +11,7 @@
 # the bootstrap task passes it): one line per session,
 #   name|session-variable|dir|extra claude args
 # name is a label, session-variable the name of the variable holding the
-# session's UUID (HOST_SESSION_SOLIS, say), dir the folder the session works in
+# session's UUID (HOST_SESSION_ABC, say), dir the folder the session works in
 # (relative to the current directory), the extra args are split on whitespace
 # (no quoting) and handed to claude-host after --bg. Blank lines and lines
 # starting with # are skipped.
