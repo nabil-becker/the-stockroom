@@ -17,8 +17,6 @@ and publish a board. It takes over from the `operator-style` skill
 - Check that the host is reachable before you promise a URL. If it is not, say so and use the next
   choice in section 2.
 - If nothing fits, say so and hand over one self-contained HTML file.
-- On the KGO Workshop, post later versions with `--id`, so the URL stays the same. A page expires 12
-  hours after its last post, or at the cluster's nightly stop if that comes first.
 - Never put a Workshop URL or id in a commit, issue or pull request. Whoever has it can replace the page.
 
 ## More than one page
