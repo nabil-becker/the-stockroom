@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:stockroom:flow">
+  <process id="close-tally" isExecutable="false">
+    <startEvent id="start"/>
+    <task id="t1" name="Add the session lines"/>
+    <task id="t2" name="Roll up every 10 sessions"/>
+    <exclusiveGateway id="g" name="A form missed over 40%?"/>
+    <endEvent id="yes" name="Propose one change"/>
+    <endEvent id="no" name="Nothing to change"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="t1"/>
+    <sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/>
+    <sequenceFlow id="f3" sourceRef="t2" targetRef="g"/>
+    <sequenceFlow id="f4" sourceRef="g" targetRef="yes"/>
+    <sequenceFlow id="f5" sourceRef="g" targetRef="no"/>
+  </process>
+</definitions>
