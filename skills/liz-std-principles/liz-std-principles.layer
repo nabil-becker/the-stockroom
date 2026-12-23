@@ -1,0 +1,9 @@
+; The component-registry layer for skills/liz-std-principles (devcontainer-features ADR-0063, ADR-0079).
+; Consumers pin this item's tag with `path: skills/liz-std-principles`, so this folder is the layer root.
+; A primitive: its text and files are locked, so a stack or personal layer cannot change the principles.
+; Permissions (allowed-tools in SKILL.md) always come from the lowest layer, which is this one.
+[skills/liz-std-principles]
+body:text = @file SKILL.md
+files:value = @dir resources
+lock body
+lock files

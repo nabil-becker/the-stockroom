@@ -1,0 +1,7 @@
+; The component-registry layer for skills/liz-view-change-flow (devcontainer-features ADR-0063, ADR-0079).
+; Consumers pin this item's tag with `path: skills/liz-view-change-flow`, so this folder is the layer root.
+; A view: nothing is locked, so a stack or personal layer may reword or replace it
+; (for example `[skills/liz-view-change-flow] @replace` with its own body). The rules stay in liz-std-change-flow.
+[skills/liz-view-change-flow]
+body:text = @file SKILL.md
+files:value = @dir resources

@@ -1,0 +1,7 @@
+; The component-registry layer for skills/liz-support (devcontainer-features ADR-0063, ADR-0079).
+; Consumers pin this item's tag with `path: skills/liz-support`, so this folder is the layer root.
+; Not a Practice primitive: nothing is locked, so a stack or personal layer may replace it
+; (`[skills/liz-support] @replace`), for example to keep the backlog in another tracker.
+; Permissions (allowed-tools in SKILL.md) always come from the lowest layer, which is this one.
+[skills/liz-support]
+body:text = @file SKILL.md
