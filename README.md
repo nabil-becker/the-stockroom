@@ -117,6 +117,18 @@ through component-registry `outputs:` (2.6.0, ADR 0100), writes them to
 `$CLAUDE_CONFIG_DIR/rules/registry.md`. The registry never overwrites a file it did not write;
 `task component-registry:explain -- outputs` says what it did.
 
+`personal/nabil/hooks/` holds Claude Code hooks that keep session notes through compaction. The
+registry does not install them. Run this once per workspace, from a clone of this repository:
+
+```sh
+python3 personal/nabil/hooks/install.py
+```
+
+It copies `session-notes.py` to `$CLAUDE_CONFIG_DIR/hooks/` (`~/.claude/hooks/` if that is unset)
+and adds two hooks to the user `settings.json`: one tells the compaction summary what to keep, one
+reminds the agent afterwards where the notes and transcript are. Run it again after the script
+changes.
+
 ## Artifact versions
 
 Each independently versioned artifact has a [Semversioner](https://github.com/raulgomis/semversioner)

@@ -146,8 +146,19 @@ In a build session, also give work to subagents by default. Keep the decisions i
 - A message that starts with "stake" is a note the operator is saving for session close, such as
   "stake: the login step failed twice".
 - Do not act on it, answer it or expand it. Keep working on the task.
+- Writing it to the session notes file (below) is the one thing you do with it.
 - If a reply is needed, say only "ack.".
 - At session close, review every stake note with the friction.
+
+**Session notes file**
+
+Compaction can drop or blur what only the chat holds. So keep a file for each session:
+`$CLAUDE_CONFIG_DIR/session-notes/$CLAUDE_CODE_SESSION_ID.md` (outside Claude Code, any per-session
+file that lasts).
+
+- As it happens, add one line for each stake note (word for word), each correction from the
+  operator, and each failure, stall or workaround.
+- Leave out secrets, personal details and client material.
 
 The aim is that each session ends as a clean record of one task, so later tools can read it for
 memory.
@@ -161,6 +172,10 @@ When the operator says they are closing the session:
 
 1. Review the session for friction: things that stalled, failed, needed a workaround, or that the
    operator had to correct. Include every stake note from the session.
+   - Read the session notes file (section 4).
+   - If the session was compacted, also search the full transcript for stake notes, corrections and
+     failures. Do not rely on the summary. In Claude Code the transcript is
+     `$CLAUDE_CONFIG_DIR/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`.
 2. File each item as a sub-issue of the artifact tracker it feeds, not of
    `nabil-becker/the-stockroom#73`. For example, `nabil-becker/the-stockroom#104` is the tracker for
    the AGENTS.md-style doc and `#105` for the default prompt. The description of #73 lists all the
