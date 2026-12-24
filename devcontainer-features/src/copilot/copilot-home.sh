@@ -15,21 +15,30 @@
 #            recorded at build (_REMOTE_USER, else _CONTAINER_USER), else the account with uid 1000
 #
 # Where the state lives, in order (F is the Feature path, /var/lib/devcontainer-features/copilot,
-# which containerEnv names as COPILOT_HOME):
+# which containerEnv names as COPILOT_HOME; "on a volume" means F, or its nearest existing parent,
+# sits on a mount other than /, such as a Coder workspace's volume at /var/lib/devcontainer-features):
 #   1. COPILOT_HOME set to another path (a repo's own choice): that path.
-#   2. F is a symbolic link (an earlier run redirected it): F, and the folder it points to.
-#   3. F is a mount (the Feature's named volume, or a bind mount a repo put there) and usable: F,
-#      with ~/.copilot linked to it (a real ~/.copilot is copied in without overwriting, then kept
-#      beside it as ~/.copilot.before-copilot-feature).
-#   4. Otherwise (Envbuilder ignores Feature mounts, so F is a folder of the image or missing):
+#   2. F is a symbolic link to ~/.copilot (an earlier run redirected it) and F is on a volume: the
+#      state is moved onto the volume once, with root or passwordless sudo and only while no copilot
+#      of the user runs: copied, compared, F made a real folder, ~/.copilot replaced by a link to F,
+#      then the old folder removed. Any failure leaves the link as it was. Then as in 4.
+#   3. F is a symbolic link (an earlier run redirected it, and 2 did not move it): F, and the folder
+#      it points to.
+#   4. F is a mount (the Feature's named volume, or a bind mount a repo put there) and usable, or F is
+#      missing or a folder on a volume and can be made usable: F, with ~/.copilot linked to it (a
+#      real ~/.copilot is copied in without overwriting, then kept beside it as
+#      ~/.copilot.before-copilot-feature).
+#   5. Otherwise (Envbuilder ignores Feature mounts, so F is a folder of the image or missing):
 #      ~/.copilot. With root or passwordless sudo, F becomes a link to it, so every process that
 #      reads containerEnv agrees; without, login shells export COPILOT_HOME=~/.copilot (the
 #      profile.d snippet) and a one-line hint says how to make it hold for everything else.
 # A mount that stays unusable (owned by someone else, no root to fix it) is said in one line with
 # the command that fixes it, and login shells fall back to ~/.copilot meanwhile.
 #
-# Test seams: COPILOT_FEATURE_HOME replaces F; COPILOT_FEATURE_MOUNTED=yes|no replaces the mount
-# check; COPILOT_FEATURE_OPTIONS replaces the options file install.sh writes.
+# Test seams: COPILOT_FEATURE_HOME replaces F; COPILOT_FEATURE_MOUNTED replaces the mount checks:
+# yes (F is a mount), parent (F is not a mount but is on a volume) or no (neither);
+# COPILOT_FEATURE_RUNNING=yes|no replaces the check for a running copilot (pgrep);
+# COPILOT_FEATURE_OPTIONS replaces the options file install.sh writes.
 set -u
 
 F="${COPILOT_FEATURE_HOME:-/var/lib/devcontainer-features/copilot}"
@@ -91,11 +100,31 @@ H="$home/.copilot"
 
 # ------------------------------------------------------------- helpers ----
 is_mounted() { # <dir>: a mount point (volume or bind), not a folder of the image
-  case "${COPILOT_FEATURE_MOUNTED:-}" in yes) return 0 ;; no) return 1 ;; esac
+  case "${COPILOT_FEATURE_MOUNTED:-}" in yes) return 0 ;; no | parent) return 1 ;; esac
   [ -d "$1" ] && [ ! -L "$1" ] || return 1
   if command -v mountpoint >/dev/null 2>&1 && mountpoint -q "$1" 2>/dev/null; then return 0; fi
   if command -v findmnt >/dev/null 2>&1 && [ "$(findmnt -no TARGET --target "$1" 2>/dev/null | head -n 1)" = "$1" ]; then return 0; fi
   [ "$(stat -c %d "$1" 2>/dev/null)" != "$(stat -c %d "$(dirname "$1")" 2>/dev/null)" ]
+}
+
+on_volume() { # <path>: the path, or its nearest existing parent, sits on a mount other than /
+  case "${COPILOT_FEATURE_MOUNTED:-}" in yes | parent) return 0 ;; no) return 1 ;; esac
+  local d="$1" t
+  [ -d "$d" ] && [ ! -L "$d" ] || d="$(dirname "$d")"
+  while [ ! -d "$d" ] && [ "$d" != / ]; do d="$(dirname "$d")"; done
+  if command -v findmnt >/dev/null 2>&1; then
+    t="$(findmnt -no TARGET --target "$d" 2>/dev/null | head -n 1)"
+    if [ -n "$t" ]; then [ "$t" != / ]; return; fi
+  fi
+  [ "$(stat -L -c %d "$d" 2>/dev/null)" != "$(stat -c %d / 2>/dev/null)" ]
+}
+
+copilot_running() { # a copilot of the user runs (or that cannot be told: then the state is not moved)
+  case "${COPILOT_FEATURE_RUNNING:-}" in yes) return 0 ;; no) return 1 ;; esac
+  command -v pgrep >/dev/null 2>&1 || return 0
+  # Copilot's process name is not "copilot" (it is a thread's), so its command line is matched.
+  pgrep -u "$uid" -f '^([^ ]*/)?copilot( |$)' >/dev/null 2>&1
+  [ $? -ne 1 ]
 }
 
 usable() { # <dir>: the user can keep state in it (checked as the user, or by owner and mode for root)
@@ -159,6 +188,37 @@ link_home() { # ~/.copilot -> F, so tools that look there find the same state
   as_user_link "$F" "$H" && say "$H links to $F"
 }
 
+undo_volume_folder() { # <aside>: F back to a link to ~/.copilot, its copy removed
+  as_root mv -T "$F" "$1" 2>/dev/null && as_root ln -s "$H" "$F" 2>/dev/null
+  as_root rm -rf "$1" 2>/dev/null
+}
+
+move_to_volume() { # F links to ~/.copilot and F is on a volume: move the state onto it, or change nothing
+  local new="$F.moving" aside="$H.moved-to-feature-volume"
+  [ -e "$aside" ] && { warn "$aside exists (an earlier move stopped); state stays in $H"; return 1; }
+  warn "moving the state from $H to $F (once)"
+  as_root rm -rf "$new" 2>/dev/null || true # what an interrupted copy left; the state is still in $H
+  as_root mkdir "$new" 2>/dev/null || return 1
+  if ! as_root cp -a "$H/." "$new/" 2>/dev/null || ! as_root diff -rq --no-dereference "$H" "$new" >/dev/null 2>&1; then
+    as_root rm -rf "$new" 2>/dev/null; return 1
+  fi
+  if ! { as_root chown "$uid:$gid" "$new" 2>/dev/null && as_root chmod 700 "$new" 2>/dev/null; }; then
+    as_root rm -rf "$new" 2>/dev/null; return 1
+  fi
+  # From here each step is undone if the next fails, so the old link keeps working.
+  if ! { as_root rm -f "$F" 2>/dev/null && as_root mv -T "$new" "$F" 2>/dev/null; }; then
+    [ -e "$F" ] || [ -L "$F" ] || as_root ln -s "$H" "$F" 2>/dev/null
+    as_root rm -rf "$new" 2>/dev/null; return 1
+  fi
+  if ! { mv -T "$H" "$aside" 2>/dev/null || as_root mv -T "$H" "$aside" 2>/dev/null; }; then undo_volume_folder "$new"; return 1; fi
+  if ! as_user_link "$F" "$H"; then
+    { mv -T "$aside" "$H" 2>/dev/null || as_root mv -T "$aside" "$H" 2>/dev/null; } && undo_volume_folder "$new"
+    return 1
+  fi
+  rm -rf "$aside" 2>/dev/null || as_root rm -rf "$aside" 2>/dev/null || say "could not remove $aside (a copy of the moved state); remove it by hand"
+  say "moved the state from $H to $F; $H links to $F"
+}
+
 report() { # <dir>: the one line copilot-setup has always printed, plus the volume advice
   local d="$1" src fstype backing
   src="$(findmnt -no SOURCE --target "$d" 2>/dev/null || true)"
@@ -182,7 +242,16 @@ if [ -n "$cur" ] && [ "$cur" != "$F" ] && { [ "$cur" != "$H" ] || ! usable "$F";
   done_with "$cur"
 fi
 
-# 2. F already redirected to the user's home by an earlier run.
+# 2. F redirected to ~/.copilot by an earlier run, but F is on a volume: move the state there once.
+if [ -L "$F" ] && [ -d "$H" ] && [ ! -L "$H" ] && [ "$(readlink -f "$F")" = "$(readlink -f "$H")" ] && on_volume "$F"; then
+  if ! can_root; then note "$F links to $H but is on a volume; moving the state there needs root or passwordless sudo"
+  elif ! command -v pgrep >/dev/null 2>&1 && [ -z "${COPILOT_FEATURE_RUNNING:-}" ]; then warn "cannot tell whether copilot is running (no pgrep); state stays in $H"
+  elif copilot_running; then warn "copilot is running; state stays in ~/.copilot until the next start with no session"
+  elif ! move_to_volume; then warn "could not move the state to $F; it stays in $H, as before"
+  fi
+fi
+
+# 3. F already redirected to the user's home by an earlier run.
 if [ -L "$F" ]; then
   t="$(readlink -f "$F")"
   if prepare "$t"; then
@@ -194,7 +263,12 @@ if [ -L "$F" ]; then
   done_with "$F"
 fi
 
-# 3. The Feature's volume (or a repo's bind mount on the same target).
+# 4. The Feature's volume (or a repo's bind mount on the same target), or a folder on a volume.
+if [ ! -L "$F" ] && on_volume "$F" && ! is_mounted "$F" && prepare "$F"; then
+  report "$F"
+  link_home
+  done_with "$F"
+fi
 if is_mounted "$F"; then
   if prepare "$F"; then
     report "$F"
@@ -207,15 +281,15 @@ if is_mounted "$F"; then
   done_with "$H"
 fi
 
-# 4. No mount: the image folder, or nothing (Envbuilder). The state goes to ~/.copilot.
+# 5. No mount: the image folder, or nothing (Envbuilder). The state goes to ~/.copilot.
 if ! prepare "$H"; then
   if usable "$F"; then report "$F"; say "$H could not be made; Copilot keeps its state in the image folder $F, lost at the next rebuild"; done_with "$F"; fi
   warn "neither $F nor $H is usable by $user (is $home missing?); run: sudo mkdir -p '$F' && sudo chown $user '$F' && sudo chmod 700 '$F'"
   done_with "$F"
 fi
 if can_root; then
-  # Only a folder of the image is removed (is_mounted said no), and only after its content is safe.
-  if [ -d "$F" ] && copy_in "$F" "$H"; then as_root rm -rf "$F" 2>/dev/null || true; fi
+  # Only a folder of the image is removed (not a mount, not on a volume), and only after its content is safe.
+  if [ -d "$F" ] && ! on_volume "$F" && copy_in "$F" "$H"; then as_root rm -rf "$F" 2>/dev/null || true; fi
   as_root mkdir -p "$(dirname "$F")" 2>/dev/null || true
   if [ ! -e "$F" ] && as_root ln -s "$H" "$F" 2>/dev/null; then
     report "$H"

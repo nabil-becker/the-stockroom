@@ -9,6 +9,11 @@
 #   no mount, no root: ~/.copilot as the path, the hint on stderr only without --quiet
 #   a COPILOT_HOME of the repo's own: made and kept; the fallback given up once the Feature path works
 #   a foreign-owned mount (simulated: not writable and no root): one actionable line, ~/.copilot meanwhile
+#   a Feature folder that is not a mount but whose parent is (COPILOT_FEATURE_MOUNTED=parent, a Coder
+#     workspace volume): kept there, ~/.copilot linked to it, a folder already there not replaced
+#   an earlier run's link (Feature path -> ~/.copilot) on such a volume: the state moved onto it and
+#     ~/.copilot linked back; left as it was while copilot runs (COPILOT_FEATURE_RUNNING=yes), when
+#     the copy does not compare equal (a fake diff), the last step fails (a fake ln), or without root
 #   no token or other secret in any output
 # Part of `task lint` (`task test:copilot-unit`). HOME_SH points the test at another copy.
 set -u
@@ -125,6 +130,68 @@ rm -f "$T/bin/chmod"
 check "unusable mount: login shells use ~/.copilot" "$HOME/.copilot" "$p"
 contains "unusable mount: one actionable line, even with --quiet" "$(cat "$C/err")" "sudo chown -R $(id -un) '$F'"
 check "unusable mount: exactly one line" 1 "$(wc -l < "$C/err")"
+
+# ---- the Feature path is not a mount, but its parent is (a Coder workspace volume) ----
+fresh parent; mkdir -p "$HOME/.copilot"; echo old > "$HOME/.copilot/config.json"
+out="$(COPILOT_FEATURE_MOUNTED=parent run)"
+check "parent mount: the Feature path is a real folder, mode 700" 700 "$(test -d "$F" && ! test -L "$F" && mode "$F")"
+check "parent mount: ~/.copilot links to it" "$F" "$(readlink "$HOME/.copilot")"
+check "parent mount: a real ~/.copilot copied in" old "$(cat "$F/config.json")"
+check "parent mount: --path prints the Feature path" "$F" "$(COPILOT_FEATURE_MOUNTED=parent run --path)"
+
+fresh parent-folder; mkdir -p "$F"; echo vol > "$F/session"
+COPILOT_FEATURE_MOUNTED=parent run >/dev/null
+check "parent mount: a folder already there is kept, not replaced by a link" vol "$(test -L "$F" || cat "$F/session")"
+
+# ---- moving the state of an earlier run (Feature path -> ~/.copilot) onto the volume ----
+moved_setup() { mkdir -p "$HOME/.copilot/sub"; echo state > "$HOME/.copilot/session"; echo deep > "$HOME/.copilot/sub/f"; ln -s "$HOME/.copilot" "$F"; }
+fresh move; moved_setup
+out="$(COPILOT_FEATURE_MOUNTED=parent COPILOT_FEATURE_RUNNING=no run)"
+check "move: the Feature path is now a real folder, mode 700" 700 "$(test -d "$F" && ! test -L "$F" && mode "$F")"
+check "move: the content moved" "state deep" "$(cat "$F/session") $(cat "$F/sub/f")"
+check "move: ~/.copilot links to the Feature path" "$F" "$(readlink "$HOME/.copilot")"
+check "move: nothing left behind in the home" "" "$(find "$HOME" -mindepth 1 -maxdepth 1 ! -name .copilot)"
+check "move: nothing left beside the Feature path" "copilot" "$(ls -A "$C/var")"
+contains "move: said" "$out" "moved the state from $HOME/.copilot to $F"
+out2="$(COPILOT_FEATURE_MOUNTED=parent COPILOT_FEATURE_RUNNING=no run)"
+lacks "move: a second run moves nothing" "$out2" "moved"
+lacks "move: no token in the output" "$out$out2$(cat "$C/err")" secretvalue
+
+fresh move-running; moved_setup
+COPILOT_FEATURE_MOUNTED=parent COPILOT_FEATURE_RUNNING=yes run >/dev/null
+check "move while copilot runs: the link kept" "$HOME/.copilot" "$(readlink "$F")"
+check "move while copilot runs: the state stays in ~/.copilot" state "$(test -L "$HOME/.copilot" || cat "$HOME/.copilot/session")"
+contains "move while copilot runs: one line" "$(cat "$C/err")" "copilot is running; state stays in ~/.copilot"
+check "move while copilot runs: exactly one line" 1 "$(wc -l < "$C/err")"
+
+fresh move-fails; moved_setup
+printf '#!/bin/sh\nexit 1\n' > "$T/bin/diff"; chmod +x "$T/bin/diff" # the copy does not compare equal
+p="$(COPILOT_FEATURE_MOUNTED=parent COPILOT_FEATURE_RUNNING=no run --path)"
+rm -f "$T/bin/diff"
+check "move fails: the link kept" "$HOME/.copilot" "$(readlink "$F")"
+check "move fails: the state stays in ~/.copilot" state "$(test -L "$HOME/.copilot" || cat "$HOME/.copilot/session")"
+check "move fails: no partial copy left" "copilot" "$(ls -A "$C/var")"
+check "move fails: --path is still the Feature path" "$F" "$p"
+contains "move fails: said" "$(cat "$C/err")" "could not move the state"
+
+fresh move-late; moved_setup
+# The last step fails: ~/.copilot cannot be made a link, so the Feature path goes back to one.
+cat > "$T/bin/ln" <<'FAKE'
+#!/usr/bin/env bash
+for last; do :; done
+[ "$last" = "$HOME/.copilot" ] && exit 1
+exec /bin/ln "$@"
+FAKE
+chmod +x "$T/bin/ln"
+COPILOT_FEATURE_MOUNTED=parent COPILOT_FEATURE_RUNNING=no run >/dev/null
+rm -f "$T/bin/ln"
+check "move fails late: the link back" "$HOME/.copilot" "$(readlink "$F")"
+check "move fails late: the state back in ~/.copilot" "state deep" "$(test -L "$HOME/.copilot" || echo "$(cat "$HOME/.copilot/session") $(cat "$HOME/.copilot/sub/f")")"
+check "move fails late: nothing left beside either" "copilot " "$(ls -A "$C/var") $(find "$HOME" -mindepth 1 -maxdepth 1 ! -name .copilot)"
+
+fresh move-noroot; moved_setup
+FAKE_SUDO=deny COPILOT_FEATURE_MOUNTED=parent COPILOT_FEATURE_RUNNING=no run --quiet >/dev/null
+check "move without root: the link kept" "$HOME/.copilot" "$(readlink "$F")"
 
 # ---- never fatal ----
 fresh usage

@@ -1,0 +1,4 @@
+{
+  "type": "patch",
+  "description": "copilot-home keeps the state on the Feature path when a parent of it is a mount (a Coder workspace volume), and moves state an earlier run kept in ~/.copilot onto it, only while no copilot runs."
+}
