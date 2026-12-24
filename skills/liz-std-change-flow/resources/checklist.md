@@ -1,6 +1,6 @@
 # liz-std-change-flow checklist
 
-Source: nabil-becker/the-boardroom POL-CHANGE-FLOW 1.2.0. Report each line as met, partly met or
+Source: nabil-becker/the-boardroom POL-CHANGE-FLOW 1.3.0. Report each line as met, partly met or
 missing, with the file and line it rests on. Judge what is stated, never the words.
 
 | # | Check | Rule | Rests on |
@@ -18,6 +18,6 @@ missing, with the file and line it rests on. Judge what is stated, never the wor
 | CF-11 | A stricter old check never lapses before its replacement exists and runs | CHG-FLOW-11 | `CONTRIBUTING.md`; history of the checks |
 | CF-12 | The actions that never follow from a merge and need the operator's ruling are listed | CHG-FLOW-12 | `CONTRIBUTING.md` |
 | CF-13 | One append-only ledger entry per unit of work, with friction and resources; the hand-off ends it | CHG-FLOW-13 | `CONTRIBUTING.md` |
-| CF-14 | Secrets, PHI, a person's email address and redact-list words never go in | CHG-FLOW-14 | `CONTRIBUTING.md` |
+| CF-14 | Secrets, PHI and a person's email address never go in | CHG-FLOW-14 | `CONTRIBUTING.md` |
 | CF-15 | How to propose a change to the flow: the repository's issues, or the Office | CHG-FLOW-15 | `CONTRIBUTING.md` |
 | CF-16 | Nothing in `CONTRIBUTING.md` contradicts an item above | all | `CONTRIBUTING.md` |

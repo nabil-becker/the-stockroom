@@ -8,7 +8,7 @@ grep -q '^lock body$' "$dir/liz-std-change-flow.layer"
 grep -q '^lock files$' "$dir/liz-std-change-flow.layer"
 test -s "$dir/resources/checklist.md"
 # Every file that names the policy's version names the same one.
-policy=1.2.0
+policy=1.3.0
 grep -Fq "\`policies/POL-CHANGE-FLOW\`, version $policy" "$dir/SKILL.md"
 for file in resources/checklist.md; do
   if ! grep -Fq "POL-CHANGE-FLOW $policy" "$dir/$file"; then
@@ -27,6 +27,13 @@ done
 for file in SKILL.md resources/checklist.md; do
   if ! grep -Fq "promote one of its issues" "$dir/$file" || ! grep -Fq "take it over" "$dir/$file"; then
     echo "$file does not state CHG-FLOW-3 as of $policy" >&2
+    exit 1
+  fi
+done
+# CHG-FLOW-14 as of 1.3.0: no redact list (the operator's ruling, 2026-12-18, the-boardroom#108).
+for file in SKILL.md resources/checklist.md; do
+  if grep -Eiq "redact.list" "$dir/$file"; then
+    echo "$file still names a redact list, dropped from CHG-FLOW-14 in $policy" >&2
     exit 1
   fi
 done
