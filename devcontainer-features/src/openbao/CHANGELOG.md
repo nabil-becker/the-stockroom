@@ -8,6 +8,10 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 1.0.3 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [1.7.1] - 2026-12-24
+
+- Use neutral example names in the docs and comments.
+
 ## [1.7.0] - 2026-12-04
 
 ### Changed
