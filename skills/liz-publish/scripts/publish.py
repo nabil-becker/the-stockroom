@@ -6,6 +6,12 @@ workshop-secrets MCP injects from OpenBao (`secret/agent/publish#token`) so the 
 it. The token is never printed, logged, written to a file, or passed to another program.
 
 Usage: publish.py PATH [--id ID] [--title TITLE] [--tags a,b] [--summary S] [--author A] [--source S]
+                  [--public --confirm-public]
+
+--public posts to the public-ready instance instead (no login to view, pages live 2 hours), with the
+token from PUBLISH_PUBLIC_TOKEN (`secret/agent/publish-public#token`). It posts over plain HTTP inside
+the cluster, so its host must be a cluster service or a local port-forward. It also needs
+--confirm-public, given only after a person has said yes.
 
 Posts to the host's API v2. A new page needs a title and tags; when omitted the title is the page's
 <title> (else its first <h1>, else the file or folder name) and the tags are "agent" plus "page" or
@@ -31,6 +37,12 @@ from pathlib import Path
 DEFAULT_HOST = "publish.lab.thelizardslut.fans"
 HOST_VARIABLE = "PUBLISH_HOST"
 TOKEN_VARIABLE = "PUBLISH_TOKEN"
+PUBLIC_HOST = "web-publish.web-publish-public.svc.cluster.local:8081"
+PUBLIC_HOST_VARIABLE = "PUBLISH_PUBLIC_HOST"
+PUBLIC_TOKEN_VARIABLE = "PUBLISH_PUBLIC_TOKEN"
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+PUBLIC_WARNING = ("Public page: anyone with the URL can view it without a login, on the LAN or Tailscale, "
+                  "for 2 hours. Post nothing private.")
 MAX_FILES = 2000
 MAX_UNPACKED = 128 * 1024 * 1024
 MAX_POSTED = 32 * 1024 * 1024
@@ -55,11 +67,12 @@ class Problem(Exception):
         self.code = code
 
 
-def publish_token(environ):
-    token = environ.get(TOKEN_VARIABLE, "").strip()
+def publish_token(environ, public=False):
+    variable, secret = (PUBLIC_TOKEN_VARIABLE, "agent/publish-public#token") if public else (TOKEN_VARIABLE, "agent/publish#token")
+    token = environ.get(variable, "").strip()
     if not token:
-        raise Problem(f"{TOKEN_VARIABLE} is not set. Run this through the workshop-secrets MCP "
-                      "(run_with_secret, env {\"PUBLISH_TOKEN\": \"agent/publish#token\"}). "
+        raise Problem(f"{variable} is not set. Run this through the workshop-secrets MCP "
+                      f"(run_with_secret, env {{\"{variable}\": \"{secret}\"}}). "
                       "Nothing was posted.")
     return token
 
@@ -196,11 +209,18 @@ def metadata(path, kind, body, given, replacing):
     return fields
 
 
-def base_url(environ):
-    host = environ.get(HOST_VARIABLE, "").strip() or DEFAULT_HOST
+def base_url(environ, public=False):
+    variable, default = (PUBLIC_HOST_VARIABLE, PUBLIC_HOST) if public else (HOST_VARIABLE, DEFAULT_HOST)
+    host = environ.get(variable, "").strip() or default
     if not HOST.match(host):
-        raise Problem(f"{HOST_VARIABLE} must be a host name (with an optional port), not a URL.")
-    return f"https://{host}"
+        raise Problem(f"{variable} must be a host name (with an optional port), not a URL.")
+    if not public:
+        return f"https://{host}"
+    name = host.rsplit(":", 1)[0].lower()
+    if not (name.endswith(".svc.cluster.local") or name in LOCAL_HOSTS):
+        raise Problem(f"{variable}: the public post is plain HTTP, so its host must be a cluster service "
+                      "(*.svc.cluster.local) or a local port-forward (127.0.0.1). Nothing was posted.")
+    return f"http://{host}"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -236,13 +256,13 @@ HINTS = {
 }
 
 
-def publish(path, artifact_id, environ, post, given=None):
+def publish(path, artifact_id, environ, post, given=None, public=False):
     if artifact_id is not None and not ARTIFACT_ID.match(artifact_id):
         raise Problem("--id must be the id an earlier post returned.")
     kind, body = load(path)
     fields = metadata(path, kind, body, given or {}, artifact_id is not None)
-    url = base_url(environ) + API_PATH + (artifact_id or "") + "?" + urllib.parse.urlencode(fields)
-    token = publish_token(environ)
+    url = base_url(environ, public) + API_PATH + (artifact_id or "") + "?" + urllib.parse.urlencode(fields)
+    token = publish_token(environ, public)
     status, text = post(url, kind, body, token)
     text = text.replace(token, "[token]")
     del token
@@ -275,10 +295,24 @@ def main(argv=None, environ=None, post=send):
     parser.add_argument("--summary", help="optional, max 500 characters")
     parser.add_argument("--author", help="optional, max 100 characters")
     parser.add_argument("--source", help="optional, max 200 characters")
+    parser.add_argument("--public", action="store_true",
+                        help=f"post to the public-ready instance ({PUBLIC_HOST_VARIABLE}, default {PUBLIC_HOST}; "
+                             f"token {PUBLIC_TOKEN_VARIABLE}): no login to view, 2 hours")
+    parser.add_argument("--confirm-public", action="store_true",
+                        help="required with --public, once a person has agreed to a page anyone with the URL can view")
     arguments = parser.parse_args(argv)
     given = {name: getattr(arguments, name) for name in ("title", "tags", "summary", "author", "source")}
+    if arguments.confirm_public and not arguments.public:
+        print("--confirm-public goes with --public only. Nothing was posted.", file=sys.stderr)
+        return 2
+    if arguments.public:
+        print(PUBLIC_WARNING, file=sys.stderr)
+        if not arguments.confirm_public:
+            print("Ask a person first, then run again with --confirm-public. Nothing was posted.", file=sys.stderr)
+            return 2
     try:
-        answer = publish(arguments.path, arguments.artifact_id, os.environ if environ is None else environ, post, given)
+        answer = publish(arguments.path, arguments.artifact_id, os.environ if environ is None else environ, post, given,
+                         arguments.public)
     except Problem as problem:
         print(problem, file=sys.stderr)
         return problem.code

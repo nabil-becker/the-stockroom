@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Add --public to post to the public-ready instance (no login to view, 2 hours), with its own token and an explicit --confirm-public (#94).",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-24T02:39:40+00:00",
+  "version": "1.2.0"
+}
