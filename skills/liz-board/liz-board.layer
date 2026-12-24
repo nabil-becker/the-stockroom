@@ -1,0 +1,3 @@
+; Registry layer for skills/liz-board. Consumers pin it with `path: skills/liz-board`; this folder is the layer root.
+[skills/liz-board]
+files:value = @dir .
