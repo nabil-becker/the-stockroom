@@ -57,6 +57,9 @@ above. Needs `git` and Node 18 or later.
    This runs `node bin/archify.mjs finalize <type|explainer> <input> <out.html> --quality
    showcase --no-update-notice --json` from the pinned checkout, with archify's update check
    switched off (`ARCHIFY_UPDATE_CHECK_DISABLED=1`).
+   An explainer draft with no `@meta locale=` is built in English (`@meta locale=en` is added
+   to a temporary copy beside it); archify itself falls back to Chinese. `--locale <tag>` picks
+   another language.
 3. Read the JSON receipt. Fix every gate that fails (`validate`, `deliver`, `check`) using the
    `diagnostics` and their `supportedFixes`, then build again.
 4. A browser check that is skipped or not run (no browser here) is fine: say so and carry on.

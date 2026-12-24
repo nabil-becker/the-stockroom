@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import zlib from 'node:zlib';
 import {
   ARCHIFY, assembleExplainer, assemblePage, findBlocks, formatReviewed, parseReviewed, rawElements, sha256,
-  splitPage, splitScript,
+  splitPage, splitScript, withLocale,
 } from './archify-artifact.mjs';
 import { ANCHOR, patchExplainer, replacement } from './patch-explainer.mjs';
 
@@ -208,4 +208,15 @@ test('the pin matches the archify layer of the stockroom registry', () => {
   assert.match(text, new RegExp(`url: "?${ARCHIFY.url}"?\\s+commit: ${ARCHIFY.commit}`));
   const skill = fs.readFileSync(new URL('../references/pin-and-build.md', import.meta.url), 'utf8');
   assert.ok(skill.includes(ARCHIFY.commit) && skill.includes(ARCHIFY.version));
+});
+
+test('an explainer draft without a locale gets English after its title', () => {
+  const draft = '# Title {#t}\n\nBody.\n';
+  assert.equal(withLocale(draft), '# Title {#t}\n\n@meta locale=en\n\nBody.\n');
+  assert.equal(withLocale(draft, 'es'), '# Title {#t}\n\n@meta locale=es\n\nBody.\n');
+});
+
+test('a draft that sets its own locale is left alone', () => {
+  const draft = '# Title\n\n@meta locale=zh-CN style=clean\n';
+  assert.equal(withLocale(draft), draft);
 });
