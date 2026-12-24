@@ -18,7 +18,21 @@ skill for the content, and this skill for building and publishing.
 
 ## 1. Pick the visual
 
-Archify explainer is the default page. Inside it, pick the form by the shape of the content:
+An archify explainer is always the page: panels that split the content into summaries, decisions
+and views. Every view sits in a panel, whatever drew it.
+
+**First, decide whether the diagram needs distinct shapes**: decision diamonds, BPMN events,
+IDEF0 arrow sides, chart axes. Decide it yourself from the content; never ask the operator. When
+unsure, the answer is no.
+
+- **No:** draw it natively in archify, with the table below.
+- **Yes:** draw it with Mermaid (section 1a).
+- **Yes, and Mermaid cannot draw it:** a light hand-made SVG for this board only. Do not turn it
+  into a standard chart type or a reusable script.
+
+A view that archify can draw always goes in natively, never as a screenshot.
+
+Pick the archify form by the shape of the content:
 
 | Content | Visual | Archify form |
 |---|---|---|
@@ -34,11 +48,29 @@ Archify explainer is the default page. Inside it, pick the form by the shape of 
 
 Syntax for each form: `references/explainer-authoring.md` in the archify checkout.
 
+A happy path with failure branches is a `dataflow` (at most five stages), with failures as
+`security` edges.
+
+## 1a. Mermaid views
+
+**Requirement:** the Mermaid CLI and a headless browser. They come from the shared browser
+devcontainer Feature in the stockroom; until it is installed, `npm install @mermaid-js/mermaid-cli`
+in a scratch folder (about 1.2 GB with its browser). Without them, say so and use archify.
+
+1. Write `<view>.mmd`. Render a PNG: `npx -s mmdc -i <view>.mmd -o <view>.png -b white -s 2`.
+   Use the PNG: the SVG holds HTML labels that other tools cannot draw.
+2. Put it in a panel: `@image id=… path=<view>.png alt="…" caption="…"`.
+3. Under it, add `[Open full size](https://<publish host>/a/<id>/<view>.png)` and publish the page
+   as a bundle folder (`index.html` plus the PNG). Archify takes only absolute links.
+
+The publish host blocks frames and scripts from other hosts, so Mermaid cannot run live in the page.
+
 ## 2. Build it for a phone
 
 The operator reads boards on a phone, in the Coder web terminal.
 
 - Conclusion first, at most four short reasons under it.
+- Every proposal shows an example: the option applied to a real case.
 - Two to five panels. Each panel title is a question.
 - Tables of two or three columns. Node labels of four words or fewer.
 - Short sentences, plain words.
@@ -85,6 +117,12 @@ Use it when the operator chooses between options that change a system's structur
    "Current" and "Option a", then run `archify check option-a.html`.
 6. Publish each page with its own id. In chat, walk the changes in the order of the Review steps,
    numbered, and say where each one is on the diagram.
+
+### Check it, lightly
+
+- Trust the build's pass or fail. Do not read the built HTML back.
+- View every picture you made before you publish it.
+- Take a browser screenshot only when a page looks broken to you or the operator.
 
 ## 3. Publish
 
