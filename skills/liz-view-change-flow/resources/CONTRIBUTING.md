@@ -54,7 +54,7 @@ Work that stops without being done is closed as *Not planned* or *Duplicate*.
    removed before its replacement exists and runs.
 8. **Some actions never follow from a merge.** A deploy, a release, making anything public, and
    the others listed below each need the operator's ruling.
-9. **Never commit** a secret, PHI, a person's email address, or any word on the redact list.
+9. **Never commit** a secret, PHI or a person's email address.
 10. **Each unit of work leaves one ledger entry** (append-only): what was asked, what came out,
     its friction and its resources. It ends with the hand-off on the issue: Outcome, Outputs,
     Evidence, Friction, For the repository, Decisions needed.
@@ -93,7 +93,6 @@ Replace each `<...>` with this repository's own answer.
 | Deployed state | `<paths whose merge changes what runs, or "none">` wait for the operator's merge. |
 | Operator actions | `<apply, deploy, publish, ...>`: never from a merge; each needs the operator's ruling. |
 | The ledger | `<where the ledger is kept>` |
-| Redact list | `<where the redact list is kept>` |
 
 ## Changing This Flow
 
