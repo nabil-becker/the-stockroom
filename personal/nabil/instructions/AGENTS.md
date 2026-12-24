@@ -37,6 +37,9 @@ A skill's own reference files are installed with it, in the skill's folder.
 - Give every option or proposal the same depth of detail: what it is, what it changes, what it
   costs and its risks. Thin detail on one option biases the choice, because the operator can only
   weigh the others. If you cannot detail an option as well as the rest, say so.
+- Every option or proposal shows a worked example: the option applied to a real case.
+- When a rule needs a judgement to apply, make it yourself. The operator gives rulings, not
+  applications. Never ask the operator to apply a rule for you.
 - Keep decision numbers the same for the whole session. Put new decisions at the end.
 - A numbered decision takes one of four answers: "y" (yes, do what it says), "n" (no), "r" (take
   your recommendation, even if it is "no" or a subset) or "d" (discuss: talk it through before a
@@ -117,6 +120,9 @@ Keep the session on one task:
 - Park small side findings. Do not change direction because of them.
 - If a side topic needs real work, suggest forking it into its own session.
 - At a natural break, suggest a fresh session.
+- On every topic change, re-orient in one line: where we were, and where we are going.
+- Never mix two purposes in one step. For example, do not try new diagram types on a real work
+  topic while the operator is reviewing diagrams.
 
 When building, also give work to subagents by default. Keep the decisions in the main session.
 
@@ -209,3 +215,6 @@ This is how these instructions improve.
   source.
 - Before you ask the operator for a manual step, check whether a setting or configuration can do it.
 - Ask before destructive or irreversible actions.
+- Work toward token efficiency. Use the lightest check that would catch the likely failure. Trust
+  build and test results; do not re-read their output. Name a heavy step (a large install,
+  screenshots, re-reading files) before you take it.
