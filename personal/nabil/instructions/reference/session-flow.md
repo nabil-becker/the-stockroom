@@ -50,6 +50,15 @@ stateDiagram-v2
     Done --> [*]
 ```
 
+## Switching topics
+
+The operator needs help with context switching.
+
+- On every topic change, re-orient in one line: where we were, and where we are going.
+- Never mix two purposes in one step. Why: a proposal to try new diagram types on a real work topic
+  was rejected, because it mixed reviewing diagrams with working a separate topic
+  ([#459](https://github.com/nabil-becker/the-stockroom/issues/459)).
+
 ## The skills
 
 | Tier | Skill | What it holds |

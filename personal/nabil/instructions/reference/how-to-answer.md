@@ -44,6 +44,14 @@ to a separate checklist for web pages, were removed. Check your answer against i
   environments you mean.
 - When you offer options, include the smallest version that could be shown to someone this week. Say
   what it leaves out.
+- Every option or proposal shows a worked example: the option applied to a real case. On a board,
+  show it as a picture or diagram in the option's panel. Why: the operator reviewed a decisions board
+  with no examples and asked for them
+  ([#458](https://github.com/nabil-becker/the-stockroom/issues/458)).
+- When a rule needs a judgement to apply, make the judgement yourself. The operator gives rulings,
+  not applications. Word rules so the agent decides. Why: a rule worded "ask one question first" was
+  read as asking the operator, and the operator said "thats not very no touch"
+  ([#461](https://github.com/nabil-becker/the-stockroom/issues/461)).
 - For a yes/no question, the first word is "Yes" or "No", then one line of why. If the answer is
   about a list, check that it is the right list
   ([#155](https://github.com/nabil-becker/the-stockroom/issues/155)).
