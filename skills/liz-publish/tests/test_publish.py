@@ -115,6 +115,47 @@ class PublishTests(unittest.TestCase):
         with self.assertRaises(publish.Problem):
             publish.load(bundle)
 
+    def test_public_posts_over_http_in_cluster_with_the_public_token(self):
+        seen = []
+        env = {"PUBLISH_PUBLIC_TOKEN": "public-token", "PUBLISH_TOKEN": TOKEN}
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            code = self.run_main([str(self.page), "--public", "--confirm-public"], env, fake_post(seen=seen))
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [("http://web-publish.web-publish-public.svc.cluster.local:8081/api/v2/artifacts/"
+                                 "?title=page&tags=agent%2Cpage", "text/html", "public-token")])
+        self.assertIn("without a login", err.getvalue())
+
+    def test_public_without_confirmation_posts_nothing(self):
+        seen = []
+        env = {"PUBLISH_PUBLIC_TOKEN": "public-token"}
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(self.run_main([str(self.page), "--public"], env, fake_post(seen=seen)), 2)
+        self.assertEqual(seen, [])
+        self.assertIn("--confirm-public", err.getvalue())
+
+    def test_public_never_sends_the_private_token(self):
+        seen = []
+        args = [str(self.page), "--public", "--confirm-public"]
+        self.assertEqual(self.run_main(args, {"PUBLISH_TOKEN": TOKEN}, fake_post(seen=seen)), 2)
+        self.assertEqual(seen, [])
+
+    def test_confirm_public_alone_is_refused(self):
+        seen = []
+        self.assertEqual(self.run_main([str(self.page), "--confirm-public"], post=fake_post(seen=seen)), 2)
+        self.assertEqual(seen, [])
+
+    def test_public_host_may_be_a_port_forward_but_not_outside_the_cluster(self):
+        args = [str(self.page), "--public", "--confirm-public"]
+        seen = []
+        env = {"PUBLISH_PUBLIC_TOKEN": "p", "PUBLISH_PUBLIC_HOST": "127.0.0.1:18081"}
+        self.assertEqual(self.run_main(args, env, fake_post(seen=seen)), 0)
+        self.assertTrue(seen[0][0].startswith("http://127.0.0.1:18081/api/v2/artifacts/?"))
+        for host in ("evil.example", "pages-public.lab.thelizardslut.fans", "x.svc.cluster.local.evil.example"):
+            seen = []
+            env = {"PUBLISH_PUBLIC_TOKEN": "p", "PUBLISH_PUBLIC_HOST": host}
+            self.assertEqual(self.run_main(args, env, fake_post(seen=seen)), 2, host)
+            self.assertEqual(seen, [], host)
+
     def test_the_real_post_sends_a_bearer_header_and_does_not_follow_redirects(self):
         got = {}
 

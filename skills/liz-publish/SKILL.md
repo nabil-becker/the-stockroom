@@ -1,9 +1,9 @@
 ---
 name: liz-publish
-description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a temporary URL that opens after the usual OpenBao SSO sign-in. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
+description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a temporary URL that opens after the usual OpenBao SSO sign-in, or, with --public and the user's yes, one that opens without a login. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
 allowed-tools: Read, Glob, mcp__workshop-secrets__run_with_secret
 metadata:
-  version: "1.1.1"
+  version: "1.2.0"
   tier: primitive
 ---
 
@@ -89,6 +89,30 @@ The script checks these limits before posting (exit 2). A tag or title the host 
 
 `PUBLISH_HOST` (a host name, not a URL) posts elsewhere.
 
+## A public page (`--public`)
+
+The workshop has a second, public-ready instance (the-workshop ADR 0020). Its pages open
+**without a login** for anyone with the URL, on the LAN or Tailscale only (not the internet), and
+live **2 hours**. Use it only when the user asks for a public page.
+
+1. Tell the user that anyone with the URL can view the page without a login, and that the page
+   holds whatever is in it. Wait for their yes.
+2. Run the script through `run_with_secret` with env
+   `{"PUBLISH_PUBLIC_TOKEN": "agent/publish-public#token"}` and the flags
+   `--public --confirm-public`. Pass `--confirm-public` only after the yes.
+
+```sh
+python3 <skill folder>/scripts/publish.py page.html --public --confirm-public --title "..."
+```
+
+- Without `--confirm-public` it warns and posts nothing (exit 2). `--public` never sends the
+  private token.
+- It posts over plain HTTP inside the cluster, to
+  `web-publish.web-publish-public.svc.cluster.local:8081` (posting has no Ingress).
+  `PUBLISH_PUBLIC_HOST` may point at a cluster service or a local port-forward (`127.0.0.1`)
+  only; any other host is refused.
+- The URL it returns is under `https://pages-public.lab.thelizardslut.fans/a/`.
+
 ## A new version: overwrite, never a second page
 
 Keep the `id` from the first post for the rest of the session and post every later version with
@@ -101,9 +125,10 @@ unless the user asks.
 
 ## What to tell the user
 
-The URL; when it expires (12 hours from the last post, and gone when the pod restarts); that it
-opens only after the workshop's SSO sign-in on the LAN or Tailscale; and that whoever has the
-URL can replace the page.
+The URL; when it expires (12 hours from the last post, 2 hours for a public page, and gone when
+the pod restarts); that it opens only after the workshop's SSO sign-in on the LAN or Tailscale
+(a public page: without a login, LAN or Tailscale only); and that whoever has the URL can replace
+the page.
 
 ## Guardrails
 

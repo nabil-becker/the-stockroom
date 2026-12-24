@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.0] - 2026-12-24
+
+- Add --public to post to the public-ready instance (no login to view, 2 hours), with its own token and an explicit --confirm-public (#94).
+
 ## [1.1.1] - 2026-12-17
 
 - Declare the skill's tier and the skills it uses (#208).
