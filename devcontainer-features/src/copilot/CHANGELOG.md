@@ -6,6 +6,10 @@ of the Feature and whether they must act (an option renamed, a task removed, a r
 The version in `devcontainer-feature.json` is bumped in the same change that adds its entry
 here; `task lint` fails when the entry is missing.
 
+## [0.5.3] - 2026-12-24
+
+- copilot-home keeps the state on the Feature path when a parent of it is a mount (a Coder workspace volume), and moves state an earlier run kept in ~/.copilot onto it, only while no copilot runs.
+
 ## [0.5.2] - 2026-12-04
 
 ### Changed
