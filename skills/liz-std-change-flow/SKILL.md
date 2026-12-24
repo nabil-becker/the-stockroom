@@ -3,7 +3,7 @@ name: liz-std-change-flow
 description: Liz's change-flow policy (POL-CHANGE-FLOW) as what every repository's CONTRIBUTING.md must state about how a change moves, from an issue to a merged change. Use when writing, reviewing or checking a CONTRIBUTING.md, or when working out how a change moves in a Liz repository. It says what must be stated, never the words.
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   tier: primitive
 ---
 
@@ -17,7 +17,7 @@ layer can change them. The words of a `CONTRIBUTING.md` are a **view**'s job
 (`liz-view-change-flow` by default). A repository may replace the view with its own guide. Its
 guide never drops anything this skill requires.
 
-**Source:** nabil-becker/the-boardroom `policies/POL-CHANGE-FLOW`, version 1.2.0 (rules CHG-FLOW-1
+**Source:** nabil-becker/the-boardroom `policies/POL-CHANGE-FLOW`, version 1.3.0 (rules CHG-FLOW-1
 to CHG-FLOW-15). The Office owns the policy; this skill carries it and never changes a rule. Each
 item below cites the rule it comes from. Where this page and the policy differ, the policy wins.
 
@@ -78,8 +78,8 @@ file and line it rests on.
     the operator's ruling, as a list: for example a deploy, a release, making anything public.
 13. **The record (CHG-FLOW-13).** Each unit of work leaves one entry in an append-only ledger,
     with its friction and resources, and ends with the hand-off.
-14. **What never goes in (CHG-FLOW-14).** Secrets, PHI, a person's email address and any word on
-    the repository's redact list never go into the repository.
+14. **What never goes in (CHG-FLOW-14).** Secrets, PHI and a person's email address never go
+    into the repository.
 15. **Changing the flow (CHG-FLOW-15).** How to propose a change to the flow itself: in the
     repository's own issues, or in the Office for what the policy requires.
 
