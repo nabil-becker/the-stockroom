@@ -22,7 +22,7 @@ Archify explainer is the default page. Inside it, pick the form by the shape of 
 
 | Content | Visual | Archify form |
 |---|---|---|
-| Parts of a system | C4, the lowest useful level; Level 3 when unsure | `@architecture` with `role` rows named after C4 elements |
+| Parts of a system | C4, the lowest useful level; Level 3 when unsure | Full `architecture` JSON in `@diagram architecture source=<file>.json`, `layout.mode: auto`, a `boundaries` box around the container, the C4 kind in each `sublabel` |
 | Messages between parties, in order | Sequence | `@sequence` |
 | A process with steps and branches | Workflow (BPMN-like) | `@workflow` with `lane` rows for phases |
 | Entities and how they relate | ERD of the **whole** model, new parts marked | `@erd` |
@@ -58,7 +58,8 @@ A failed build names the line and a repair; fix the draft and build again.
 
 ### Known archify limits
 
-- `@workflow` draws no boundaries or groups. Use `lane` rows, or `@architecture`.
+- Compact `@workflow` and `@architecture` draw no boundaries. Use `lane` rows, or the full
+  `architecture` JSON, which has `boundaries`.
 - A sequence message cannot go from a participant to itself.
 - Ids share one namespace across panels, blocks, diagrams and steps. Name a diagram after its
   content (`turn-flow`), not its panel (`turn`).
