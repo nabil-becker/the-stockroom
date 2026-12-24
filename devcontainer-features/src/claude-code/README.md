@@ -638,6 +638,10 @@ the CLI) contend for `.claude.json.lock`; run one.
 
 ## Changes
 
+### [1.16.1] - 2026-12-23
+
+- Use neutral example names in the docs and comments.
+
 ### [1.16.0] - 2026-12-04
 
 #### Changed
@@ -676,16 +680,6 @@ After upgrading: rebuild, then `agents up` (or `task agents:up`). A resident who
 revived with its conversation; a resident still running keeps its session. A resident started before this
 version has no Stop hook until it starts fresh: `agents stop <name>`, `agents reset <name> --purge` (add
 `--force` when the checkout has untracked files), then `agents up`.
-
-### [1.15.3] - 2026-12-01
-
-#### Fixed
-
-- **The line for a resident started before 1.15.2 now names the steps that work.** It said `agents reset <name>`
-  starts it fresh, but a plain reset keeps an ended session's conversation, so `agents up` woke the old,
-  unattached session again. To give it its facilitator identity: `agents stop <name>`, then
-  `agents reset <name> --purge` (add `--force` when the checkout has untracked files), then `agents up`.
-  The message, NOTES and the 1.15.2 entry say so. No action beyond a rebuild.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/claude-code/CHANGELOG.md).
 
