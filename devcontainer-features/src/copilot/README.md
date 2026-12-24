@@ -375,6 +375,10 @@ the line "manage the environment, not the CLI" (NFR-13); `trust` answers exit 3 
 
 ## Changes
 
+### [0.5.3] - 2026-12-24
+
+- copilot-home keeps the state on the Feature path when a parent of it is a mount (a Coder workspace volume), and moves state an earlier run kept in ~/.copilot onto it, only while no copilot runs.
+
 ### [0.5.2] - 2026-12-04
 
 #### Changed
@@ -391,36 +395,6 @@ Action: none.
   resident whose session runs but whose turn is done as `done`, and `agents up` revives it through an
   adapter that has `revive`. The copilot adapter has no background mode, so its agents are unchanged.
   Nothing to do beyond a rebuild.
-
-### [0.5.0] - 2026-12-02
-
-#### Fixed
-
-- A first `copilot` run no longer fails with "Failed to initialize session: ... failed to register
-  ownership for session ...: Permission denied (os error 13)" where the image was built without the
-  Feature's volume (Envbuilder ignores Feature mounts and runs no Feature hook), so `COPILOT_HOME`
-  named a folder that did not exist or was root's. Nothing to do in a consuming repo: drop any
-  hand-written `mkdir ~/.copilot` step once you are on 0.5.0.
-
-#### Added
-
-- `copilot-home`, used by `copilot-setup` (post-create, `task copilot:setup`) and by the new
-  login-shell snippet `/etc/profile.d/copilot-home.sh`: the state folder exists, belongs to the
-  remote user and is mode 700. The Feature's volume when it is mounted (with `~/.copilot` linked to
-  it; a real `~/.copilot` is copied in without overwriting and kept as
-  `~/.copilot.before-copilot-feature`); else `~/.copilot`, with `/var/lib/devcontainer-features/copilot`
-  turned into a link to it when root or passwordless sudo is there, so `COPILOT_HOME` holds for every
-  process. Without root, login shells export `COPILOT_HOME=~/.copilot` and `copilot-setup` says in one
-  line how to make it hold everywhere (`remoteEnv`, or mount a volume). A folder that stays unusable
-  is said in one line with the command that fixes it.
-- `install.sh` creates the state folder empty, owned by the build's remote user and mode 700, so a
-  new named volume starts with that owner and mode.
-
-#### Changed
-
-- `copilot-setup` run as root (a builder that runs hooks as root) works for the remote user recorded
-  at build, leaves nothing root-owned, and runs the rest (the version, `attach`) as that user. The state
-  folder is now mode 700 (was: `go-w` on the top level).
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/copilot/CHANGELOG.md).
 
