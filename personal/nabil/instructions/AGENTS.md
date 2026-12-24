@@ -105,6 +105,8 @@ Reference: `visuals.md`
 - Before you plan work on data, decide if it is disposable. A cache is disposable.
 - Do not save, move or clean disposable data. Drop it and let it rebuild.
 - If you are not sure whether it is disposable, ask.
+- Put downloads, git clones and other scratch in `/workspaces/.scratch/<issue or session>/`, not in
+  the session's `files/` folder: every fork copies that folder. Remove the scratch when the work is done.
 
 ## 4. Session flow
 
