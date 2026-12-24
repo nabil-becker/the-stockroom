@@ -1,9 +1,9 @@
 ---
 name: liz-std-metamodel
-description: The Liz Practice's metamodel (KDR-0001, the Liz architecture model): the things the Practice is made of, the fields each must carry and how they relate. Use when creating, reading, checking or exchanging any Practice record. It defines content, never formats or tools.
+description: "The Liz Practice's metamodel (KDR-0001, the Liz architecture model): the things the Practice is made of, the fields each must carry and how they relate. Use when creating, reading, checking or exchanging any Practice record. It defines content, never formats or tools."
 allowed-tools: Read, Grep, Glob
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   tier: primitive
 ---
 
