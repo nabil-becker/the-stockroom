@@ -177,5 +177,113 @@ class PublishTests(unittest.TestCase):
         self.assertEqual((status, got["auth"]), (302, f"Bearer {TOKEN}"))
 
 
+def fake_call(status=200, text="{}", seen=None):
+    def call(url, method, token):
+        if seen is not None:
+            seen.append((url, method, token))
+        return status, text
+    return call
+
+
+class TtlListDeleteTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.page = Path(folder.name) / "page.html"
+        self.page.write_text("<p>hi</p>")
+
+    def query(self, args):
+        seen = []
+        code = publish.main(args, {"PUBLISH_TOKEN": TOKEN}, fake_post(seen=seen))
+        return code, (urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0][0]).query) if seen else None)
+
+    def test_ttl_is_sent_on_a_new_page_and_on_a_replacement(self):
+        self.assertEqual(self.query([str(self.page), "--ttl", "3600"])[1]["ttl"], ["3600"])
+        self.assertEqual(self.query([str(self.page), "--ttl", "-1"])[1]["ttl"], ["-1"])
+        self.assertEqual(self.query([str(self.page), "--id", "abc", "--ttl", "-1"])[1], {"ttl": ["-1"]})
+        self.assertNotIn("ttl", self.query([str(self.page)])[1])
+
+    def test_a_bad_ttl_posts_nothing(self):
+        for ttl in ("0", "-2", "abc", "2592001", "1.5"):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(self.query([str(self.page), "--ttl", ttl]), (2, None), ttl)
+            self.assertIn("--ttl", err.getvalue())
+        self.assertEqual(self.query([str(self.page), "--ttl", "2592000"])[1]["ttl"], ["2592000"])
+
+    def test_list_gets_the_pages_with_the_token_and_prints_them(self):
+        seen = []
+        answer = json.dumps({"artifacts": [{"id": "abc", "kept": True}]})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = publish.main(["--list"], {"PUBLISH_TOKEN": TOKEN}, call=fake_call(text=answer, seen=seen))
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [("https://publish.lab.thelizardslut.fans/api/v2/artifacts", "GET", TOKEN)])
+        self.assertEqual(json.loads(out.getvalue()), {"artifacts": [{"id": "abc", "kept": True}]})
+
+    def test_delete_sends_delete_for_that_id(self):
+        seen = []
+        answer = json.dumps({"id": "abc", "deleted": ["abc"]})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = publish.main(["--delete", "abc"], {"PUBLISH_TOKEN": TOKEN}, call=fake_call(text=answer, seen=seen))
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [("https://publish.lab.thelizardslut.fans/api/v2/artifacts/abc", "DELETE", TOKEN)])
+        self.assertEqual(json.loads(out.getvalue())["deleted"], ["abc"])
+
+    def test_delete_on_public_uses_the_public_instance_without_a_confirmation(self):
+        seen = []
+        env = {"PUBLISH_PUBLIC_TOKEN": "public-token\n", "PUBLISH_TOKEN": TOKEN}
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            code = publish.main(["--delete", "abc", "--public"], env, call=fake_call(seen=seen))
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [("http://web-publish.web-publish-public.svc.cluster.local:8081/api/v2/artifacts/abc",
+                                 "DELETE", "public-token")])
+        self.assertEqual(err.getvalue(), "")
+
+    def test_an_unknown_id_is_a_refusal_and_bad_ids_are_never_sent(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            code = publish.main(["--delete", "abc"], {"PUBLISH_TOKEN": TOKEN},
+                                call=fake_call(404, '{"error": "no such page"}'))
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 404", err.getvalue())
+        seen = []
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(publish.main(["--delete", "../x"], {"PUBLISH_TOKEN": TOKEN}, call=fake_call(seen=seen)), 2)
+        self.assertEqual(seen, [])
+
+    def test_list_and_delete_take_no_page_and_publishing_needs_one(self):
+        for args in (["--list", str(self.page)], ["--delete", "abc", str(self.page)], ["--list", "--delete", "abc"],
+                     ["--list", "--ttl", "-1"], []):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                publish.main(args, {"PUBLISH_TOKEN": TOKEN}, call=fake_call())
+            self.assertEqual(stop.exception.code, 2, args)
+
+    def test_the_public_warning_says_internet_not_lan(self):
+        env = {"PUBLISH_PUBLIC_TOKEN": "p"}
+        with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+            publish.main([str(self.page), "--public", "--confirm-public"], env, fake_post())
+        self.assertIn("internet", err.getvalue())
+        self.assertNotIn("LAN", err.getvalue())
+
+    def test_the_real_call_sends_a_bearer_header_and_the_method(self):
+        got = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_DELETE(self):
+                got["line"] = (self.command, self.path, self.headers["Authorization"])
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"deleted": ["abc"]}')
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        status, text = publish.call(f"http://127.0.0.1:{server.server_port}/api/v2/artifacts/abc", "DELETE", TOKEN)
+        self.assertEqual((status, json.loads(text)), (200, {"deleted": ["abc"]}))
+        self.assertEqual(got["line"], ("DELETE", "/api/v2/artifacts/abc", f"Bearer {TOKEN}"))
+
+
 if __name__ == "__main__":
     unittest.main()

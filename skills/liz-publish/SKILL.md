@@ -1,9 +1,9 @@
 ---
 name: liz-publish
-description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a temporary URL that opens after the usual OpenBao SSO sign-in, or, with --public and the user's yes, one that opens without a login. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
+description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a URL that opens after the usual OpenBao SSO sign-in, or, with --public and the user's yes, one that opens without a login. Pages expire unless kept with --ttl -1; --list and --delete manage them. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
 allowed-tools: Read, Glob, mcp__workshop-secrets__run_with_secret
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   tier: primitive
 ---
 
@@ -66,11 +66,13 @@ python3 <skill folder>/scripts/publish.py report.html --title "Q4 cost report" -
 | `--title` | at most 200 characters | the page's `<title>`, else its first `<h1>`, else the file or folder name |
 | `--tags` | comma separated, at most 10, each at most 40 characters, lowercased | `agent` and `page` (or `bundle`) |
 | `--summary`, `--author`, `--source` | optional; at most 500, 100, 200 characters | none |
+| `--ttl` | seconds the page lives, 1 to 2592000 (30 days), or `-1` to keep it until deleted | the host's: 12 hours (public 2 hours); on `--id`, the page's own |
 
 The script checks these limits before posting (exit 2). A tag or title the host refuses is a 422.
 
 - A folder is zipped in memory; names starting with a dot are left out, and the script says how many.
-- On success it prints `{"id": "...", "url": "...", "expires": "..."}` on one line.
+- On success it prints `{"id": "...", "url": "...", "expires": "...", "kept": false}` on one line. A kept
+  page (`--ttl -1`) has `"expires": null, "kept": true`.
 - If the response carries a `deprecated` notice, the script prints it to stderr: tell the user, and open an issue for the skill.
 - On a refusal it prints `Refused: HTTP <status>: <error>` to stderr and exits non-zero. Nothing is retried.
 
@@ -89,11 +91,28 @@ The script checks these limits before posting (exit 2). A tag or title the host 
 
 `PUBLISH_HOST` (a host name, not a URL) posts elsewhere.
 
+## How long a page lives (`--ttl`)
+
+Pages **expire by default**; keeping one is opt-in. Use `--ttl -1` only when the user asks for a page
+that stays, and tell them it stays until someone deletes it. A finite `--ttl` above 30 days, `0`, or a
+negative number other than `-1`, is refused before anything is posted (exit 2).
+
+## List and delete (`--list`, `--delete <id>`)
+
+```sh
+python3 <skill folder>/scripts/publish.py --list            # the pages on the instance, as JSON
+python3 <skill folder>/scripts/publish.py --delete <id>     # removes the page, and a group's subpages
+```
+
+Both use the same token as posting (add `--public` for the public instance; no `--confirm-public`
+needed) and post nothing. `--delete` of an unknown id is `Refused: HTTP 404`. People can also see and
+delete pages on the home portal's published pages card.
+
 ## A public page (`--public`)
 
 The workshop has a second, public-ready instance (the-workshop ADR 0020). Its pages open
-**without a login** for anyone with the URL, on the LAN or Tailscale only (not the internet), and
-live **2 hours**. Use it only when the user asks for a public page.
+**without a login** for anyone **on the internet** with the URL, and live **2 hours** unless `--ttl`
+says otherwise. Use it only when the user asks for a public page.
 
 1. Tell the user that anyone with the URL can view the page without a login, and that the page
    holds whatever is in it. Wait for their yes.
@@ -111,12 +130,13 @@ python3 <skill folder>/scripts/publish.py page.html --public --confirm-public --
   `web-publish.web-publish-public.svc.cluster.local:8081` (posting has no Ingress).
   `PUBLISH_PUBLIC_HOST` may point at a cluster service or a local port-forward (`127.0.0.1`)
   only; any other host is refused.
-- The URL it returns is under `https://pages-public.lab.thelizardslut.fans/a/`.
+- The URL it returns is under `https://pub.thelizardslut.fans/a/`.
 
 ## A new version: overwrite, never a second page
 
 Keep the `id` from the first post for the rest of the session and post every later version with
-`--id <id>`. The page is replaced whole at the same URL and its lifetime starts again. A
+`--id <id>`. The page is replaced whole at the same URL and its lifetime starts again (a kept page
+stays kept; `--ttl` changes it). A
 replacement needs no title or tags: the host keeps the old ones, and any you pass override only those.
 
 **Whoever holds the id can replace the page, and the URL contains it.** Give the URL to the user
@@ -125,10 +145,10 @@ unless the user asks.
 
 ## What to tell the user
 
-The URL; when it expires (12 hours from the last post, 2 hours for a public page, and gone when
-the pod restarts); that it opens only after the workshop's SSO sign-in on the LAN or Tailscale
-(a public page: without a login, LAN or Tailscale only); and that whoever has the URL can replace
-the page.
+The URL; when it expires (12 hours from the last post by default, 2 hours for a public page, or
+the `--ttl` given; a kept page never expires); that it opens only after the workshop's SSO sign-in
+on the LAN or Tailscale (a public page: without a login, to anyone on the internet); and that
+whoever has the URL can replace the page.
 
 ## Guardrails
 
