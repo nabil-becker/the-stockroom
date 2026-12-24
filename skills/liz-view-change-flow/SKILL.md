@@ -2,7 +2,7 @@
 name: liz-view-change-flow
 description: Liz's default CONTRIBUTING.md (the default view of the change-flow policy). Use with liz-std-change-flow when writing or replacing a repository's CONTRIBUTING.md. Replace it in a stack or personal layer to use other words.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   tier: experience
   uses: "liz-std-change-flow"
 ---
@@ -16,14 +16,14 @@ in `liz-std-change-flow`, and it always wins. Keep everything that skill require
 an item to shorten the guide.
 
 `CONTRIBUTING.md` (beside this file) is the default guide. It meets every item of
-`liz-std-change-flow` 1.0.0 once its `<...>` placeholders are filled.
+`liz-std-change-flow` 1.1.0 once its `<...>` placeholders are filled.
 
 ## Using the default
 
 1. Copy `CONTRIBUTING.md` to the repository's root.
 2. Fill every `<...>` in **In This Repository** with the repository's own answer: its checks by
    name, the paths that are deployed state (or "none"), the operator's actions, where the ledger
-   and the redact list are kept. Leave no placeholder.
+   is kept. Leave no placeholder.
 3. Add the repository's own rules to that section. Do not change a rule above it.
 4. Check the result with `checklist.md` from `liz-std-change-flow`.
 
