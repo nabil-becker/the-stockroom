@@ -28,6 +28,7 @@ Archify explainer is the default page. Inside it, pick the form by the shape of 
 | Entities and how they relate | ERD of the **whole** model, new parts marked | `@erd` |
 | Amounts, shares, before/after | Chart (pie, bar) | ` ```mermaid ` chart, or `@chart` from a CSV |
 | Options to choose between | Comparison table | Markdown table with `{good:…}` `{caution:…}` `{bad:…}` |
+| Options that change a system's structure | Option diff, one per option (section 2a) | `archify compare architecture` |
 | Events over time | Timeline | `@timeline` |
 | Numbered decisions | One panel per decision, tag and recommendation in the title | table or `@facts` |
 
@@ -62,6 +63,27 @@ A failed build names the line and a repair; fix the draft and build again.
 - Ids share one namespace across panels, blocks, diagrams and steps. Name a diagram after its
   content (`turn-flow`), not its panel (`turn`).
 - At most four native diagrams per page.
+
+## 2a. Option diff
+
+Use it when the operator chooses between options that change a system's structure.
+
+1. Write `current.json`: today's **deployed** setup, checked against what runs, not another option.
+   Write one `<option>.json` per option. Use archify's full `architecture` JSON.
+2. Add **landmarks** so the reader sees where the piece sits: a title breadcrumb (story › issue),
+   the outside system every call ends at, and a `boundaries` box around the piece being changed.
+3. Give both files the same fixed grid, so unchanged boxes do not move between tabs.
+4. Build one page per option, from the archify checkout's inner `archify` folder:
+
+   ```sh
+   ARCHIFY_UPDATE_CHECK_DISABLED=1 node bin/archify.mjs compare architecture current.json option-a.json option-a.html --json --quality showcase
+   ```
+
+   The page has three tabs and a Review (▶) that steps through each change.
+5. Archify hard-codes the tab names "Before" and "After". Rename them in the built page to
+   "Current" and "Option a", then run `archify check option-a.html`.
+6. Publish each page with its own id. In chat, walk the changes in the order of the Review steps,
+   numbered, and say where each one is on the diagram.
 
 ## 3. Publish
 
