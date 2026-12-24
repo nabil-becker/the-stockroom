@@ -1,6 +1,6 @@
 ---
 name: liz-board
-description: Makes a board, a page with diagrams that presents the conversation: picks the visual that fits, builds it phone-readable with archify, publishes it with liz-publish at one id, revises one panel in place, and walks the operator through it. Use when an answer covers structure, flow or a set of decisions, or the operator asks for a board, or sends feedback on a board panel.
+description: "Makes a board, a page with diagrams that presents the conversation: picks the visual that fits, builds it phone-readable with archify, publishes it with liz-publish at one id, revises one panel in place, and walks the operator through it. Use when an answer covers structure, flow or a set of decisions, or the operator asks for a board, or sends feedback on a board panel."
 metadata:
   version: "1.0.0"
   tier: experience

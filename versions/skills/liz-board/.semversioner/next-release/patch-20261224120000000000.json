@@ -1,0 +1,4 @@
+{
+  "description": "Quote the description so YAML parses the front matter (#117).",
+  "type": "patch"
+}

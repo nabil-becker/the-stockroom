@@ -7,6 +7,11 @@ from pathlib import Path
 
 import tiers
 
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
 
 FLOW = """## Flow
 
@@ -55,6 +60,17 @@ class TiersTest(unittest.TestCase):
         code, out = self.run_tool()
         self.assertEqual(code, 1, out)
         self.assertIn(message, out)
+
+    def test_refuses_unquoted_colon_in_front_matter(self):
+        path = self.root / "skills" / "base" / "SKILL.md"
+        path.write_text(path.read_text().replace("description: A skill.", "description: Makes a board: picks a visual."))
+        self.refused("skills/base/SKILL.md: front matter `description` has an unquoted \": \"")
+
+    @unittest.skipUnless(yaml, "PyYAML is not installed")
+    def test_refuses_front_matter_yaml_cannot_parse(self):
+        path = self.root / "skills" / "base" / "SKILL.md"
+        path.write_text(path.read_text().replace("description: A skill.", "description: [A skill."))
+        self.refused("skills/base/SKILL.md: front matter is not valid YAML")
 
     def test_accepts_inward_and_same_tier_use(self):
         self.skill("other-view", "experience", "view base")

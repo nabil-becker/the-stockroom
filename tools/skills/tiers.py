@@ -28,6 +28,28 @@ def metadata(path: Path) -> dict[str, str]:
     return {key: value.strip("\"'") for key, value in pairs}
 
 
+def front_problems(path: Path, where: str) -> list[str]:
+    """Front matter that YAML cannot read. The stdlib check catches an unquoted top-level value holding ": " or " #";
+    when PyYAML is installed, a full parse catches the rest."""
+    front = re.match(r"---\n(.*?\n)---\n", path.read_text(encoding="utf-8"), re.S)
+    if not front:
+        return [f"{where}: no front matter between `---` lines"]
+    found = []
+    for key, value in re.findall(r"^([\w-]+):[ \t]*(.*?)[ \t]*$", front[1], re.M):
+        if value[:1] not in ("", "\"", "'", "|", ">") and (": " in value or " #" in value):
+            found.append(f"{where}: front matter `{key}` has an unquoted \": \" or \" #\"; put the value in double quotes")
+    try:
+        import yaml
+    except ImportError:
+        return found
+    try:
+        yaml.safe_load(front[1])
+    except yaml.YAMLError as error:
+        if not found:
+            found.append(f"{where}: front matter is not valid YAML: {' '.join(str(error).split())}")
+    return found
+
+
 def load(root: Path) -> tuple[dict[str, dict], list[str]]:
     skills, errors = {}, []
     for path in sorted([*root.glob("skills/*/SKILL.md"), *root.glob("personal/*/skills/*/SKILL.md")]):
@@ -35,6 +57,7 @@ def load(root: Path) -> tuple[dict[str, dict], list[str]]:
         if name in skills:
             errors.append(f"{where}: a skill named {name} already exists at {skills[name]['path']}")
             continue
+        errors += front_problems(path, where)
         meta = metadata(path)
         skills[name] = {"path": where, "tier": meta.get("tier", ""), "uses": meta.get("uses", "").split(),
                         "runs": meta.get("runs", ""), "text": path.read_text(encoding="utf-8")}
