@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.2] - 2026-12-24
+
+- `build explainer` sets English when the draft names no locale; archify falls back to Chinese. `--locale <tag>` picks another (#439).
+
 ## [1.0.1] - 2026-12-17
 
 - Declare the skill's tier and the skills it uses (#208).

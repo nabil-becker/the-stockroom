@@ -643,7 +643,15 @@ function install(p) {
   return { ...p, version: ARCHIFY.version, commit: ARCHIFY.commit };
 }
 
-function build(p, [type, input, out], viaTemp) {
+// archify's explainer falls back to zh-CN when a draft names no locale (explainer/render.mjs).
+export function withLocale(draft, locale = 'en') {
+  if (/^@meta\b[^\n]*\blocale=/m.test(draft)) return draft;
+  const title = draft.match(/^# [^\n]*\n/m);
+  const at = title ? title.index + title[0].length : 0;
+  return `${draft.slice(0, at)}\n@meta locale=${locale}\n${draft.slice(at)}`;
+}
+
+function build(p, [type, input, out], viaTemp, locale) {
   if (!type || !input || !out) fail('usage: build <type|explainer> <spec.json|candidate.archify.md> <out.html> [--via-temp]');
   if (!fs.existsSync(p.cli)) fail(`archify is not installed at ${p.cli}; run install first`);
   const target = path.resolve(out);
@@ -653,8 +661,21 @@ function build(p, [type, input, out], viaTemp) {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archify-artifact-'));
     workOut = path.join(tempDir, path.basename(target));
   }
-  const args = [p.cli, 'finalize', type, path.resolve(input), workOut, '--quality', 'showcase', '--no-update-notice', '--json'];
+  let spec = path.resolve(input);
+  let localized = null;
+  if (type === 'explainer') {
+    const draft = fs.readFileSync(spec, 'utf8');
+    const text = withLocale(draft, locale || 'en');
+    if (text !== draft) {
+      // Beside the draft, so its relative @diagram and @chart sources still resolve.
+      localized = path.join(path.dirname(spec), `.${path.basename(spec)}.locale`);
+      fs.writeFileSync(localized, text);
+      spec = localized;
+    }
+  }
+  const args = [p.cli, 'finalize', type, spec, workOut, '--quality', 'showcase', '--no-update-notice', '--json'];
   const r = run(process.execPath, args, { env: { ...process.env, ARCHIFY_UPDATE_CHECK_DISABLED: '1' } });
+  if (localized) fs.rmSync(localized, { force: true });
   process.stdout.write(r.stdout || '');
   process.stderr.write(r.stderr || '');
   if (tempDir) {
@@ -803,8 +824,9 @@ function assemble(dir, page, outDir, { name, allowUnreviewed }) {
 const USAGE = `usage: archify-artifact.mjs <command> [args] [--home <dir>] [--viewer <dir>]
   install                                     fetch the pinned archify (${ARCHIFY.version}) and write SOURCE.txt
   paths                                       print the tools folder, CLI, viewer folder, review state
-  build <type|explainer> <input> <out.html> [--via-temp]
-                                              finalize --quality showcase --no-update-notice --json
+  build <type|explainer> <input> <out.html> [--via-temp] [--locale <tag>]
+                                              finalize --quality showcase --no-update-notice --json;
+                                              an explainer without a locale gets --locale (default en)
   split <built-page.html>                     write the shared files not yet reviewed, check the
                                               rejoin, patch explainer.js (see patch-explainer.mjs)
   wrap <file>... [--out <dir>]                fold -w ${WRAP} copies for reading, confirmed with cmp
@@ -821,7 +843,7 @@ function main(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (['--via-temp', '--allow-unreviewed'].includes(a)) opts[a.slice(2)] = true;
-    else if (['--home', '--viewer', '--name', '--reviewed-by', '--out'].includes(a)) opts[a.slice(2)] = argv[++i];
+    else if (['--home', '--viewer', '--name', '--reviewed-by', '--out', '--locale'].includes(a)) opts[a.slice(2)] = argv[++i];
     else positional.push(a);
   }
   const [command, ...args] = positional;
@@ -831,7 +853,7 @@ function main(argv) {
   switch (command) {
     case 'install': result = install(p); break;
     case 'paths': result = { ...p, viewer: dir, pinned: ARCHIFY, installed: fs.existsSync(p.cli), reviewed: fs.existsSync(path.join(dir, REVIEWED)) }; break;
-    case 'build': return build(p, args, opts['via-temp']);
+    case 'build': return build(p, args, opts['via-temp'], opts.locale);
     case 'split': if (!args[0]) fail('usage: split <built-page.html>'); result = writeSplit(args[0], dir); break;
     case 'wrap': result = wrap(args, path.resolve(opts.out || 'reading')); break;
     case 'scan': {
