@@ -112,6 +112,7 @@ program takes. It cuts across every tier and is not a tier.
 | [`flow-plan-go`](../personal/nabil/skills/flow-plan-go/SKILL.md) | `flow-plan` |
 | [`flow-review-next`](../personal/nabil/skills/flow-review-next/SKILL.md) | `flow-structured` |
 | [`liz-analysis-package`](liz-analysis-package/SKILL.md) | - |
+| [`liz-board`](liz-board/SKILL.md) | `archify-artifact`, `liz-publish`, `liz-view-c4`, `liz-view-data-flows`, `liz-view-data-model`, `liz-view-lifecycles`, `liz-view-network`, `liz-view-state`, `liz-view-workflows` |
 | [`liz-support`](liz-support/SKILL.md) | `liz-friction` |
 | [`liz-view-c4`](liz-view-c4/SKILL.md) | `liz-std-c4`, `archify-artifact` |
 | [`liz-view-change-flow`](liz-view-change-flow/SKILL.md) | `liz-std-change-flow` |
