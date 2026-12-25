@@ -72,7 +72,7 @@
     // (DCF_HOST_SSH_AGENT) unless pinned here.
     "ghcr.io/nabil-becker/devcontainer-features/ssh-agent:1.6.0": {},
     // OpenBao CLI (bao) and dcf-secret, the one command the collection's Features use for secrets.
-    "ghcr.io/nabil-becker/devcontainer-features/openbao:1.7.0": { "version": "2.7.3" },
+    "ghcr.io/nabil-becker/devcontainer-features/openbao:1.7.1": { "version": "2.7.3" },
     // sign-packet: canonical signed packets (the core register-engine/packet-relay/facilitator use).
     "ghcr.io/nabil-becker/devcontainer-features/sign-packet:0.7.0": {},
     // OneDrive artifact folder at /mnt/cloud-folder, synced by rclone bisync

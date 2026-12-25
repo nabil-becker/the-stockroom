@@ -88,10 +88,10 @@
       "resolved": "ghcr.io/nabil-becker/devcontainer-features/go-task@sha256:cf8ccf93d24b7a0c50253f23b109aaa033acf9110476c2ca2ef647a59f20cccf",
       "integrity": "sha256:cf8ccf93d24b7a0c50253f23b109aaa033acf9110476c2ca2ef647a59f20cccf"
     },
-    "ghcr.io/nabil-becker/devcontainer-features/openbao:1.7.0": {
-      "version": "1.7.0",
-      "resolved": "ghcr.io/nabil-becker/devcontainer-features/openbao@sha256:e8a1062916415d7a121fdbc2bdd279e99aff9d48e1b0491780fb6206cca8c185",
-      "integrity": "sha256:e8a1062916415d7a121fdbc2bdd279e99aff9d48e1b0491780fb6206cca8c185"
+    "ghcr.io/nabil-becker/devcontainer-features/openbao:1.7.1": {
+      "version": "1.7.1",
+      "resolved": "ghcr.io/nabil-becker/devcontainer-features/openbao@sha256:74467af8061a8b504a7887ae8090762a840a49d96b0c47c33c5328585370a943",
+      "integrity": "sha256:74467af8061a8b504a7887ae8090762a840a49d96b0c47c33c5328585370a943"
     },
     "ghcr.io/nabil-becker/devcontainer-features/sign-packet:0.7.0": {
       "version": "0.7.0",
