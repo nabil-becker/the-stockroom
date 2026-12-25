@@ -167,5 +167,6 @@ program takes. It cuts across every tier and is not a tier.
 | [`liz-std-state`](liz-std-state/SKILL.md) | `liz-doc-control` |
 | [`liz-std-workflows`](liz-std-workflows/SKILL.md) | `liz-doc-control` |
 | [`spigot`](spigot/SKILL.md) | - |
+| [`workshop-node-access`](workshop-node-access/SKILL.md) | - |
 
 <!-- index:end -->
