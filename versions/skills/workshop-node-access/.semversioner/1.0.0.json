@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "First release: keys from OpenBao, passwordless sudo, DSC tasks, cleanup, testing node scripts in a cluster pod (#482).",
+      "type": "major"
+    }
+  ],
+  "created_at": "2026-12-25T00:00:00+00:00",
+  "version": "1.0.0"
+}
