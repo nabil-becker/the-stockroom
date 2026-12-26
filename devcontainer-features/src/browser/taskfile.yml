@@ -1,0 +1,32 @@
+# Tasks contributed by the browser Feature (namespace: browser).
+version: '3'
+
+tasks:
+  version:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Show the installed Mermaid CLI (mmdc) and chrome-headless-shell versions.'
+    cmds:
+      - echo "mmdc $(mmdc --version)"
+      - chrome-headless-shell --version
+
+  render:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Render the Mermaid file INPUT to OUTPUT (default: INPUT with .png) on a white background at scale 2. Extra mmdc flags after --.'
+    requires:
+      vars: [INPUT]
+    vars:
+      OUTPUT: '{{.OUTPUT | default (print (trimSuffix ".mmd" .INPUT) ".png")}}'
+    cmds:
+      - mmdc -i '{{.INPUT}}' -o '{{.OUTPUT}}' -b white -s 2 {{.CLI_ARGS}}
+
+  check:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Render a two-node sample diagram in a throwaway folder and say whether the browser works. Prints the PNG size; fails when nothing is drawn.'
+    cmds:
+      - |
+        d="$(mktemp -d)"
+        trap 'rm -rf "$d"' EXIT
+        printf 'flowchart LR\n  A[mmdc] --> B[browser]\n' > "$d/check.mmd"
+        mmdc -q -i "$d/check.mmd" -o "$d/check.png"
+        test -s "$d/check.png"
+        echo "browser: rendered a sample diagram ($(wc -c < "$d/check.png") bytes)"
