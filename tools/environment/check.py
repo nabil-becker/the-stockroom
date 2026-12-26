@@ -48,6 +48,7 @@ VERSION_OPTIONS = {
     "ghcr.io/devcontainers/features/powershell": ("version",),
     "ghcr.io/devcontainers-extra/features/yamllint": ("version",),
     "ghcr.io/nabil-becker/devcontainer-features/argocd": ("version",),
+    "ghcr.io/nabil-becker/devcontainer-features/browser": ("version", "nodeVersion"),
     "ghcr.io/nabil-becker/devcontainer-features/claude-code": ("version",),
     "ghcr.io/nabil-becker/devcontainer-features/cloud-folder": ("rcloneVersion",),
     "ghcr.io/nabil-becker/devcontainer-features/component-registry": (),

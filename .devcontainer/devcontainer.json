@@ -43,6 +43,8 @@
     "ghcr.io/nabil-becker/devcontainer-features/argocd:1.2.0": { "version": "3.5.3" },
     "ghcr.io/nabil-becker/devcontainer-features/velero:1.0.6": { "version": "1.18.4" },
     "ghcr.io/nabil-becker/devcontainer-features/devcontainer-cli:1.22.1": { "version": "0.91.0" },
+    // Headless Chrome + Mermaid CLI (mmdc) for liz-board diagrams (section 1a). About 0.9 GB.
+    "ghcr.io/nabil-becker/devcontainer-features/browser:1.0.0": { "version": "12.2.0", "nodeVersion": "24.21.0" },
     // Node.js (LTS) for skills that ship Node scripts, e.g. archify's bin/*.mjs (Node >= 18).
     // nvm, npm and pnpm pinned too: the Feature's defaults for them float.
     "ghcr.io/devcontainers/features/node:2.1.2": {
