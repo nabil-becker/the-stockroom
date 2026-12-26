@@ -20,10 +20,12 @@ TOKEN = "synthetic-token"
 ANSWER = {"id": "abc", "url": "https://h/a/abc/", "expires": "2026-01-01T12:00:00Z"}
 
 
-def fake_post(status=201, text=None, seen=None):
-    def post(url, kind, body, token):
+def fake_post(status=201, text=None, seen=None, groups=None):
+    def post(url, kind, body, token, group=None):
         if seen is not None:
             seen.append((url, kind, token))
+        if groups is not None:
+            groups.append(group)
         return status, json.dumps(ANSWER) if text is None else text
     return post
 
@@ -283,6 +285,76 @@ class TtlListDeleteTests(unittest.TestCase):
         status, text = publish.call(f"http://127.0.0.1:{server.server_port}/api/v2/artifacts/abc", "DELETE", TOKEN)
         self.assertEqual((status, json.loads(text)), (200, {"deleted": ["abc"]}))
         self.assertEqual(got["line"], ("DELETE", "/api/v2/artifacts/abc", f"Bearer {TOKEN}"))
+
+
+class GroupTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.page = Path(folder.name) / "page.html"
+        self.page.write_text("<p>hi</p>")
+
+    def run_main(self, args, seen, groups):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            code = publish.main(args, {"PUBLISH_TOKEN": TOKEN}, fake_post(seen=seen, groups=groups))
+        return code, err.getvalue()
+
+    def test_group_sends_the_head_id_on_a_new_post(self):
+        seen, groups = [], []
+        self.assertEqual(self.run_main([str(self.page), "--group", "head1"], seen, groups)[0], 0)
+        self.assertEqual(groups, ["head1"])
+        self.assertTrue(seen[0][0].startswith("https://publish.lab.thelizardslut.fans/api/v2/artifacts/?"))
+        groups = []
+        self.run_main([str(self.page)], [], groups)
+        self.assertEqual(groups, [None])
+
+    def test_group_with_id_is_refused_before_posting(self):
+        seen = []
+        code, err = self.run_main([str(self.page), "--group", "head1", "--id", "abc"], seen, [])
+        self.assertEqual((code, seen), (2, []))
+        self.assertIn("first post", err)
+
+    def test_a_bad_group_id_is_never_sent(self):
+        seen = []
+        self.assertEqual(self.run_main([str(self.page), "--group", "../x"], seen, [])[0], 2)
+        self.assertEqual(seen, [])
+
+    def test_list_and_delete_take_no_group(self):
+        for args in (["--list", "--group", "h"], ["--delete", "abc", "--group", "h"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                publish.main(args, {"PUBLISH_TOKEN": TOKEN}, call=fake_call())
+            self.assertEqual(stop.exception.code, 2, args)
+
+    def test_help_explains_group(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+            publish.main(["--help"], {})
+        text = " ".join(out.getvalue().split())
+        self.assertIn("--group HEAD_ID", text)
+        self.assertIn("subpage", text)
+
+    def test_the_real_post_sends_the_group_header(self):
+        got = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                got["group"] = self.headers["X-Artifact-Group"]
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(201)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/api/v2/artifacts/"
+        publish.send(url, "text/html", b"x", TOKEN, "head1")
+        self.assertEqual(got["group"], "head1")
+        publish.send(url, "text/html", b"x", TOKEN)
+        self.assertIsNone(got["group"])
 
 
 if __name__ == "__main__":

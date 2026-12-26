@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.4.0] - 2026-12-26
+
+- Add --group <head id> to post a new page as a subpage of a group, refused with --id (#515).
+
 ## [1.3.0] - 2026-12-24
 
 - Add --ttl (seconds or -1 to keep), --list and --delete; the --public warning now says public pages are on the internet (#426).
