@@ -12,6 +12,7 @@ set -euo pipefail
 [ -f /usr/local/share/git-feature/options.env ] && source /usr/local/share/git-feature/options.env
 safe_directory="${GIT_SETUP_SAFE_DIRECTORY-${SAFEDIRECTORY:-workspace}}"
 hooks_path="${GIT_SETUP_HOOKS_PATH-${HOOKSPATH:-}}"
+gh_credential_helper="${GIT_SETUP_GH_CREDENTIAL_HELPER-${GHCREDENTIALHELPER:-true}}"
 workspace="$PWD"
 
 # git creates the global config file on first write but not its folder. The
@@ -116,6 +117,25 @@ case "$safe_directory" in
   '') echo "safe.directory: not configured" ;;
   *) add_safe_directory "$safe_directory" ;;
 esac
+
+# Where gh is installed, github.com uses gh's token, so a plain `git push` and
+# `git fetch` work in a workspace that has gh signed in but no git login. Global
+# config, so it lives in the state folder; test/git/unit/gh_credential_helper_test.sh.
+setup_gh_credential_helper() {
+  local key='credential.https://github.com.helper' helper='!gh auth git-credential'
+  if [ "$gh_credential_helper" != true ]; then
+    echo "gh credential helper: not configured"
+  elif ! command -v gh >/dev/null 2>&1; then
+    echo "gh credential helper: gh not installed (skipped)"
+  elif [ "$(git -C / config --global --get-all "$key" 2>/dev/null || true)" = "$helper" ]; then
+    echo "gh credential helper: kept for github.com"
+  elif git -C / config --global --replace-all "$key" "$helper" 2>/dev/null; then
+    echo "gh credential helper: set for github.com"
+  else
+    echo "gh credential helper: could not set it (is the global git config writable?)"
+  fi
+}
+setup_gh_credential_helper
 
 # Repo-local: with GIT_DIR set this lands in that git dir, which is what the
 # host-side git reads too.

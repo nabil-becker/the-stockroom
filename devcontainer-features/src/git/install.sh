@@ -9,7 +9,7 @@
 #   - /usr/local/share/git-feature/git-dirs.sh, the mapping of a .git pointer
 #     under the host's .git-dirs onto GIT_DIRS_ROOT, sourced by both.
 # Feature options arrive as upper-cased environment variables (see
-# devcontainer-feature.json): WORKTREEAWARE, SAFEDIRECTORY, HOOKSPATH, COMMITNAME, COMMITEMAIL, COMMITWHENENV.
+# devcontainer-feature.json): WORKTREEAWARE, SAFEDIRECTORY, HOOKSPATH, GHCREDENTIALHELPER, COMMITNAME, COMMITEMAIL, COMMITWHENENV.
 #
 # State: devcontainer-feature.json points GIT_CONFIG_GLOBAL at
 # /var/lib/devcontainer-features/git/gitconfig and mounts a named volume on
@@ -23,6 +23,7 @@ WORKTREEAWARE="${WORKTREEAWARE:-true}"
 # hence "-" rather than ":-".
 SAFEDIRECTORY="${SAFEDIRECTORY-workspace}"
 HOOKSPATH="${HOOKSPATH-}"
+GHCREDENTIALHELPER="${GHCREDENTIALHELPER:-true}"
 COMMITNAME="${COMMITNAME-}"
 COMMITEMAIL="${COMMITEMAIL-}"
 COMMITWHENENV="${COMMITWHENENV-}"
@@ -124,6 +125,7 @@ fi
   echo "# Written by the git Feature's install.sh from its options; sourced by git-setup."
   printf 'SAFEDIRECTORY=%q\n' "$SAFEDIRECTORY"
   printf 'HOOKSPATH=%q\n' "$HOOKSPATH"
+  printf 'GHCREDENTIALHELPER=%q\n' "$GHCREDENTIALHELPER"
   printf 'REALGIT=%q\n' "$real_git"
 } > "$share/options.env"
 chmod 0644 "$share/options.env"
