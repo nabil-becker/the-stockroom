@@ -1,6 +1,6 @@
 {
   "id": "git",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "name": "git (devcontainer wrapper and setup)",
   "description": "Augments whichever git the image already has (base image, common-utils or ghcr.io/devcontainers/features/git) for devcontainers whose checkout keeps its git dir outside the workspace: with one bind mount of the host's .git-dirs folder at /git-dirs (GIT_DIRS_ROOT), a /usr/local/bin/git wrapper maps a checkout's .git pointer holding a host path under .git-dirs (C:/Users/<user>/.git-dirs/<owner>/<repo>) onto that mount for each call, so no repo declares GIT_DIR; with GIT_DIR and GIT_WORK_TREE in containerEnv (the per-repo form, still supported) it drops those two variables inside linked worktrees (Claude Code's .claude/worktrees/<name>) and nested repositories, so they are not sent to the main checkout, and puts the real values back when Claude Code replaces GIT_DIR with a not-a-git-repository placeholder, and a postCreateCommand hook (git-setup) does the per-container setup every repo otherwise scripts by hand - the git dir mapping recorded, safe.directory and core.hooksPath - in a global git config (GIT_CONFIG_GLOBAL at /var/lib/devcontainer-features/git/gitconfig) kept in a named volume so identity and credential helper survive rebuilds.",
   "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/git",
@@ -25,6 +25,11 @@
       "type": "string",
       "default": "",
       "description": "When set, git-setup runs `git config core.hooksPath <value>` in the workspace repository at post-create (e.g. '.githooks'); empty leaves core.hooksPath alone. Override per container with GIT_SETUP_HOOKS_PATH in containerEnv."
+    },
+    "ghCredentialHelper": {
+      "type": "boolean",
+      "default": true,
+      "description": "When gh is installed, git-setup sets `credential.https://github.com.helper` to `!gh auth git-credential` in the global git config, so git push and git fetch use gh's sign-in. Skipped when gh is missing. Override per container with GIT_SETUP_GH_CREDENTIAL_HELPER in containerEnv."
     },
     "commitName": {
       "type": "string",

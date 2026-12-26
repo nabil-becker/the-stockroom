@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "New ghCredentialHelper option (default true): git-setup sets the global github.com credential helper to '!gh auth git-credential' when gh is installed, so plain git push and fetch work where gh is signed in.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-26T22:33:57+00:00",
+  "version": "1.6.0"
+}

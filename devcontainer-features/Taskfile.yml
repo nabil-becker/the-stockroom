@@ -337,6 +337,7 @@ tasks:
     cmds:
       - bash test/git/unit/git_dirs_test.sh
       - bash test/git/unit/safe_directory_test.sh
+      - bash test/git/unit/gh_credential_helper_test.sh
 
   test:shutdown:
     desc: 'Docker-free bash tests of the shutdown-check contract (bootstrap/SHUTDOWN.md): the default resolution snippet from bootstrap/devcontainer.yml against fake task and devhost-shutdown-check commands, the starter bootstrap/shutdown-check.sh in temp git repos, and the bash twin''s stop (127 message, refusal, FORCE, prepshutdown) with a stub engine and CLI; part of lint.'

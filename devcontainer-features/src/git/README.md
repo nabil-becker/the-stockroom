@@ -19,6 +19,7 @@ Augments whichever git the image already has (base image, common-utils or ghcr.i
 | worktreeAware | Install the /usr/local/bin/git wrapper that unsets GIT_DIR and GIT_WORK_TREE when git runs inside a linked worktree or a nested repository (any directory whose nearest .git is not GIT_WORK_TREE). With false, no wrapper is installed and a previously installed one is removed. | boolean | true |
 | safeDirectory | What git-setup marks as safe.directory in the global git config at post-create: 'workspace' = the workspace folder (its top level when mapped) and the git dir (GIT_DIR, or the one mapped from .git-dirs); '*' = every directory; empty = do nothing. Override per container with GIT_SETUP_SAFE_DIRECTORY in containerEnv. | string | workspace |
 | hooksPath | When set, git-setup runs `git config core.hooksPath <value>` in the workspace repository at post-create (e.g. '.githooks'); empty leaves core.hooksPath alone. Override per container with GIT_SETUP_HOOKS_PATH in containerEnv. | string | - |
+| ghCredentialHelper | When gh is installed, git-setup sets `credential.https://github.com.helper` to `!gh auth git-credential` in the global git config, so git push and git fetch use gh's sign-in. Skipped when gh is missing. Override per container with GIT_SETUP_GH_CREDENTIAL_HELPER in containerEnv. | boolean | true |
 | commitName | Commit identity name for agents and bots. When commitEmail is set, the git wrapper exports GIT_AUTHOR_NAME and GIT_COMMITTER_NAME with this value (default: the email) for every git invocation that has not set them, so no repository-local or global user.name decides who commits. Empty with commitEmail empty = feature off. | string | - |
 | commitEmail | Commit identity email (e.g. 'bot@noreply.invalid'). When set, the git wrapper exports GIT_AUTHOR_EMAIL and GIT_COMMITTER_EMAIL with this value for every git invocation that has not set them: environment variables beat every config level, including a repository-local user.email in a shared git dir, and `git commit -s` signs off with it. Installs the wrapper even with worktreeAware=false. Empty = identity left alone. | string | - |
 | commitWhenEnv | Apply the commit identity only to git run with this environment variable set and non-empty, e.g. 'CLAUDECODE', which Claude Code sets on every process it starts (its tools, its subagents, headless runs): agents commit as commitName/commitEmail while a person's own terminal keeps their identity. Empty = the identity applies to every git invocation. | string | - |
@@ -311,6 +312,10 @@ it.
 
 ## Changes
 
+### [1.6.0] - 2026-12-26
+
+- New ghCredentialHelper option (default true): git-setup sets the global github.com credential helper to '!gh auth git-credential' when gh is installed, so plain git push and fetch work where gh is signed in.
+
 ### [1.5.0] - 2026-12-04
 
 #### Changed
@@ -329,12 +334,6 @@ Action: none with the devcontainer CLI. Under Envbuilder, which runs no Feature 
 #### Changed
 
 - The README now has a "How it fits" section with a small diagram of how the Feature sits in a devcontainer, a table of the data it keeps and the storage tier of each, and "Used in" links to the reference architectures that use it. Documentation only: the Feature itself is unchanged. Nothing to do.
-
-### [1.4.5] - 2026-11-03
-
-#### Added
-
-- This changelog: every release of this Feature now has an entry here, written for its users, and the Feature's README shows the latest three under "Changes". Nothing to do.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/git/CHANGELOG.md).
 

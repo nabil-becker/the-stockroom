@@ -8,6 +8,10 @@ here; `task lint` fails when the entry is missing.
 
 Entries from 1.0.0 to 1.4.4 were generated from the commit history (`.github/scripts/changelog.py backfill`) and the "Changes in x.y.z" sections that NOTES.md used to hold; most list commit subjects as written then; the newest of them is in wording for users.
 
+## [1.6.0] - 2026-12-26
+
+- New ghCredentialHelper option (default true): git-setup sets the global github.com credential helper to '!gh auth git-credential' when gh is installed, so plain git push and fetch work where gh is signed in.
+
 ## [1.5.0] - 2026-12-04
 
 ### Changed
