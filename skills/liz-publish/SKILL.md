@@ -3,7 +3,7 @@ name: liz-publish
 description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a URL that opens after the usual OpenBao SSO sign-in, or, with --public and the user's yes, one that opens without a login. Pages expire unless kept with --ttl -1; --list and --delete manage them. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
 allowed-tools: Read, Glob, mcp__workshop-secrets__run_with_secret
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   tier: primitive
 ---
 
@@ -107,6 +107,21 @@ python3 <skill folder>/scripts/publish.py --delete <id>     # removes the page, 
 Both use the same token as posting (add `--public` for the public instance; no `--confirm-public`
 needed) and post nothing. `--delete` of an unknown id is `Refused: HTTP 404`. People can also see and
 delete pages on the home portal's published pages card.
+
+## A group of pages (`--group <head id>`)
+
+Use a group for a bundle of related pages, such as a proposal head page plus one subpage per phase.
+Publish the head first, keep its id, then post each subpage with `--group <head id>`:
+
+```sh
+python3 <skill folder>/scripts/publish.py proposal.html --title "Proposal"           # prints the head's id
+python3 <skill folder>/scripts/publish.py phase-1.html --group <head id> --title "Phase 1"
+```
+
+- The group shares **one lifetime**: a post to any member renews them all. `--delete <head id>` removes the group.
+- `--group` goes on a subpage's **first post only**, never with `--id` (exit 2). To replace a
+  subpage, post it with its own `--id`.
+- The host refuses a subpage as a head (422) and an unknown or expired head (404).
 
 ## A public page (`--public`)
 

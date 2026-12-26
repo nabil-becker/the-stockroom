@@ -5,7 +5,7 @@ The post carries the publish token from the PUBLISH_TOKEN environment variable, 
 workshop-secrets MCP injects from OpenBao (`secret/agent/publish#token`) so the agent never sees
 it. The token is never printed, logged, written to a file, or passed to another program.
 
-Usage: publish.py PATH [--id ID] [--ttl SECONDS|-1] [--title TITLE] [--tags a,b] [--summary S] [--author A]
+Usage: publish.py PATH [--id ID | --group HEAD_ID] [--ttl SECONDS|-1] [--title TITLE] [--tags a,b] [--summary S] [--author A]
                   [--source S] [--public --confirm-public]
        publish.py --list [--public]
        publish.py --delete ID [--public]
@@ -13,6 +13,10 @@ Usage: publish.py PATH [--id ID] [--ttl SECONDS|-1] [--title TITLE] [--tags a,b]
 --ttl sets how long the page lives, in seconds (at most 30 days); -1 keeps it until it is deleted.
 Without it a new page gets the host's default (12 hours, public 2 hours) and a replacement keeps its own.
 --list prints the pages on the instance; --delete removes one page (and a group's subpages).
+
+--group HEAD_ID posts a new page as a subpage of the page with that id (sent as X-Artifact-Group).
+A group shares one lifetime: a post to any member renews them all. The host names a page's group
+only on its first post, so --group never goes with --id; replace a subpage with its own --id.
 
 --public posts to the public-ready instance instead (no login to view, on the internet), with the
 token from PUBLISH_PUBLIC_TOKEN (`secret/agent/publish-public#token`). It posts over plain HTTP inside
@@ -58,6 +62,7 @@ TIMEOUT = 120
 HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?\Z")
 ARTIFACT_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 API_PATH = "/api/v2/artifacts/"
+GROUP_HEADER = "X-Artifact-Group"
 FIELD_LIMITS = {"title": 200, "summary": 500, "author": 100, "source": 200}
 MAX_TAGS = 10
 MAX_TAG = 40
@@ -251,10 +256,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def send(url, kind, body, token):
-    """POST the body; return (status, response body as text)."""
-    request = urllib.request.Request(url, data=body, method="POST", headers={
-        "Authorization": f"Bearer {token}", "Content-Type": kind, "Accept": "application/json"})
+def send(url, kind, body, token, group=None):
+    """POST the body, as a subpage of the head page `group` if given; return (status, response body as text)."""
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": kind, "Accept": "application/json"}
+    if group:
+        headers[GROUP_HEADER] = group
+    request = urllib.request.Request(url, data=body, method="POST", headers=headers)
     opener = urllib.request.build_opener(NoRedirect)
     try:
         with opener.open(request, timeout=TIMEOUT) as response:
@@ -293,14 +300,27 @@ HINTS = {
 }
 
 
-def publish(path, artifact_id, environ, post, given=None, public=False):
+GROUP_HINTS = {
+    400: "a page joins a group only on its first post",
+    404: "the group's head page is unknown or has expired",
+    422: "a subpage cannot head a group: give the head page's id",
+}
+
+
+def publish(path, artifact_id, environ, post, given=None, public=False, group=None):
     if artifact_id is not None and not ARTIFACT_ID.match(artifact_id):
         raise Problem("--id must be the id an earlier post returned.")
+    if group is not None:
+        if artifact_id is not None:
+            raise Problem("--group goes on a new page's first post only, not with --id: the host names the group "
+                          "then. To replace a subpage, post it with its own --id. Nothing was posted.")
+        if not ARTIFACT_ID.match(group):
+            raise Problem("--group must be the head page's id, as an earlier post returned it. Nothing was posted.")
     kind, body = load(path)
     fields = metadata(path, kind, body, given or {}, artifact_id is not None)
     url = base_url(environ, public) + API_PATH + (artifact_id or "") + "?" + urllib.parse.urlencode(fields)
     token = publish_token(environ, public)
-    status, text = post(url, kind, body, token)
+    status, text = post(url, kind, body, token, group)
     text = text.replace(token, "[token]")
     del token
     try:
@@ -312,10 +332,11 @@ def publish(path, artifact_id, environ, post, given=None, public=False):
     if status in (200, 201) and isinstance(answer, dict) and "url" in answer:
         return answer
     error = answer.get("error") if isinstance(answer, dict) else None
+    hints = dict(HINTS, **GROUP_HINTS) if group else HINTS
     if not error:
-        error = HINTS.get(status) or (" ".join(text.split())[:300] or "no reason given")
-    elif status in HINTS:
-        error = f"{error} ({HINTS[status]})"
+        error = hints.get(status) or (" ".join(text.split())[:300] or "no reason given")
+    elif status in hints:
+        error = f"{error} ({hints[status]})"
     if 300 <= status < 400:
         error = "the publish host answered with a redirect, which is not followed (most likely to the SSO sign-in: the post path should skip it)"
     raise Problem(f"Refused: HTTP {status}: {error}", 1)
@@ -352,6 +373,9 @@ def main(argv=None, environ=None, post=send, call=call):
     parser.add_argument("path", nargs="?",
                         help="an .html file, a .zip bundle, or a folder with index.html at its root")
     parser.add_argument("--id", dest="artifact_id", help="replace the page an earlier post returned this id for")
+    parser.add_argument("--group", metavar="HEAD_ID",
+                        help="post a new page as a subpage of the page with this id; the group shares one lifetime "
+                             "(a post to any member renews all); first post only, never with --id")
     parser.add_argument("--ttl", help="seconds the page lives, at most 2592000 (30 days); -1 keeps it until deleted; "
                                       "default: the host's (12 hours, public 2 hours), or the page's own on --id")
     parser.add_argument("--list", action="store_true", help="print the pages on the instance as JSON; posts nothing")
@@ -372,7 +396,7 @@ def main(argv=None, environ=None, post=send, call=call):
     if arguments.list and arguments.delete is not None:
         parser.error("give --list or --delete, not both")
     if managing:
-        extra = [f"--{n.replace('_', '-')}" for n in ("artifact_id", "ttl", "title", "tags", "summary", "author",
+        extra = [f"--{n.replace('_', '-')}" for n in ("artifact_id", "group", "ttl", "title", "tags", "summary", "author",
                                                        "source", "confirm_public") if getattr(arguments, n)]
         if arguments.path or extra:
             parser.error("--list and --delete take no page and no " + (", ".join(extra) or "PATH"))
@@ -401,7 +425,7 @@ def main(argv=None, environ=None, post=send, call=call):
             print("Ask a person first, then run again with --confirm-public. Nothing was posted.", file=sys.stderr)
             return 2
     try:
-        answer = publish(arguments.path, arguments.artifact_id, env, post, given, arguments.public)
+        answer = publish(arguments.path, arguments.artifact_id, env, post, given, arguments.public, arguments.group)
     except Problem as problem:
         print(problem, file=sys.stderr)
         return problem.code
