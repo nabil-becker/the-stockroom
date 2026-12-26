@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.3] - 2026-12-26
+
+- Helper runs through a symlinked path (realpath check). Docs: persistent install home, pre-build checklist (meta.output, self-messages, layout), patch cannot add sources.
+
 ## [1.0.2] - 2026-12-24
 
 - `build explainer` sets English when the draft names no locale; archify falls back to Chinese. `--locale <tag>` picks another (#439).

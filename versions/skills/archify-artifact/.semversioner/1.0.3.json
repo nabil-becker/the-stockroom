@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Helper runs through a symlinked path (realpath check). Docs: persistent install home, pre-build checklist (meta.output, self-messages, layout), patch cannot add sources.",
+      "type": "patch"
+    }
+  ],
+  "created_at": "2026-12-26T22:49:21+00:00",
+  "version": "1.0.3"
+}

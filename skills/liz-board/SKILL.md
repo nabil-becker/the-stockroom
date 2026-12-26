@@ -2,7 +2,7 @@
 name: liz-board
 description: "Makes a board, a page with diagrams that presents the conversation: picks the visual that fits, builds it phone-readable with archify, publishes it with liz-publish at one id, revises one panel in place, and walks the operator through it. Use when an answer covers structure, flow or a set of decisions, or the operator asks for a board, or sends feedback on a board panel."
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   tier: experience
   uses: "archify-artifact liz-publish liz-view-c4 liz-view-data-flows liz-view-data-model liz-view-lifecycles liz-view-network liz-view-state liz-view-workflows"
 ---
@@ -61,7 +61,9 @@ in a scratch folder (about 1.2 GB with its browser). Without them, say so and us
    Use the PNG: the SVG holds HTML labels that other tools cannot draw.
 2. Put it in a panel: `@image id=… path=<view>.png alt="…" caption="…"`.
 3. Under it, add `[Open full size](https://<publish host>/a/<id>/<view>.png)` and publish the page
-   as a bundle folder (`index.html` plus the PNG). Archify takes only absolute links.
+   as a bundle folder (`index.html` plus the PNG). Archify takes only absolute links, so the first
+   post gives the page id; build again with that id in the links and post again. An expired page gets
+   a new id when posted again, so the links must be rewritten then.
 
 The publish host blocks frames and scripts from other hosts, so Mermaid cannot run live in the page.
 

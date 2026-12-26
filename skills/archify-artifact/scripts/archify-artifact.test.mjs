@@ -1,7 +1,11 @@
 // node --test skills/archify-artifact/scripts/archify-artifact.test.mjs
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
 import {
@@ -219,4 +223,16 @@ test('an explainer draft without a locale gets English after its title', () => {
 test('a draft that sets its own locale is left alone', () => {
   const draft = '# Title\n\n@meta locale=zh-CN style=clean\n';
   assert.equal(withLocale(draft), draft);
+});
+
+test('run through a symlink, the helper still runs', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archify-link-'));
+  try {
+    const link = path.join(dir, 'archify-artifact.mjs');
+    fs.symlinkSync(fileURLToPath(new URL('./archify-artifact.mjs', import.meta.url)), link);
+    const run = spawnSync(process.execPath, [link], { encoding: 'utf8' });
+    assert.match(run.stderr, /usage/i);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
