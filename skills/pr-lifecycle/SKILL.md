@@ -2,7 +2,7 @@
 name: pr-lifecycle
 description: "Checklist for the GitHub task/PR lifecycle: worktree and branch, small PR with a conventional title, local validation, opening the PR, watching CI, the agent merge and ready-for-review policy, and cleanup afterwards. Use when starting, opening, fixing, merging or finishing a change in a GitHub repository. Repo-specific steps for nabil-becker/the-stockroom are in references/the-stockroom.md."
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   tier: state-machine
   runs: job
 ---
@@ -66,14 +66,16 @@ the one thing you need. At `MergeGate`, first mark the PR ready for review.
 
 - `git fetch origin`, then
   `git worktree add -b <type>/<topic> ~/.worktrees/<repo>-<topic> origin/main`.
-- Work only there. `/tmp` is wiped on container restart; `~/.worktrees` persists.
+- Work only there. `/tmp` is wiped on container restart. Put worktrees where the repo reference says
+  persists (default `~/.worktrees`; in a Coder workspace only `/workspaces` survives).
 
 ## 2. Change (`Change`)
 
 - One concern per PR. Reference ADRs by number; do not restate them.
 - Conventional commit titles: `feat(scope): ...`, `fix(scope): ...`, `chore(...)`,
   `docs(adr): ...`.
-- End each commit message with `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
+- End each commit message with the attribution line your harness gives. With none, use
+  `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
 
 ## 3. Validate locally (`Validate`)
 
@@ -83,8 +85,8 @@ the one thing you need. At `MergeGate`, first mark the PR ready for review.
 ## 4. Push and open (`Open`)
 
 - If `git`/`gh` auth fails, fix auth first (see the repo reference); do not work around it.
-- `gh pr create` with a short body: what, order of steps if any, what is not done. Open as draft
-  unless step 6 already holds.
+- `gh pr create --draft` with a short body: what, order of steps if any, what is not done. Without
+  `--draft` the PR opens ready for review, so leave it out only when step 6 already holds.
 
 ## 5. Watch CI (`CI`)
 
@@ -103,8 +105,14 @@ the one thing you need. At `MergeGate`, first mark the PR ready for review.
 
 ## 7. After merge (`CleanUp`)
 
-- Pull `main`; `git worktree remove ~/.worktrees/<repo>-<topic>` and `git branch -d <branch>`.
-  If `-d` refuses after a squash merge, use `-D`: `MERGED` is already checked.
+- First run `gh pr view --json state` and check it says `MERGED`, even when the operator says it is
+  merged.
+- Pull `main`, then remove only what still exists: `gh pr merge --delete-branch` and a repo with
+  delete-branch-on-merge already remove the remote branch, and `--delete-branch` also the local branch
+  and worktree. `git worktree prune`; `git worktree list` and `git branch --list <branch>` show what is
+  left; then `git worktree remove <path>` and `git branch -d <branch>`. A branch already gone counts as
+  done: run the steps one by one, never chained with `&&`. If `-d` refuses after a squash merge, use
+  `-D`: `MERGED` is already checked.
 - Do any follow-up the repo reference names (releases, pin bumps).
 
 ## Improving this skill
