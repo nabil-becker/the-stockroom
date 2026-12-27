@@ -46,6 +46,7 @@ check "dcf-registry" command -v dcf-registry
 check "facilitator" bash -c "facilitator version | grep -E '^facilitator [0-9]'"
 check "copilot" bash -c "copilot --version | grep -E 'Copilot CLI [0-9]'"
 check "agent-adapter-copilot" command -v agent-adapter-copilot
+check "agent-adapter-opencode" command -v agent-adapter-opencode
 check "dcf-persist" command -v dcf-persist
 check "workshop-secrets-mcp venv has the MCP SDK" /opt/workshop-secrets-mcp/bin/python -c "import mcp.server.mcpserver"
 check "workshop-secrets-mcp server and options installed" bash -c "test -f /opt/workshop-secrets-mcp/workshop_secrets_mcp.py && grep -q '^BAO_ADDR=' /opt/workshop-secrets-mcp/options.env"
@@ -76,8 +77,8 @@ check "ssh-agent key volume present" test -d /var/lib/devcontainer-features/ssh-
 
 registry=/usr/local/share/go-task/features.yml
 # shellcheck disable=SC2016  # expansion is meant to happen inside the inner bash
-check "registry lists every Feature" bash -c 'for f in common go-task claude-code agents devcontainer-cli coder-cli openbao velero kustomize kubeconform argocd dsc git gh ssh-agent cloud-folder az kube-state phi-check audio sign-packet register-engine packet-relay component-registry facilitator copilot open-model-agent spigot bucket-sync workshop-secrets-mcp; do grep -q "^  $f:" /usr/local/share/go-task/features.yml || { echo "missing $f"; exit 1; }; done'
-check "feature tasks resolve through the registry" bash -c "task -t $registry --list-all | grep -c -E '^\\* (dsc:get|velero:backups|kustomize:build:all|argocd:apps|openbao:status|coder-cli:workspaces|claude-code:host|agents:list|devcontainer-cli:version|kubeconform:validate:kustomize|go-task:registered|git:setup|gh:status|ssh-agent:check|cloud-folder:status|az:account|kube-state:contexts|phi-check:check|audio:check|common:persist|sign-packet:check|register-engine:types|packet-relay:status|component-registry:resolve|facilitator:check|copilot:version|open-model-agent:version|spigot:version|bucket-sync:version|workshop-secrets-mcp:version):' | grep -qx 30"
+check "registry lists every Feature" bash -c 'for f in common go-task claude-code agents devcontainer-cli coder-cli openbao velero kustomize kubeconform argocd dsc git gh ssh-agent cloud-folder az kube-state phi-check audio sign-packet register-engine packet-relay component-registry facilitator copilot opencode open-model-agent spigot bucket-sync workshop-secrets-mcp; do grep -q "^  $f:" /usr/local/share/go-task/features.yml || { echo "missing $f"; exit 1; }; done'
+check "feature tasks resolve through the registry" bash -c "task -t $registry --list-all | grep -c -E '^\\* (dsc:get|velero:backups|kustomize:build:all|argocd:apps|openbao:status|coder-cli:workspaces|claude-code:host|agents:list|devcontainer-cli:version|kubeconform:validate:kustomize|go-task:registered|git:setup|gh:status|ssh-agent:check|cloud-folder:status|az:account|kube-state:contexts|phi-check:check|audio:check|common:persist|sign-packet:check|register-engine:types|packet-relay:status|component-registry:resolve|facilitator:check|copilot:version|opencode:version|open-model-agent:version|spigot:version|bucket-sync:version|workshop-secrets-mcp:version):' | grep -qx 31"
 check "feature task runs" task -t "$registry" dsc:version
 check "registered list task" bash -c "task -t $registry go-task:registered | grep -qx dsc"
 

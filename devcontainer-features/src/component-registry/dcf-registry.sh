@@ -1802,9 +1802,13 @@ out_target() {
   fi
   out_root_ok "$name" || { OT_WHY="to '$to': \$$name is not a root an output may use (HOME, COPILOT_HOME, CLAUDE_CONFIG_DIR, XDG_*_HOME, COMPONENT_REGISTRY_OUTPUT_*)"; return 1; }
   root="${!name:-}"
+  # (2.9.0) OpenCode's personal AGENTS.md lives in a hidden folder a $HOME output cannot name: with
+  # XDG_CONFIG_HOME unset, its default (~/.config, the XDG base directory spec) is used for
+  # OpenCode's folder alone, so no other file below ~/.config becomes writable.
+  if [ -z "$root" ] && [ "$name" = XDG_CONFIG_HOME ] && [[ "$rest" == opencode/* ]] && [ -n "${HOME:-}" ]; then root="${HOME%/}/.config"; fi
   [ -n "$root" ] || { OT_WHY="to '$to': \$$name is not set"; return 1; }
   root="${root%/}"
-  if [[ "$root" != /?* || "$root/" == */../* || "$root/" == */./* ]]; then OT_WHY="to '$to': \$$name ('${!name}') is not an absolute folder"; return 1; fi
+  if [[ "$root" != /?* || "$root/" == */../* || "$root/" == */./* ]]; then OT_WHY="to '$to': \$$name ('$root') is not an absolute folder"; return 1; fi
   [ -n "$rest" ] || { OT_WHY="to '$to' names no file below \$$name"; return 1; }
   IFS=/ read -r -a segs <<< "$rest"
   [[ "$rest" != */ && "$rest" != *//* ]] || { OT_WHY="to '$to' has an empty segment"; return 1; }

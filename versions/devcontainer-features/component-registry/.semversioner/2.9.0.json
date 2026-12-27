@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "A base SKILL.md template for OpenCode, and an output may name $XDG_CONFIG_HOME/opencode/... with XDG_CONFIG_HOME unset (below ~/.config), so OpenCode's personal AGENTS.md can be written.",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-27T21:06:21+00:00",
+  "version": "2.9.0"
+}

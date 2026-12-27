@@ -78,6 +78,9 @@ block of it, or add a template of its own.
 Release 2.1.0 ships the same base template for GitHub Copilot CLI (`templates/copilot/SKILL.md.j2`):
 with copilot 0.3.0, whose adapter gains the `skills` verb, Copilot agents get their registry
 skills too (see the copilot notes).
+Release 2.9.0 ships it for OpenCode too (`templates/opencode/SKILL.md.j2`), for the opencode
+Feature's `agent-adapter-opencode`, and lets an output name OpenCode's `AGENTS.md` when
+`XDG_CONFIG_HOME` is unset ("Outputs").
 
 ## What it installs
 
@@ -92,7 +95,8 @@ run time. The scripts are bash, awk and sed (mawk and gawk both work; no python3
   `refresh`, `layer-list`, and (1.8.0) `forget`, `handovers`, and (1.11.0) `render`.
 - `minijinja-cli` (`/usr/local/bin`, 1.11.0).
 - `/usr/local/share/component-registry-feature/base/`: the built-in base layer, the utility skills
-  and (1.11.0) the base templates (`templates/claude/SKILL.md.j2`; 2.1.0 `templates/copilot/SKILL.md.j2`).
+  and (1.11.0) the base templates (`templates/claude/SKILL.md.j2`; 2.1.0 `templates/copilot/SKILL.md.j2`;
+  2.9.0 `templates/opencode/SKILL.md.j2`).
 - `registry-source-git`, `registry-source-path`, `registry-source-http` and (1.5.0) `registry-source-db`: the **registry sources** of this release.
 - `component-registry-setup`: the `postStartCommand`.
 - `dcf-persist`, the collection's helper behind every setup script.
@@ -609,7 +613,9 @@ outputs:
   `$XDG_<X>_HOME/` or `$COMPONENT_REGISTRY_OUTPUT_<X>/` (`${NAME}` too), read from the
   environment; the rest is literal folder and file names of letters, digits, `.`, `_` and `-`
   that start with neither `.` nor `-`, so no `..` and no hidden folder such as `~/.ssh`. An
-  absolute path, another variable, or one that is unset skips the output, said; a second output to
+  absolute path, another variable, or one that is unset skips the output, said (but (2.9.0)
+  `$XDG_CONFIG_HOME/opencode/...` with `XDG_CONFIG_HOME` unset goes below `~/.config`, the XDG
+  default, for that folder alone); a second output to
   the same file is skipped.
 - **Never over your own file.** `outputs.tsv` in the state folder records what the registry wrote
   (target and sha256). It writes a target that is not there, or one it wrote that nobody changed;

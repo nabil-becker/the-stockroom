@@ -101,7 +101,7 @@ printf '[skills/tool]\nbody:text = an acme tool\n' > "$n/n.layer"
 list corp:/Corp bare:/Corp acme:/:acme
 out="$(dcf-registry resolve --as "$W" 2>&1)"; rc=$?
 check "base: resolve exit 0" 0 "$rc"
-check "base: the base templates are components of the view (claude, and copilot from 2.1.0)" "$(printf 'used\ttemplates/claude/SKILL.md.j2\t-\tclaude\tSKILL.md.j2\tcomponent-registry\nused\ttemplates/copilot/SKILL.md.j2\t-\tcopilot\tSKILL.md.j2\tcomponent-registry')" "$(awk -F'\t' 'NR > 1 { print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6 }' "$(V)/meta/templates.tsv")"
+check "base: the base templates are components of the view (claude; copilot from 2.1.0, opencode from 2.9.0)" "$(printf 'used\ttemplates/claude/SKILL.md.j2\t-\tclaude\tSKILL.md.j2\tcomponent-registry\nused\ttemplates/copilot/SKILL.md.j2\t-\tcopilot\tSKILL.md.j2\tcomponent-registry\nused\ttemplates/opencode/SKILL.md.j2\t-\topencode\tSKILL.md.j2\tcomponent-registry')" "$(awk -F'\t' 'NR > 1 { print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6 }' "$(V)/meta/templates.tsv")"
 out="$(dcf-registry render claude "$C/r1" 2>&1)"; rc=$?
 check "render: exit 0" 0 "$rc"
 contains "render: says what it rendered" "$out" "claude: 8 file(s) rendered from 1 template(s) into $C/r1, for $W"

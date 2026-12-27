@@ -1,0 +1,10 @@
+{
+  "participants": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": { "opencode": { "participants": true } }
+  },
+  "no_taskfile": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": { "go-task": {}, "opencode": { "installTaskfile": false } }
+  }
+}

@@ -34,6 +34,7 @@
       "component-registry": {},
       "facilitator": {},
       "copilot": {},
+      "opencode": {},
       "open-model-agent": {},
       "workshop-secrets-mcp": {}
     },
