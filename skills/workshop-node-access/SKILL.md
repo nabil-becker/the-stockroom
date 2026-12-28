@@ -1,8 +1,8 @@
 ---
 name: workshop-node-access
-description: How to get onto the-workshop's nodes (pi-helix, pi-nami, pi-tota, bob-node) as pimin from a Coder workspace or the workstation - SSH keys from OpenBao, passwordless sudo, the node DSC tasks, cleanup, and testing node scripts without Docker. Use before saying a node is unreachable, and whenever work needs SSH, sudo or task nodes:* on a node.
+description: How to get onto the-workshop's nodes from a Coder workspace or the workstation - SSH keys from OpenBao, the node DSC tasks, cleanup, and testing node scripts without Docker. Use before saying a node is unreachable, and whenever work needs SSH, sudo or task nodes:* on a node.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   tier: primitive
 ---
 
@@ -16,50 +16,51 @@ win: say so and raise friction.
 
 ## Facts
 
-| Node | Address | Key in OpenBao (`secret/`) | Key file |
-|---|---|---|---|
-| pi-helix | 192.168.4.154 | `operator/ssh/pi-helix` | `~/.ssh/pi-helix` |
-| pi-nami | 192.168.4.153 | `operator/ssh/pi-nami` | `~/.ssh/pi-nami` |
-| pi-tota | 192.168.4.155 | `operator/ssh/pi-tota` | `~/.ssh/pi-tota` |
-| bob-node (k8s `0bobnode`) | 192.168.4.174 | `nodes/bob-ssh` | `~/.ssh/bob-node` |
+This skill is public, so it holds no addresses, account names or secret
+locations. Before you start, read them in the-workshop's clone (Coder:
+`/workspaces/the-workshop`):
 
-- The user is `pimin` on every node. It has passwordless sudo, and its
-  password is locked, so only a key gets in (nabil-becker/the-workshop#594).
-  Node DSC keeps it so.
+| You need | Read |
+|---|---|
+| The nodes and their addresses, the login user, each key's OpenBao path and key file | `docs/server-setup.md` "SSH access" |
+| How root works on a node, and the one-time setup of a new or reinstalled node | `docs/server-setup.md` "Privileged operations" |
+| The node DSC tasks | `infrastructure/nodes/dsc/README.md` |
+
+If you cannot read them, or a value is not there, say so and ask the operator.
+Do not guess it.
+
 - The keys are never stored on disk between uses. Only the operator's OpenBao
-  login can read them. The workspace's own login can see the keys exist but
-  cannot read them.
+  login can read them. Do not try with the workspace's own login.
 - The operator's terminal and the agent share the workspace user. Once the
   operator has pulled the keys, the agent can run `ssh` and `task nodes:*`
   itself.
 
 ## Steps
 
-Hand the operator this copy-paste, run from the-workshop's clone (Coder:
-`/workspaces/the-workshop`). Skip the `eval` line if their OpenBao login is
-still active.
+Hand the operator a copy-paste, with the values filled in from the docs, to run
+from the-workshop's clone. Skip the `eval` line if their OpenBao login is still
+active.
 
 ```sh
-eval "$(task secrets:login:env BAO_USER=nabil)"
-for n in pi-helix pi-nami pi-tota; do task secrets:get SECRET=operator/ssh/$n FIELD=private_key OUT=$HOME/.ssh/$n; done
-task secrets:get SECRET=nodes/bob-ssh FIELD=private_key OUT=$HOME/.ssh/bob-node
+eval "$(task secrets:login:env BAO_USER=<their OpenBao user>)"
+# one line per node
+task secrets:get SECRET=<secret path> FIELD=private_key OUT=<key file>
 ```
 
 Then do the work, for example:
 
-- `ssh -i ~/.ssh/pi-helix pimin@192.168.4.154 'sudo -n true && echo ok'`
+- `ssh -i <key file> <user>@<address> true`, to check access.
 - `task nodes:dsc:get`, `task nodes:dsc:test`, `task nodes:dsc:apply`.
   The apply runs one node at a time. Afterwards check
   `kubectl -n kube-system get lease plndr-cp-lock -o jsonpath='{.spec.holderIdentity}'`,
-  which should name a Pi.
-- A new or reinstalled Pi lacks passwordless sudo. Run
-  `task nodes:sudo:bootstrap` once: it asks for that node's password one last
-  time and skips nodes that are already set up. Then run `task nodes:dsc:apply`.
+  which should name a control-plane node.
+- A new or reinstalled node needs a one-time setup first: follow "Privileged
+  operations", then run `task nodes:dsc:apply`.
 
 Always end with the cleanup, even after a failure:
 
 ```sh
-rm -f ~/.ssh/pi-helix ~/.ssh/pi-nami ~/.ssh/pi-tota ~/.ssh/bob-node
+rm -f <every key file you wrote>
 ```
 
 ## Reading DSC results
@@ -83,6 +84,8 @@ tar -cz <files> | kubectl -n coder run <name> --rm -i --quiet --restart=Never \
 ## Never
 
 - Print, paste or commit a private key, or leave one in `~/.ssh` after the work.
+- Copy addresses, account names or secret locations from the-workshop into
+  this skill or anything else public.
 - Ask for the workspace to be granted read access to the keys. That is a
   policy change for the operator, not a workaround.
 - Get root through a privileged debug pod to skip these steps.
