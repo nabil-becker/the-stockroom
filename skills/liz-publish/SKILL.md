@@ -3,7 +3,7 @@ name: liz-publish
 description: Publishes an HTML page, a zip bundle or a folder to the workshop's publish host and hands back a URL that opens after the usual OpenBao SSO sign-in, or, with --public and the user's yes, one that opens without a login. Pages expire unless kept with --ttl -1; --list and --delete manage them. Use when the user wants to see or share an HTML page, report, diagram or explainer the agent made, or asks to publish, present or show one.
 allowed-tools: Read, Glob, mcp__workshop-secrets__run_with_secret
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
   tier: primitive
 ---
 
@@ -13,6 +13,23 @@ Adapted from the liz stockroom's publish skill. The host takes one HTML page, or
 files, and serves it at a temporary URL under the workshop's domain
 (`https://publish.lab.thelizardslut.fans` by default). This skill publishes whatever HTML it is
 given: a page you wrote, a report, an Archify diagram. It does not make the page.
+
+## In a locked workspace: use `task dev:publish`
+
+If `task --list` shows `dev:publish` (the workshop's locked Coder workspace), you hold no publish
+token and the script below does not work. Do not look for one. Run:
+
+```sh
+task dev:publish FILE=/workspaces/<path>/page.html TITLE="Q4 cost report"
+```
+
+It prints the URL. The rules there differ from the rest of this skill:
+
+- one HTML page with everything inline, at most 5 MiB; no folder or zip;
+- private only: no public page, and no kept page (`TTL=<seconds>`, at most 7 days);
+- every publish is a new page with a new URL: no replace, group, list or delete;
+- the page runs in a sandboxed frame: no links out, no downloads and no browser storage (guard
+  `localStorage` with `try`).
 
 ## How it signs in
 
