@@ -35,7 +35,8 @@
       "facilitator": {},
       "copilot": {},
       "open-model-agent": {},
-      "workshop-secrets-mcp": {}
+      "workshop-secrets-mcp": {},
+      "browser": {}
     },
     "remoteUser": "vscode"
   }

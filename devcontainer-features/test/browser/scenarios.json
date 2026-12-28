@@ -1,0 +1,29 @@
+{
+  "pinned_version": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": {
+      "go-task": {},
+      "browser": {
+        "version": "12.2.0"
+      }
+    },
+    "remoteUser": "vscode"
+  },
+  "other_version": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": {
+      "browser": {
+        "version": "12.0.0"
+      }
+    },
+    "remoteUser": "vscode"
+  },
+  "no_taskfile": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": {
+      "browser": {
+        "installTaskfile": false
+      }
+    }
+  }
+}

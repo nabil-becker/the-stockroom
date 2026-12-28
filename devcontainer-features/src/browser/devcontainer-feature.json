@@ -1,0 +1,32 @@
+{
+  "id": "browser",
+  "version": "1.0.0",
+  "name": "Headless browser and Mermaid CLI",
+  "description": "Installs Chrome for Testing's chrome-headless-shell (SHA-256 pinned in the Feature) with the system libraries and fonts it needs, and the Mermaid CLI (mmdc) with Puppeteer from a committed npm lockfile on a private, SHA-256-checked Node.js that is not added to PATH. Puts mmdc and chrome-headless-shell on PATH and points PUPPETEER_EXECUTABLE_PATH at the browser; the browser runs sandboxed when the container allows it.",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/browser",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
+  "options": {
+    "installTaskfile": {
+      "type": "boolean",
+      "default": true,
+      "description": "Also install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under the <id>: namespace of a root Taskfile that includes /usr/local/share/go-task/features.yml (see the go-task Feature)."
+    },
+    "version": {
+      "type": "string",
+      "default": "12.2.0",
+      "description": "@mermaid-js/mermaid-cli version. The default is the version in the Feature's lockfile, installed with npm ci so every package is checked against its lockfile hash. Any other version (or 'latest') is installed with npm install and is checked only by npm's registry metadata."
+    },
+    "nodeVersion": {
+      "type": "string",
+      "default": "24.21.0",
+      "description": "Node.js release used privately by mmdc. Downloaded from nodejs.org and verified against its SHASUMS256.txt."
+    }
+  },
+  "containerEnv": {
+    "PUPPETEER_EXECUTABLE_PATH": "/usr/local/bin/chrome-headless-shell"
+  },
+  "installsAfter": [
+    "ghcr.io/nabil-becker/devcontainer-features/go-task",
+    "ghcr.io/devcontainers/features/common-utils"
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "type": "patch",
+  "description": "Section 1a names the stockroom's browser Feature as the source of mmdc and keeps the scratch npm install as a fallback (#522)."
+}

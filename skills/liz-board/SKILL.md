@@ -53,11 +53,12 @@ A happy path with failure branches is a `dataflow` (at most five stages), with f
 
 ## 1a. Mermaid views
 
-**Requirement:** the Mermaid CLI and a headless browser. They come from the shared browser
-devcontainer Feature in the stockroom; until it is installed, `npm install @mermaid-js/mermaid-cli`
-in a scratch folder (about 1.2 GB with its browser). Without them, say so and use archify.
+**Requirement:** the Mermaid CLI and a headless browser. They come from the stockroom's `browser`
+devcontainer Feature (`ghcr.io/nabil-becker/devcontainer-features/browser`), which puts `mmdc` on
+PATH. Fallback, when `mmdc` is missing: `npm install @mermaid-js/mermaid-cli` in a scratch folder
+(about 750 MB with its browser) and run it as `npx -s mmdc`. Without either, say so and use archify.
 
-1. Write `<view>.mmd`. Render a PNG: `npx -s mmdc -i <view>.mmd -o <view>.png -b white -s 2`.
+1. Write `<view>.mmd`. Render a PNG: `mmdc -i <view>.mmd -o <view>.png -b white -s 2`.
    Use the PNG: the SVG holds HTML labels that other tools cannot draw.
 2. Put it in a panel: `@image id=… path=<view>.png alt="…" caption="…"`.
 3. Under it, add `[Open full size](https://<publish host>/a/<id>/<view>.png)` and publish the page

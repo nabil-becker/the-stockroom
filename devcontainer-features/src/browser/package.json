@@ -1,0 +1,9 @@
+{
+  "name": "devcontainer-feature-browser",
+  "private": true,
+  "description": "The Node packages of the browser Feature: the Mermaid CLI and the Puppeteer it drives. Installed with npm ci from package-lock.json; the browser itself is downloaded separately.",
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "puppeteer": "25.19.0"
+  }
+}
