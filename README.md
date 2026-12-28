@@ -153,6 +153,8 @@ updates the packaging version and changelog. For Features, run `task devcontaine
 and update any version assertions. Review and commit the changes. `task version:check` checks
 for drift; **prepare never tags, pushes or publishes**.
 
+`task version:check` compares every artifact's packaging version with its Semversioner history and fails on drift. Pass `--scope <type-or-key>` to check a single artifact or artifact type, and `--ready` to also refuse an artifact that still has pending changes; the `artifact-versions` workflow uses both options to gate publication.
+
 Use `bundles/facilitator` for the application version shared by its tarballs and node image;
 `devcontainer-features/facilitator` is the installer's separate version. A new bundle default
 also needs a Feature changeset. For `components/participant`, run
