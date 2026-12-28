@@ -1,7 +1,7 @@
 {
   "changes": [
     {
-      "description": "First release: keys from OpenBao, passwordless sudo, DSC tasks, cleanup, testing node scripts in a cluster pod (#482).",
+      "description": "First release: keys from OpenBao, DSC tasks, cleanup, testing node scripts in a cluster pod (#482).",
       "type": "major"
     }
   ],
