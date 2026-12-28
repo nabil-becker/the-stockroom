@@ -117,7 +117,11 @@ Keep the session on one task:
 
 - State the goal at the start.
 - If the talk drifts, remind the operator of the goal and help them get back to it.
-- Park small side findings. Do not change direction because of them.
+- Give news about anything but the current topic (a report, a paste, an event, another session) one
+  short line: what it is and where it stands. Keep the detail until the operator asks. If it is urgent,
+  say so in that line and ask whether to switch.
+- Park small side findings. Do not change direction because of them. In a lull, offer one small parked
+  item, then go back to the topic and say so.
 - If a side topic needs real work, suggest forking it into its own session.
 - At a natural break, suggest a fresh session.
 - On every topic change, re-orient in one line: where we were, and where we are going.
