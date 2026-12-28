@@ -23,7 +23,11 @@ VERSION="${VERSION:-latest}"
 SHA256="${SHA256:-}"
 ENDPOINT="${ENDPOINT:-http://localhost:11434/v1}"
 MODEL="${MODEL:-}"
+SMALLMODEL="${SMALLMODEL:-}"
+PROVIDERID="${PROVIDERID:-open-model}"
 APIKEYENV="${APIKEYENV-OPEN_MODEL_API_KEY}"
+APIKEYFILE="${APIKEYFILE:-}"
+ONLYTHISPROVIDER="${ONLYTHISPROVIDER:-true}"
 LOCALRUNTIME="${LOCALRUNTIME:-true}"
 OLLAMAVERSION="${OLLAMAVERSION:-latest}"
 PULLONSTART="${PULLONSTART:-true}"
@@ -42,6 +46,19 @@ if [[ ! "$ENDPOINT" =~ ^https?://[^[:space:]]+$ ]]; then
 fi
 if [ -n "$APIKEYENV" ] && [[ ! "$APIKEYENV" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
   echo "open-model-agent: apiKeyEnv '$APIKEYENV' is not an environment variable name" >&2
+  exit 1
+fi
+if [[ ! "$PROVIDERID" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+  echo "open-model-agent: providerId '$PROVIDERID' must be lower-case letters, digits and hyphens" >&2
+  exit 1
+fi
+# A {file:...} reference ends at the first '}', and a relative path would resolve against the config's folder.
+if [ -n "$APIKEYFILE" ] && [[ ! "$APIKEYFILE" =~ ^(/|~/)[^[:space:]\{\}]+$ ]]; then
+  echo "open-model-agent: apiKeyFile '$APIKEYFILE' must be an absolute or ~/ path without spaces or braces" >&2
+  exit 1
+fi
+if [ "$ONLYTHISPROVIDER" != "true" ] && [ "$ONLYTHISPROVIDER" != "false" ]; then
+  echo "open-model-agent: onlyThisProvider must be true or false" >&2
   exit 1
 fi
 if [ -n "$SHA256" ] && [[ ! "$SHA256" =~ ^[a-fA-F0-9]{64}$ ]]; then
@@ -115,29 +132,15 @@ mkdir -p "$tmp/x"
 tar -xzf "$tmp/$asset" -C "$tmp/x" opencode
 install -m 0755 "$tmp/x/opencode" /usr/local/bin/opencode
 
-# The system-wide config, built with jq so no option value can break the JSON. Holds the endpoint,
-# the model and the NAME of the key variable, never a key (opencode substitutes {env:NAME} at run
-# time). OPENCODE_CONFIG (containerEnv, and the profile.d snippet below) points at it; a user's own
-# ~/.config/opencode or project opencode.json merges on top.
+# The system-wide config, built with jq (opencode-config.jq) so no option value can break the JSON.
+# Holds the endpoint, the models and a reference to the key ({file:PATH} or {env:NAME}), never a key
+# (opencode substitutes it at run time). OPENCODE_CONFIG (containerEnv, and the profile.d snippet
+# below) points at it; a user's own ~/.config/opencode or project opencode.json merges on top.
 mkdir -p "$conf_dir"
-jq -n --arg endpoint "$ENDPOINT" --arg model "$MODEL" --arg keyenv "$APIKEYENV" '
-  {
-    "$schema": "https://opencode.ai/config.json",
-    update: "disable",
-    autoupdate: false,
-    share: "disabled",
-    provider: {
-      "open-model": (
-        {
-          npm: "@ai-sdk/openai-compatible",
-          name: "Open-model endpoint",
-          options: ({ baseURL: $endpoint } + (if $keyenv != "" then { apiKey: ("{env:" + $keyenv + "}") } else {} end)),
-          models: (if $model != "" then { ($model): { name: $model } } else {} end)
-        }
-      )
-    }
-  }
-  + (if $model != "" then { model: ("open-model/" + $model) } else {} end)' >"$conf_dir/opencode.json"
+jq -n -f "$here/opencode-config.jq" \
+  --arg endpoint "$ENDPOINT" --arg model "$MODEL" --arg smallModel "$SMALLMODEL" \
+  --arg keyenv "$APIKEYENV" --arg keyfile "$APIKEYFILE" --arg provider "$PROVIDERID" \
+  --arg only "$ONLYTHISPROVIDER" >"$conf_dir/opencode.json"
 chmod 0644 "$conf_dir/opencode.json"
 
 # For shells where the image environment did not carry containerEnv (some Envbuilder and terminal

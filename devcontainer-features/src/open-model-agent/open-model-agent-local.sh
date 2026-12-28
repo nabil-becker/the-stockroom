@@ -96,14 +96,14 @@ answers() { curl -fsS -m 2 -o /dev/null "$url/api/version" 2>/dev/null; } # dcf-
 
 default_model() {
   local m=""
-  if [ -r "$conf" ] && command -v jq >/dev/null 2>&1; then m="$(jq -r '.model // empty' "$conf")"; fi
-  echo "${m#open-model/}"
+  if [ -r "$conf" ] && command -v jq >/dev/null 2>&1; then m="$(jq -r '.model // empty | sub("^[^/]*/"; "")' "$conf")"; fi
+  echo "$m"
 }
 
 # Only a model served from this container is worth pulling here.
 endpoint_is_local() {
   local e=""
-  if [ -r "$conf" ] && command -v jq >/dev/null 2>&1; then e="$(jq -r '.provider["open-model"].options.baseURL // empty' "$conf")"; fi
+  if [ -r "$conf" ] && command -v jq >/dev/null 2>&1; then e="$(jq -r '[.provider[]?.options.baseURL // empty][0] // empty' "$conf")"; fi
   [[ "$e" =~ ^https?://(localhost|127\.0\.0\.1|\[::1\])([:/]|$) ]]
 }
 

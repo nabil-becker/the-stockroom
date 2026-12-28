@@ -1,8 +1,8 @@
 {
   "id": "open-model-agent",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "name": "Open-model terminal coding agent (opencode)",
-  "description": "A terminal coding agent for open-weight models, with the local runtime to run them: installs opencode (https://opencode.ai, MIT) and Ollama (https://ollama.com, MIT) as release artifacts verified by SHA-256, and points opencode at an OpenAI-compatible endpoint, by default the Ollama server this Feature starts on 127.0.0.1:11434 as the remote user at container start (a postStartCommand, never fatal). Models are never baked into the image: they are pulled at run time into OLLAMA_MODELS, inside the Feature's one named volume (which also keeps opencode's own config, data, cache and state and the Feature's logs) so they survive rebuilds, by a background pull of the configured model at first start (pullOnStart) or by task open-model-agent:pull. localRuntime: false installs no Ollama, for a workspace that points at a remote endpoint (Ollama, vLLM, LM Studio or a hosted API). The API key is read from an environment variable at run time and never written anywhere. Works when the image is built by Envbuilder or the devcontainer CLI: nothing depends on the remote user existing at install time.",
+  "description": "A terminal coding agent for open-weight models, with the local runtime to run them: installs opencode (https://opencode.ai, MIT) and Ollama (https://ollama.com, MIT) as release artifacts verified by SHA-256, and points opencode at an OpenAI-compatible endpoint, by default the Ollama server this Feature starts on 127.0.0.1:11434 as the remote user at container start (a postStartCommand, never fatal). Models are never baked into the image: they are pulled at run time into OLLAMA_MODELS, inside the Feature's one named volume (which also keeps opencode's own config, data, cache and state and the Feature's logs) so they survive rebuilds, by a background pull of the configured model at first start (pullOnStart) or by task open-model-agent:pull. localRuntime: false installs no Ollama, for a workspace that points at a remote endpoint (Ollama, vLLM, LM Studio or a hosted API). The API key is read at run time from an environment variable or a file and never written anywhere; only the configured provider is enabled (onlyThisProvider), and a small model for titles and summaries can sit next to the main one (smallModel), so it can point at a gateway that serves role names. Works when the image is built by Envbuilder or the devcontainer CLI: nothing depends on the remote user existing at install time.",
   "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/open-model-agent",
   "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
   "options": {
@@ -31,10 +31,30 @@
       "default": "qwen3:4b",
       "description": "Model name exactly as the endpoint knows it (for the local Ollama the tag). The agent's default model, and what pullOnStart pulls. Needs tool-calling support. The default qwen3:4b is a 2.5 GB download that runs on a CPU-only workspace with about 8 GB of RAM; qwen3:8b (5.2 GB, 16 GB of RAM) is a step up. Empty: no default is set and nothing is pulled."
     },
+    "smallModel": {
+      "type": "string",
+      "default": "",
+      "description": "Model name, as the endpoint knows it, for opencode's small tasks (session titles and summaries): a cheaper, faster model next to 'model'. Empty: opencode chooses one itself."
+    },
+    "providerId": {
+      "type": "string",
+      "default": "open-model",
+      "description": "The provider id the endpoint gets in opencode, so models are referenced as <providerId>/<model> (e.g. 'workshop' for workshop/planner). Lower-case letters, digits and hyphens."
+    },
     "apiKeyEnv": {
       "type": "string",
       "default": "OPEN_MODEL_API_KEY",
       "description": "Name of the environment variable the agent reads the API key from at run time. The key itself never goes in the image or the config. Leave the variable unset for a server that needs no key (a local Ollama); empty here: the config names no key variable."
+    },
+    "apiKeyFile": {
+      "type": "string",
+      "default": "",
+      "description": "Path of a file holding the API key (absolute, or ~/ for the remote user's home), read by opencode at run time (a mounted Secret, a file a start script writes). Wins over apiKeyEnv when set. The key itself never goes in the image or the config. Empty: the key comes from apiKeyEnv."
+    },
+    "onlyThisProvider": {
+      "type": "boolean",
+      "default": true,
+      "description": "Enable only this Feature's provider in opencode (enabled_providers), so no built-in provider or free hosted model can receive prompts, whatever keys the environment holds. false: opencode's other providers stay available (/connect, their usual environment variables)."
     },
     "localRuntime": {
       "type": "boolean",

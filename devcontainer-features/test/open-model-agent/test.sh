@@ -18,6 +18,7 @@ check "binary is root-owned" bash -c '[ "$(stat -c %U "$(readlink -f "$(command 
 check "config is valid JSON with the default endpoint" jq -e '.provider["open-model"].options.baseURL == "http://localhost:11434/v1"' "$conf"
 check "default model is set" jq -e '.model == "open-model/qwen3:4b"' "$conf"
 check "key is a variable reference, not a value" jq -e '.provider["open-model"].options.apiKey == "{env:OPEN_MODEL_API_KEY}"' "$conf"
+check "only this provider is enabled, no small model" jq -e '.enabled_providers == ["open-model"] and (has("small_model") | not)' "$conf"
 check "OPENCODE_CONFIG points at the config" bash -c "[ \"\$OPENCODE_CONFIG\" = $conf ] || grep -q OPENCODE_CONFIG /etc/profile.d/open-model-agent.sh"
 check "opencode reads the config" bash -c "OPENCODE_CONFIG=$conf opencode debug config | grep -q open-model"
 check "setup script reports and exits 0" open-model-agent-setup

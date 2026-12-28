@@ -38,5 +38,19 @@
       }
     },
     "remoteUser": "vscode"
+  },
+  "gateway": {
+    "image": "mcr.microsoft.com/devcontainers/base:debian",
+    "features": {
+      "open-model-agent": {
+        "endpoint": "http://gateway.example.invalid/v1",
+        "providerId": "workshop",
+        "model": "planner",
+        "smallModel": "executor",
+        "apiKeyFile": "~/.config/open-model-agent/key",
+        "localRuntime": false
+      }
+    },
+    "remoteUser": "vscode"
   }
 }
