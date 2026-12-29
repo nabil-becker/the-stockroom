@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "description": "Say how to publish from a locked workspace, through task dev:publish (#569).",
+      "type": "minor"
+    }
+  ],
+  "created_at": "2026-12-28T13:08:28+00:00",
+  "version": "1.5.0"
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.0] - 2026-12-28
+
+- Say how to publish from a locked workspace, through task dev:publish (#569).
+
 ## [1.4.0] - 2026-12-26
 
 - Add --group <head id> to post a new page as a subpage of a group, refused with --id (#515).
