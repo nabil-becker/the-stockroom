@@ -122,6 +122,7 @@ program takes. It cuts across every tier and is not a tier.
 | [`liz-view-network`](liz-view-network/SKILL.md) | `liz-std-network`, `archify-artifact` |
 | [`liz-view-state`](liz-view-state/SKILL.md) | `liz-std-state`, `archify-artifact` |
 | [`liz-view-workflows`](liz-view-workflows/SKILL.md) | `liz-std-workflows`, `archify-artifact` |
+| [`teach-the-teacher`](../personal/nabil/skills/teach-the-teacher/SKILL.md) | `liz-board` |
 
 ### State machine
 
