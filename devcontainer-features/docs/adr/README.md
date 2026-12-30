@@ -151,3 +151,6 @@ numbering and a row below.
 | [0100](0100-the-registry-writes-text-file-outputs-merged-from-its-layers-but-never-over-a-file-it-did-not-write.md) | The registry writes text file outputs merged from its layers, but never over a file it did not write | accepted | 2026-12-04 |
 | [0101](0101-the-register-engine-is-a-library-that-takes-its-types-from-a-root-owned-folder-and-is-vendored-into-the-features-that-use-it.md) | The register engine is a library that takes its types from a root-owned folder and is vendored into the Features that use it | proposed | 2026-12-12 |
 | [0102](0102-a-source-s-url-path-and-remote-may-name-a-per-person-variable-and-only-component-registry-var-variables-are-read.md) | A source's url, path and remote may name a per-person variable, and only COMPONENT_REGISTRY_VAR_ variables are read | accepted | 2026-12-18 |
+| [0103](0103-the-register-is-the-record-and-the-raw-zone-is-content.md) | The register is the record, the raw zone is content, and Loki carries labels | accepted | 2026-12-29 |
+| [0104](0104-the-memory-plane-starts-as-a-notes-repo-bridge.md) | The memory plane starts as a notes repo bridge, then folds into the context layer | accepted | 2026-12-29 |
+| [0105](0105-the-lockbox-never-reaches-loki.md) | The lockbox never reaches Loki; the relay ships records from outside it | accepted | 2026-12-29 |
