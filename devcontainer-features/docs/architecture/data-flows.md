@@ -461,6 +461,55 @@ open one port, for the MCP endpoint: beyond loopback behind TLS (its own certifi
 What crosses it is a bearer token in the `Authorization` header (never a query string) and MCP calls; what it answers
 to a failed authentication carries no detail.
 
+## 8. The harness record (the OpenCode harness stack)
+
+The node-side relay (`record-relay`, in the-workshop's `kubernetes/apps/record-relay`) reads the lockbox's
+OpenCode `opencode.db` by copy-on-read (never the live file), signs content-free `session`/`message` entries with a
+named service identity in a machine-long-lived `opencode` register (the relay's key is on the roster, anchored by a
+dedicated anchor key in OpenBao, ADR 0103), ships content rows to the raw zone (R2, 365-day TTL, SSO read-gated),
+and prints label-only lines (harness, node, kind) for Alloy to carry into Loki. The lockbox never reaches Loki; its
+only outbound record path stays the register or the relay.
+
+```mermaid
+flowchart LR
+  subgraph external-zone-lk["Outside this model: the lockbox workspace (Kata VM on bob)"]
+    external-lockbox-serve["OpenCode serve<br/>opencode.db"]
+  end
+  subgraph external-zone-relay["Outside this model: kubernetes/apps/record-relay"]
+    external-relay["record-relay<br/>copy-on-read, signs as record-relay"]
+    external-register["opencode register<br/>signed session/message entries"]
+    external-state["/state (relay PVC): register store, watermark, dead-letter"]
+  end
+  subgraph external-zone-alloy["Outside this model: Alloy DaemonSet on each node"]
+    external-alloy["Alloy<br/>labels-only (harness, node, kind)"]
+  end
+  subgraph external-zone-loki["Outside this model: Loki on the cluster"]
+    external-loki["Loki<br/>short retention; never content"]
+  end
+  subgraph external-zone-r2["Outside this model: R2 raw zone (workshop-raw-zone)"]
+    external-rawzone["raw/ objects<br/>content; 365 days; SSO read"]
+  end
+  subgraph external-zone-plane["Outside this model: the memory plane (not built; ADR 0104)"]
+    external-plane["veronica-notes bridge"]
+  end
+  external-lockbox-serve -->|copy-on-read| external-relay
+  external-relay -->|signs entries| external-register
+  external-relay -->|content rows| external-rawzone
+  external-relay -->|labels only| external-alloy
+  external-alloy -->|labels only| external-loki
+  external-rawzone -.->|curation extracts preferences, lessons, decisions, friction; name-guarded; never copies| external-plane
+```
+
+- The invariant: the signed register (the record of who said what, in order, with integrity) never travels
+  outside the cluster, and never to Loki. Loki carries labels only. Content lives in exactly one place: the
+  raw zone, TTL-bounded and SSO-gated. Curation reads the raw zone; it does not copy from it.
+- Relay failure never drops a signed entry: a dead-letter record (stage and error class only) lands in the
+  relay's state volume; the watermark does not advance; the next poll retries.
+- Export is built and runs weekly (Sunday 03:00) into the raw zone; rotation is deliberately not built
+  (ruling 10a, 2026-12-31).
+- Sources: `kubernetes/apps/record-relay/` in the-workshop, ADRs 0103 to 0105, the-stockroom proposal
+  `devcontainer-features/docs/proposals/opencode-harness-stack.md`.
+
 ## Gaps seen while drawing
 
 - Claude Code memory sits in a tier 4 volume though it cannot be rebuilt (ADR 0049 names the move to tier 3; whether it has shipped: to verify).

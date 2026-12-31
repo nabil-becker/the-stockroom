@@ -131,3 +131,34 @@ flowchart LR
   mesh -->|http.home-domain trust, expose public, approval and limits| facilitator
   facilitator -->|maps an HTTP client to| trust-level
 ```
+## The OpenCode harness record (the harness stack)
+
+From `record-relay` (the-workshop, `kubernetes/apps/record-relay`) and the accepted
+[opencode-harness-stack](../proposals/opencode-harness-stack.md) proposal (rulings 2026-12-29 and 2026-12-31;
+ADR 0103 to 0105). The lockbox (a Kata VM on bob) runs the OpenCode serve; the relay sits on the node beside it;
+signed entries go to a machine-long-lived `opencode` register; content rows go to the R2 raw zone; Loki carries
+labels only (namespace, harness, node, kind). The lockbox never reaches Loki.
+
+```mermaid
+flowchart TB
+  external-serve["external-lockbox-serve: the OpenCode serve<br/>(locked-template workspace, Kata VM on bob)"]
+  external-relay["external-record-relay: record-relay<br/>(the-workshop, kubernetes/apps/record-relay)"]
+  external-register["external-opencode-register: the opencode register<br/>(signed session/message entries; content-free digests)"]
+  external-alloy["external-alloy: Alloy DaemonSet<br/>(labels-only)"]
+  external-loki["external-loki: Loki<br/>(short retention; never content)"]
+  external-rawzone["external-raw-zone: R2 bucket workshop-raw-zone<br/>(raw/, 365 days; SSO read)"]
+  external-r2credentials["external-eso: External Secrets Operator<br/>(raw-zone S3 creds; the relay's signing key)"]
+  external-reserve["external-register-anchor: the anchor key<br/>(OpenBao cluster/record-relay/anchor)"]
+  external-serve -->|copy-on-read (never the live db)| external-relay
+  external-reserve -.->|signs the roster (an operator act)| external-relay
+  external-relay -->|signs session/message entries| external-register
+  external-relay -->|content rows| external-rawzone
+  external-relay -->|labels-only lines| external-alloy
+  external-alloy -->|labels-only lines| external-loki
+  external-r2credentials -.->|raw-zone creds, the signing key| external-relay
+```
+
+- The relay is one Deployment per node next to the lockbox; it never blocks the workspace (dead-letter + retry).
+- The anchor is dedicated, not personal, and its private half lives only in OpenBao.
+- Curation is not built; when it lands it reads the raw zone (never copies from it) and writes the memory plane
+  (issues #583 to #587).

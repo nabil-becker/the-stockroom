@@ -356,3 +356,46 @@ sequenceDiagram
   B->>FB: receive: the message
   Note over P,FB: deny instead: signed notice denied, never delivered; 7 days held: never delivered
 ```
+## 14. Curation of the harness record into the memory plane (not built; ADR 0104)
+
+The raw zone and the register are read by a curation job (not built yet). The job extracts
+preferences, lessons, decisions and friction - past the register's name guard - and versions training
+rows into the raw zone. Datasets are slice 4 and stay out of acceptance. The plane itself is the
+notes-repo bridge (`veronica-notes`), folding into the context layer when D1a lands.
+
+```mermaid
+sequenceDiagram
+  participant RZ as R2 raw zone
+  participant CJ as curation job (a CronJob in coder, ESO creds)
+  participant NG as name guard (as code)
+  participant NBR as veronica-notes (the bridge)
+  CJ->>RZ: list raw/weekly/*/ objects; read a batch
+  CJ->>CJ: parse envelopes {table: session_message|session_part|..., row: {...}}
+  CJ->>NG: each extracted fact; names and contacts are stripped
+  Note over NG: never let a name through; the guard refuses, never redacts
+  NG->>NBR: write the curated entry (commit to the notes repo)
+  CJ->>RZ: mark the batch as curated (log-structured; never deletes)
+```
+
+- Three open rulings before it lands: where the job runs (this design says a CronJob beside the relay), how
+  the notes-repo write happens (a GitHub credential for `veronica-notes` vs a signed-register-then-sync
+  bridge), and the guard'"'"'s exact scope (people only, or persons/employers/clients/places).
+- The name guard is as code, not a prompt.
+
+## 15. A person pairs a phone to the cluster serve (opencode-harness-stack ruling 3)
+
+```mermaid
+sequenceDiagram
+  participant P as a person (phone)
+  participant T as Tailscale
+  participant GA as the OpenBao OIDC gate (oauth2-proxy pattern, workshop-chat-users group)
+  participant CS as the OpenCode serve in the locked-template workspace
+  P->>T: open the Tailscale address of the serve
+  T-->>GA: request to /oauth2/authorize
+  GA-->>P: sign in through OpenBao OIDC
+  P->>GA: authenticated session
+  GA->>CS: proxy to the serve (TLS ends at the gate)
+  CS-->>P: pairing prompt (opencode pair token)
+  P->>CS: approve pairing
+  CS-->>P: paired; sessions flow over Tailscale only, never LAN, never public
+```
