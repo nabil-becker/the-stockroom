@@ -154,3 +154,4 @@ numbering and a row below.
 | [0103](0103-the-register-is-the-record-and-the-raw-zone-is-content.md) | The register is the record, the raw zone is content, and Loki carries labels | accepted | 2026-12-29 |
 | [0104](0104-the-memory-plane-starts-as-a-notes-repo-bridge.md) | The memory plane starts as a notes repo bridge, then folds into the context layer | accepted | 2026-12-29 |
 | [0105](0105-the-lockbox-never-reaches-loki.md) | The lockbox never reaches Loki; the relay ships records from outside it | accepted | 2026-12-29 |
+| [0106](0106-ruling-7-narrowed-the-operator-pipe-is-the-ruled-exception.md) | Ruling 7 is narrowed, not repealed: the operator pipe is the one ruled exception, operator-only, with verb tiers via the broker | accepted | 2026-12-31 |

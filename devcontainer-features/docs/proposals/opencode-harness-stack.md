@@ -45,8 +45,8 @@ One OpenCode-native estate, three layers.
    both paths it can use: OpenBao OIDC for interactive use (a gate in front of the endpoint, the
    `workshop-chat-users`-style group) and a Coder service account like `open-webui` (#680) for
    automation; both credentials live in OpenBao. Open WebUI stays outside the serve: native providers
-   and llama only, **dumb** (ruled 2026-12-29) — no session spawning, no tools, no code execution in
-   the pod. Devcontainer sessions keep their own shared service. The model gateway (`agentgateway`)
+   and llama only, **dumb** (ruled 2026-12-29; narrowed 2026-12-31, ADR 0106) - no session
+spawning, no tools, no code execution in the pod. The one exception is the operator pipe (ADR 0030): operator-only, never in the pod; see ADR 0106. Devcontainer sessions keep their own shared service. The model gateway (`agentgateway`)
    is out **eventually** — until the locked template's egress allow-list is extended, cloud models do
    not work inside the lockbox at all, because the lockbox refuses `api.fireworks.ai` and direct
    OpenBao. Local models come from bob's llama-server; cloud models use each harness's native provider
@@ -84,7 +84,7 @@ One OpenCode-native estate, three layers.
 | 4 | devcontainer sessions | Their own shared service; everything exports to the same pipeline |
 | 5 | Open WebUI | Stays outside serve; native providers unchanged |
 | 6 | android-user | Both: OpenBao OIDC for interactive use, a Coder service account for automation |
-| 7 | webui-session | Open WebUI stays dumb: native providers and llama only; no tools, no code execution |
+| 7 | webui-session | Open WebUI stays dumb: native providers and llama only; no tools, no code execution. Narrowed 2026-12-31: the operator pipe is the one ruled exception (operator-only, never in the pod, verb tiers via the broker) — ADR 0106 |
 | 8 | gateway-egress | A locked-template PR extends the egress allow-list to the provider endpoints in use; the gateway retires only after it lands; llama-only in the lockbox until then |
 | 9 | raw-zone-retention | Bound at 90 days, SSO-gated reads (taken as recommended) |
 | 10 | memory-home | Notes repo now as the bridge; fold into the context layer when D1a lands (taken as recommended) |
