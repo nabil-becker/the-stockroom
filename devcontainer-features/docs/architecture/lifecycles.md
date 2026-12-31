@@ -289,3 +289,36 @@ lasts `approval_ttl`, 30 days at public) -> `enrolled` again when the approval e
 `revoked` | `denied` (a person; the client stays refused, a new token of the same subject does not undo it). The token itself
 lives only as long as its issuer says (`exp`); the node never extends or stores it.
 
+## The harness record (the OpenCode harness stack)
+
+From the node-side relay (`record-relay`, in the-workshop's `kubernetes/apps/record-relay`) and the accepted
+[opencode-harness-stack](../proposals/opencode-harness-stack.md) proposal (rulings 2026-12-29; the 2026-12-31 rulings).
+The signed register is the record; content lives only in the raw zone; dead-letters never carry content.
+
+```mermaid
+stateDiagram-v2
+  state raw_zone_object {
+    [*] --> present: relay or weekly export puts the row
+    present --> expired: 365 days (raw/ TTL)
+    present --> curated: a curation pass read it inside the TTL
+    curated --> expired
+    expired --> [*]
+  }
+  state dead_letter {
+    [*] --> recorded: a cycle fails; stage and error class only, never content
+    recorded --> recorded: the next poll retries
+    recorded --> cleared: the operator clears /state/dead-letter
+    cleared --> [*]
+  }
+  state opencode_db {
+    [*] --> current
+    current --> exported: weekly CronJob / workstation automation (Sunday 03:00)
+    exported --> current
+    note right of exported
+      rotation deliberately not built (ruling 10a, 2026-12-31)
+    end note
+  }
+  }
+```
+
+Export and rotation: the opencode register holds content-free digests; the raw zone holds the content for 365 days (ruling, extending ruling 9). The weekly export is built (a CronJob beside the relay; the workstation automation runs the same export). Curation has not landed: the curated state above is where the extraction pass will live.

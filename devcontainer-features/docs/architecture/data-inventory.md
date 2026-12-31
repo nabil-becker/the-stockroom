@@ -430,3 +430,28 @@ register entry.
 | The approval a node asks per level | `mesh.yml` `limits.<level>.approval` (`none`, `first-contact`, `every-message`, `per-conversation`), tier 1 in git | no |
 | A held message | the conversation register as any message (replicated whatever the receiver asks); the receiving node's own `approval` notice marks it held | as the message |
 | A person's answer | a signed `approved` or `denied` notice of the receiving node's facilitator in the conversation, and a `message-approved` or `message-denied` entry of the audit register (the message id, the person's handle, the conversation, the sender, the mode and level; no text) | no |
+## The harness record (the OpenCode harness stack)
+
+From the node-side relay (`record-relay`, kubernetes/apps/record-relay in the-workshop) and the accepted
+[opencode-harness-stack](../proposals/opencode-harness-stack.md) proposal (rulings 2026-12-29 and 2026-12-31). The
+signed register is the record; content lives only in the raw zone; dead-letters never carry content.
+
+| Data | Where | Tier | Sensitivity | Survives rebuild | Source |
+| --- | --- | --- | --- | --- | --- |
+| `opencode.db` (workstation serve; Desktop, CLI and serve share it) | its filesystem, this machine | 4 | personal | no (weekly export exists; the db is not rotated) | the proposal, ruling 13 (2026-12-29); the 2026-12-31 ruling (export, no rotate) |
+| `opencode.db` (lockbox serve; this build uses session/message/part, data JSON) | the workspaces PVC of the lockbox, mounted into the Kata VM virtiofs | 4, bounded-loss (export is the copy) | personal | no (the pool workspace is recycled; the PVC dies with it) | the proposal; ruling 2 (2026-12-29) |
+| Weekly export of `opencode.db` (lockbox and workstation) | raw zone objects `raw/weekly/<name>/<yyyy-mm-dd>.jsonl` | 3-like (the raw zone) | personal | not applicable (the zone is the copy) | ruling 9b, 2026-12-31 |
+| The `opencode` register (signed `session`/`message` entries, content-free row digests) | the relay's state PVC, `/state/register` | 4 (a cluster volume) | internal | yes | the proposal, ruling 3a, 2026-12-31; ADR 0103 |
+| Relay state: watermark, dead-letter records (stage and error class only, never content) | the relay state PVC, `/state/watermark.json`, `/state/dead-letter/` | 4 | internal | yes | the proposal |
+| The raw zone (content rows; names and all) | R2 bucket `workshop-raw-zone`, `raw/` prefix, 365-day TTL; read through SSO only | 3-like | personal | not applicable (the TTL is the lifecycle) | ruling 9 (extended to 365 days 2026-12-31); ADR 0103 |
+| Relay scratch copies of `opencode.db` (+`-wal`,`-shm`) | temp dirs on the relay pod, deleted every cycle | none (working set) | personal | no | the proposal |
+| The memory plane (notes-repo bridge; curation extracts past the name guard) | `nabil-becker/veronica-notes`, private GitHub repository | 1 (git) | personal (exception to tier 1) | yes | the proposal, ADR 0104; ruling 10 |
+| Open WebUI Postgres memories | `open-models-db` Postgres, `openwebui` database | 4 | personal | no | the proposal (ruling 12, 2026-12-29) |
+| `llama-server` metrics (VRAM, tokens, requests) | victoria-metrics | 2 (shared observability stack) | internal | yes | llama-server (bob), observability docs |
+
+- `opencode.db` exports re-tiered to **tier 3-like** (this machine's copy was never in a tier this doc listed; ADR 0045
+  gains it at tier 3-like with the personal sensitivity because of the export into the raw zone).
+- The raw zone is the same tier and sensitivity; its life is the 365-day TTL (the raw zone's 90-day predecessor was
+  extended by the 2026-12-31 ruling).
+- Sensitivity, as elsewhere in this doc, is "to verify" with the Operator where the source does not say (here: the
+  operator ruled 2026-12-31).
