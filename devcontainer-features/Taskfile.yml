@@ -103,6 +103,7 @@ tasks:
       - task: test:agents-facilitator
       - task: test:claude-unit
       - task: test:copilot-unit
+      - task: test:opencode-unit
       - task: test:phi-check-unit
       - task: test:bucket-sync-unit
       - task: test:audio-unit
@@ -152,6 +153,12 @@ tasks:
       - bash test/claude-code/unit/musl_test.sh
       - bash test/claude-code/unit/post_start_test.sh
       - bash test/claude-code/unit/skills_test.sh
+
+  test:opencode-unit:
+    desc: 'Docker-free tests of the opencode Feature''s agent-adapter-opencode (src/opencode) with a fake `opencode`: new, resume (by session title, else --continue), run-once (prompt on stdin), AGENT_MODEL on 1.x and 2.x, skills split and forget, skills.paths in OPENCODE_CONFIG_CONTENT, every other verb exit 3. Part of lint. Needs jq.'
+    silent: true
+    cmds:
+      - bash test/opencode/unit/adapter_test.sh
 
   test:copilot-unit:
     desc: 'Docker-free tests of the copilot Feature''s agent-adapter-copilot (src/copilot) with a fake `copilot` and no login: new and resume (--name and --resume by session name, AGENT_SESSION_NAME or the handle, a tab falling back), run-once (the prompt from stdin as -p with --silent --no-ask-user --no-auto-update, args passed through, --allow-all-tools only when asked, an empty or over-long prompt refused, --session-id a stable UUID only with AGENT_ADAPTER_COPILOT_CONTINUE=1, copilot''s stdout and exit code kept), mcp-attach (remove then add through copilot mcp, no token or --env, idempotent, nothing with no facilitator on PATH, a missing copilot or other target refused, a private COPILOT_HOME made), every other verb exit 3, and supports agreeing with the verbs; AGENT_MODEL (0.2.0) as --model on new and resume in place of a --model or --model= in the args, said, a value that is not one word left out, run-once unchanged; skills (0.3.0, ADR-0077) in a temp COPILOT_HOME: bad use without COMPONENT_REGISTRY_SKILLS (nothing created), one agent''s view personal and marked owned, two views split into the shared personal folder and each agent''s own .github/skills, an unowned skill never touched, a project skill clash said, --add-dir its own folder last and once on new, resume and run-once and none without a folder, the start line, skills-show, shared, off and forget. The contract tests run the real adapter too (test:agents-contract). And copilot-home (home_test.sh) over temp folders with a fake sudo: a mounted state folder kept at mode 700 with ~/.copilot linked to it (a real ~/.copilot copied in without overwriting and kept aside), no mount with root (the Feature path replaced by a link to ~/.copilot, what the image folder held kept, run twice), no mount without root (~/.copilot as the path, the hint only without --quiet), a repo''s own COPILOT_HOME, an unusable mount (one actionable line), a Feature folder on a mounted parent kept with ~/.copilot linked to it, an earlier run''s link to ~/.copilot on such a volume moved onto it (left as it was while copilot runs, when the copy does not compare equal or without root), never fatal.'
@@ -449,7 +456,7 @@ tasks:
         platforms: [linux, darwin]
 
   common:check:
-    desc: 'Fail if a Feature''s copy of a src/common helper (dcf-persist.sh, dcf-curl.sh) differs from the canonical file, or a script''s embedded copy (dcf-skills.sh between its # >>> and # <<< markers in agent-adapter-claude and agent-adapter-copilot) differs from it or has its markers other than once. Run `task common:sync` to refresh the copies.'
+    desc: 'Fail if a Feature''s copy of a src/common helper (dcf-persist.sh, dcf-curl.sh) differs from the canonical file, or a script''s embedded copy (dcf-skills.sh between its # >>> and # <<< markers in agent-adapter-claude, agent-adapter-copilot and agent-adapter-opencode) differs from it or has its markers other than once. Run `task common:sync` to refresh the copies.'
     silent: true
     cmds:
       - cmd: |

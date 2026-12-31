@@ -1,0 +1,16 @@
+# Tasks contributed by the opencode Feature (namespace: opencode).
+version: '3'
+
+tasks:
+  version:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Show which opencode binary runs and its version (this Feature installs none).'
+    cmds:
+      - command -v opencode
+      - opencode --version
+
+  skills:
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Give OpenCode the component registry''s skills now (dcf-registry handover opencode; run dcf-registry resolve first). Needs the component-registry Feature.'
+    cmds:
+      - dcf-registry handover opencode

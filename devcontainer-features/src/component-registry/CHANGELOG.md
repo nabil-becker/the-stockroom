@@ -7,6 +7,10 @@ The version in `devcontainer-feature.json` is bumped in the same change that add
 here; `task lint` fails when the entry is missing.
 
 
+## [2.9.0] - 2026-12-27
+
+- A base SKILL.md template for OpenCode, and an output may name $XDG_CONFIG_HOME/opencode/... with XDG_CONFIG_HOME unset (below ~/.config), so OpenCode's personal AGENTS.md can be written.
+
 ## [2.8.0] - 2026-12-23
 
 - dcf-registry outdated and dcf-registry update (task component-registry:outdated, :update): outdated lists, for each git source, the pin, the version read, the newest tag in the same major and overall and a status, like devcontainer outdated; update moves tag and commit pins in the layer list to a newer version in place (--major, --dry-run, --refresh, a layer filter). registry-source-git gains a latest verb. refresh never moved a pinned tag or commit; these show and move them. No action needed.

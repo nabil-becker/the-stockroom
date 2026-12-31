@@ -98,6 +98,9 @@ block of it, or add a template of its own.
 Release 2.1.0 ships the same base template for GitHub Copilot CLI (`templates/copilot/SKILL.md.j2`):
 with copilot 0.3.0, whose adapter gains the `skills` verb, Copilot agents get their registry
 skills too (see the copilot notes).
+Release 2.9.0 ships it for OpenCode too (`templates/opencode/SKILL.md.j2`), for the opencode
+Feature's `agent-adapter-opencode`, and lets an output name OpenCode's `AGENTS.md` when
+`XDG_CONFIG_HOME` is unset ("Outputs").
 
 ## What it installs
 
@@ -112,7 +115,8 @@ run time. The scripts are bash, awk and sed (mawk and gawk both work; no python3
   `refresh`, `layer-list`, and (1.8.0) `forget`, `handovers`, and (1.11.0) `render`.
 - `minijinja-cli` (`/usr/local/bin`, 1.11.0).
 - `/usr/local/share/component-registry-feature/base/`: the built-in base layer, the utility skills
-  and (1.11.0) the base templates (`templates/claude/SKILL.md.j2`; 2.1.0 `templates/copilot/SKILL.md.j2`).
+  and (1.11.0) the base templates (`templates/claude/SKILL.md.j2`; 2.1.0 `templates/copilot/SKILL.md.j2`;
+  2.9.0 `templates/opencode/SKILL.md.j2`).
 - `registry-source-git`, `registry-source-path`, `registry-source-http` and (1.5.0) `registry-source-db`: the **registry sources** of this release.
 - `component-registry-setup`: the `postStartCommand`.
 - `dcf-persist`, the collection's helper behind every setup script.
@@ -629,7 +633,9 @@ outputs:
   `$XDG_<X>_HOME/` or `$COMPONENT_REGISTRY_OUTPUT_<X>/` (`${NAME}` too), read from the
   environment; the rest is literal folder and file names of letters, digits, `.`, `_` and `-`
   that start with neither `.` nor `-`, so no `..` and no hidden folder such as `~/.ssh`. An
-  absolute path, another variable, or one that is unset skips the output, said; a second output to
+  absolute path, another variable, or one that is unset skips the output, said (but (2.9.0)
+  `$XDG_CONFIG_HOME/opencode/...` with `XDG_CONFIG_HOME` unset goes below `~/.config`, the XDG
+  default, for that folder alone); a second output to
   the same file is skipped.
 - **Never over your own file.** `outputs.tsv` in the state folder records what the registry wrote
   (target and sha256). It writes a target that is not there, or one it wrote that nobody changed;
@@ -1241,6 +1247,10 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 
 ## Changes
 
+### [2.9.0] - 2026-12-27
+
+- A base SKILL.md template for OpenCode, and an output may name $XDG_CONFIG_HOME/opencode/... with XDG_CONFIG_HOME unset (below ~/.config), so OpenCode's personal AGENTS.md can be written.
+
 ### [2.8.0] - 2026-12-23
 
 - dcf-registry outdated and dcf-registry update (task component-registry:outdated, :update): outdated lists, for each git source, the pin, the version read, the newest tag in the same major and overall and a status, like devcontainer outdated; update moves tag and commit pins in the layer list to a newer version in place (--major, --dry-run, --refresh, a layer filter). registry-source-git gains a latest verb. refresh never moved a pinned tag or commit; these show and move them. No action needed.
@@ -1248,33 +1258,6 @@ and is handed over as it is until the next `resolve`, which every agent start ru
 ### [2.7.0] - 2026-12-18
 
 - Per-person variables in a source (ADR 0102): ${COMPONENT_REGISTRY_VAR_<NAME>} in url, path and remote is replaced by that setting (read like COMPONENT_REGISTRY_WHOAMI, one path segment); no other variable is read; unset leaves the source not fetched while resolve goes on (a required one fails); version and explain show the expanded source.
-
-### [2.7.0] - 2026-12-18
-
-#### Added
-
-- Per-person variables in a source (ADR-0102). In a source's `url`, `path` and `remote`,
-  `${COMPONENT_REGISTRY_VAR_<NAME>}` is replaced by that setting, read like
-  `COMPONENT_REGISTRY_WHOAMI` (the task variable, the root `.env`, `.devcontainer/.env`, the
-  environment; never a committed file). The value must be one path segment (letters, digits, `.`,
-  `_`, `-`; not `.` or `..`). So one committed entry points at each person's own layer.
-- A variable that is not set leaves its source `not fetched (COMPONENT_REGISTRY_VAR_X is not set)`
-  (state `not-fetched` in `layers.tsv`) and resolve goes on; a `required: true` layer or source
-  fails resolve as before.
-- `layers.tsv` gains two columns, `expanded` and `vars`; `explain` shows the expanded source and
-  where each value came from on the layer's line, and `dcf-registry version` lists every source
-  with a variable.
-
-#### Changed
-
-- A `${` in `branch`, `tag` or `commit`, `${COMPONENT_REGISTRY_VAR_...}` in any other source key
-  than `url`, `path` and `remote`, a `${...}` naming a variable without the prefix, a malformed name
-  or an unclosed `${` in those three now refuse the layer list with `file:line` (exit 2). A value
-  that is not one path segment is refused, naming the variable and where it came from, never the
-  value.
-
-Action: none for an existing list without `${`. Bump the Feature pin to 2.7.0 before a committed
-list uses a variable: 2.6.0 and older pass the text literally and the fetch fails.
 
 The full history is in [CHANGELOG.md](https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/src/component-registry/CHANGELOG.md).
 

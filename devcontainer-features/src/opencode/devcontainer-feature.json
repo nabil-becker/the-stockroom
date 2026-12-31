@@ -1,0 +1,24 @@
+{
+  "id": "opencode",
+  "version": "1.0.0",
+  "name": "OpenCode (opencode)",
+  "description": "OpenCode (https://opencode.ai) as a member of this collection's ecosystem: adds agent-adapter-opencode (new, resume, run-once, and skills and skills-show: the component registry's skills into OpenCode's own config folder, and for what one agent alone resolves, a folder its sessions read through skills.paths) and the participants option (the participant component, for agents with cli: opencode). Installs no opencode binary: the base image, the repository or another Feature (such as open-model-agent) does. Never logs in and never stores a token. Plus the Feature Taskfile.",
+  "documentationURL": "https://github.com/nabil-becker/the-stockroom/tree/main/devcontainer-features/src/opencode",
+  "licenseURL": "https://github.com/nabil-becker/the-stockroom/blob/main/devcontainer-features/LICENSE",
+  "options": {
+    "installTaskfile": {
+      "type": "boolean",
+      "default": true,
+      "description": "Also install this Feature's Taskfile into /usr/local/share/go-task/includes.d so its tasks appear under the <id>: namespace of a root Taskfile that includes /usr/local/share/go-task/features.yml (see the go-task Feature)."
+    },
+    "participants": {
+      "type": "boolean",
+      "default": false,
+      "description": "Install the participant component: the agent list (.devcontainer/participants.yml or PARTICIPANTS_FILE), the agents command and the agents:* tasks, which call agent-adapter-opencode for an entry with cli: opencode. One copy in /usr/local/lib/dcf-participant, shared with claude-code and copilot, whichever installs it (the newest wins). An opencode participant is on-demand or ephemeral, never resident."
+    }
+  },
+  "installsAfter": [
+    "ghcr.io/nabil-becker/devcontainer-features/go-task",
+    "ghcr.io/devcontainers/features/common-utils"
+  ]
+}

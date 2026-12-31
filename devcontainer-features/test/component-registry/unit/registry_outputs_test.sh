@@ -160,6 +160,22 @@ contains "text: size cap" "$ex" "larger than 256 KiB"
 contains "text: symlink skipped" "$ex" "a symlink is not read"
 contains "text: said at resolve" "$out" "skipped the file of layer b"
 
+# --------------------------------------------- OpenCode's folder, XDG_CONFIG_HOME unset ----
+new_case xdg
+{
+  echo "layers:"; layer a /
+  echo "outputs:"
+  printf '  - file: AGENTS.md\n    to: $XDG_CONFIG_HOME/opencode/AGENTS.md\n    heading: false\n'
+  printf '  - file: AGENTS.md\n    to: $XDG_CONFIG_HOME/git/config\n'
+} > "$R"
+give a AGENTS.md "for opencode"
+resolve
+check "xdg: unset, OpenCode's AGENTS.md goes below ~/.config" "for opencode" "$(cat "$HOME/.config/opencode/AGENTS.md" 2>/dev/null)"
+contains "xdg: unset, no other folder below ~/.config" "$(dcf-registry explain outputs)" "\$XDG_CONFIG_HOME is not set"
+check "xdg: nothing else written there" no "$([ -e "$HOME/.config/git/config" ] && echo yes || echo no)"
+XDG_CONFIG_HOME="$C/home/cfg" resolve
+check "xdg: set, it is used" "for opencode" "$(cat "$C/home/cfg/opencode/AGENTS.md" 2>/dev/null)"
+
 # ------------------------------------------------------------------- refused targets ----
 new_case paths
 {
