@@ -1,7 +1,8 @@
 # Ruling 7 is narrowed, not repealed: the operator pipe is the one ruled exception
 
 Status: accepted 2026-12-31 (the Operator, `r` to all eight webui-agency decisions; read back
-and confirmed). Deciders: the Operator.
+and confirmed). Amended 2026-12-31: two modes, one exception (the-workshop ADR 0033).
+Deciders: the Operator.
 Sections 2 and 3 of the OpenCode harness stack proposal
 (`../proposals/opencode-harness-stack.md`); relates to ADR 0030 (the-workshop), ADR 0026/0030
 (the-workshop) and ADRs 0103 to 0105.
@@ -55,8 +56,21 @@ Easier: one auditable exception with explicit verb tiers; the family guarantee u
 next estate gets the same shape through the registry instead of a repo-local pipe. Harder: two
 kinds of chat model at the same URL, which the UI must keep clearly named (the `chat-*` vs
 `agent-*` prefixes are the visible boundary); the operator pipe is only as safe as the broker
-allow-list it rides — its tier definitions live with the build (the-workshop#1074/#1075), not in
+allow-list it rides - its tier definitions live with the build (the-workshop#1074/#1075), not in
 this ADR. Voice agency remains undesigned and stays off.
+
+## Amendment (2026-12-31): two modes, one exception
+
+The workshop build added a second mode to the one ruled exception (nabil-becker/the-workshop,
+ADR 0033, rulings 30-43, 2026-12-31; merged #1099): an operator-only "ops tools" chat whose
+models are named `ops-*`. It calls only read-only MCP plane tools
+(`cluster.applications_status`, `cluster.record_relay_health`) and feeds the results to a normal
+completion through the gateway's function-call API. It spawns no workspace; the household models
+(`chat-*`) are untouched and ruling 7 stays verbatim. The mechanics live with the build
+(projected audience-`mcp-plane` token in the pod, a caller-allow-list row, two NetworkPolicies).
+Writes still wait for the broker and a per-call `y`; tier 3 never reaches chat; voice stays off.
+This ADR remains the single narrowing record; the deliberately narrow choice of a second mode of
+the pipe, rather than a second exception, keeps the household guarantee auditable in one place.
 
 Worked example: a family member picks an `agent-*` model — the admin/operator check refuses them
 (they are not the operator, not the admin); their chat cannot reach kubectl, Argo or the broker.
@@ -67,3 +81,4 @@ record-relay" prints the exact command and waits for `y`; the broker runs it onl
 ## Change log
 
 - 2026-12-31 proposed and accepted the same day (the Operator, `r` to all). Closes the-stockroom#590.
+- 2026-12-31 amendment: two modes, one exception (the-workshop ADR 0033, rulings 30-43; #1099).
