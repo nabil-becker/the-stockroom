@@ -60,7 +60,7 @@
     // later; see "Host mounts" below).
     "ghcr.io/nabil-becker/devcontainer-features/git:1.5.0": {},
     "ghcr.io/nabil-becker/devcontainer-features/gh:1.2.0": { "version": "2.106.0" },
-    "ghcr.io/nabil-becker/devcontainer-features/claude-code:1.16.0": { "participants": true, "version": "2.1.326" },
+    "ghcr.io/nabil-becker/devcontainer-features/claude-code:1.16.1": { "participants": true, "version": "2.1.326" },
     // The Feature pins the Copilot CLI through its dependsOn on copilot-cli; envbuilder (Coder)
     // ignores dependsOn, so copilot-cli is listed too, with the same version (keep them equal).
     "ghcr.io/devcontainers/features/copilot-cli:1.1.4": { "version": "1.0.114" },
