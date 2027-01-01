@@ -15,7 +15,7 @@
     // ghcr.io/devcontainers/features/docker-in-docker:2 (with "moby": false
     // on Debian 13) if you need `devcontainer features test` or nested
     // `devcontainer up` from inside on a Windows/macOS host.
-    "ghcr.io/devcontainers/features/docker-outside-of-docker:1.10.3": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1.11.0": {
       "version": "29.10.1",
       "mobyBuildxVersion": "0.39.1",
       "dockerDashComposeVersion": "5.8.0"
