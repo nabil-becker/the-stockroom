@@ -11,7 +11,8 @@ Free reads (tier 1, no consent):
 - estate.help - this page.
 
 Consent writes (tier 2, per-call 'y', never autonomous):
-- github.doc_pr - ONE repo file written as ONE DRAFT PR (Closes #<issue>). Never pushes the default branch, never merges. Locked-workspace paths and .github/workflows are refused.
+- github.doc_pr - ONE repo file OR several (up to 12 files, at most 256 KiB total) written as ONE DRAFT PR (Closes #<issue>). Never pushes the default branch, never merges. Locked-workspace paths and .github/workflows are refused.
+- github.issue_new - ONE GitHub issue filed on an estate repo (title + body). Per-call 'y' required. Never labels, never assigns.
 - publish.page - ONE private sandboxed page on the publish host (private instance only, at most 5 MiB, at most 7 days). The token never enters the chat.
 
 Showing things to the user (display artifacts in chat):
