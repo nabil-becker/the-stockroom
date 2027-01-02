@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+    "protocolVersion": "2025-06-18",
+    "serverInfo": {
+      "name": "action-client",
+      "version": "1.4.0"
+    },
+    "capabilities": {
+      "tools": {}
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": 3,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "longhorn: 3 volumes robust; velero: nightly 2027-01-02 Completed (example payload, not live state)",
+        "type": "text"
+      }
+    ]
+  }
+}

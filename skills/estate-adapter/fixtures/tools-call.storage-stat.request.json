@@ -1,0 +1,9 @@
+{
+  "method": "tools/call",
+  "id": 3,
+  "jsonrpc": "2.0",
+  "params": {
+    "name": "storage.stat",
+    "arguments": {}
+  }
+}

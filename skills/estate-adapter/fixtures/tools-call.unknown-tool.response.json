@@ -1,0 +1,8 @@
+{
+  "id": 4,
+  "jsonrpc": "2.0",
+  "error": {
+    "code": -32602,
+    "message": "unknown tool: storage.delete"
+  }
+}
