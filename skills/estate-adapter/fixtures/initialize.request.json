@@ -1,0 +1,8 @@
+{
+  "method": "initialize",
+  "id": 1,
+  "jsonrpc": "2.0",
+  "params": {
+    "protocolVersion": "2025-06-18"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": 5,
+  "jsonrpc": "2.0",
+  "error": {
+    "code": -32001,
+    "message": "open-webui role is not admin"
+  }
+}
