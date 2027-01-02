@@ -150,6 +150,7 @@ program takes. It cuts across every tier and is not a tier.
 | Skill | Uses |
 |---|---|
 | [`archify-artifact`](archify-artifact/SKILL.md) | - |
+| [`chat-page`](chat-page/SKILL.md) | - |
 | [`flow-low-impact`](../personal/nabil/skills/flow-low-impact/SKILL.md) | - |
 | [`flow-regression-test`](../personal/nabil/skills/flow-regression-test/SKILL.md) | - |
 | [`flow-seal-record`](../personal/nabil/skills/flow-seal-record/SKILL.md) | - |
