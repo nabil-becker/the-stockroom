@@ -1,0 +1,4 @@
+{
+  "type": "patch",
+  "description": "estate-adapter gains references/help-text.md, the canonical estate.help text; SKILL.md now states the ruled build-time drift-check sync in place of the open-sync note (ADR 0042, ruling 12; the-workshop#1194)."
+}

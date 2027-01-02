@@ -17,7 +17,7 @@ The estate's agency reaches chat and agents through one thin adapter that relays
 - **Relay.** Each admitted call goes to the plane with a freshly-read, audience-scoped projected token (read per call, short-lived); broker-backed verbs (`github.file_read`, `skills.load`, `github.doc_pr`, `publish.page`) ride a second broker-audience token, likewise fresh. Policy stays in the plane: TokenReview, the fail-closed allow-list, lanes, `lane_call`. The adapter can refuse or relay; it cannot decide.
 - **Tier-2 ceremony (ADR 0039).** `github.doc_pr` and `publish.page` are never autonomous: the model shows or names the exact payload, the user's explicit per-call `y` authorises exactly that one call, and an unrecordable call does not run. A `y` is never a presumed yes, never a category of calls.
 - **The rail.** `lane_call` is content-free: `verb`, `caller`, `outcome`, `duration`, `ts` - plus exactly two opaque ids per ADR 0041 (`chat_id`, `message_id` from the forwarded `X-OpenWebUI-*` headers). Never arguments, never content, never results.
-- **estate.help and single-sourcing.** The manifest text's canonical home is this repo (this skill, ruling 12 of ADR 0042); the action client's `HELP_TEXT` is a pinned copy, marked as such. The sync mechanism is **open** - no request-time fetch, no network in the relay; the copies are kept consistent by hand until the operator rules.
+- **estate.help and single-sourcing.** The manifest text's canonical home is this repo: `references/help-text.md` (ruling 12 of ADR 0042); the action client's `HELP_TEXT` is a pinned copy, marked as such. Sync is a build-time drift check, ruled 2027-01-02: the workshop commits a byte-identical copy plus a pin file (`help-text.ref`) naming this file at a commit sha, and the action client's image build fails when the copies drift (offline check) or when the pinned file here differs from the workshop copy (pinned fetch, fail closed). No request-time fetch, no network in the relay; the copies are never kept consistent by hand.
 - **Never.** No merging anywhere, ever; no default-branch pushes; no secrets; no OpenBao as a tool surface; no R2 object contents (ADR 0040); no public publishing (ADR 0038); no arguments or content on any log rail.
 
 ## Conformance checklist
@@ -39,6 +39,7 @@ Scope note: v2 scope is lockbox/devhost opencode (ADR 0042, ruling 9); other har
 ## Pointers
 
 - Normative: the-workshop `docs/architecture/adapter-contract.md` (link above); rulings in ADR 0042; ADRs 0034, 0036, 0037, 0038, 0039, 0040, 0041.
-- Executing copy: the-workshop `kubernetes/apps/action-client/` (`server.py`, `test_server.py`).
+- Executing copy: the-workshop `kubernetes/apps/action-client/` (`server.py`, `test_server.py`); the text it serves is pinned to `references/help-text.md` here via the workshop's `help-text.ref` pin file and the image build's drift check.
+- Canonical help text: `references/help-text.md` next to this file - byte-identical to `HELP_TEXT` in the workshop's `server.py`; edit it here first, then the workshop pin-bump flow follows.
 - Fixtures: `fixtures/` next to this file (request/response JSON and refusal cases; no endpoints, no tokens).
 - The other chat-side recipe: `chat-page` (publishing a visual answer from a chat session).
